@@ -1,0 +1,27 @@
+name: WILD LIFE Android Build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Check environment
+        run: |
+          java -version
+          echo "Android SDK: $ANDROID_HOME"
+          test -f wild-life.html
+          echo "WILD LIFE project ready"
