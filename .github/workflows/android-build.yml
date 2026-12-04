@@ -35,6 +35,13 @@ jobs:
           mkdir -p android/app/src/main/assets
           cp wild-life.html android/app/src/main/assets/
 
+      - name: Prepare app icons
+        run: |
+          mkdir -p android/app/src/player/res/drawable-nodpi
+          mkdir -p android/app/src/developer/res/drawable-nodpi
+          cp wild-icon.png android/app/src/player/res/drawable-nodpi/wild_icon.png
+          cp wild-icon-dev.png android/app/src/developer/res/drawable-nodpi/wild_icon.png
+
       - name: Build APK
         working-directory: android
         run: |
