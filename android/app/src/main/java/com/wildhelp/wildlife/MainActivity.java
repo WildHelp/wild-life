@@ -32,7 +32,7 @@ public class MainActivity extends Activity {
         setContentView(game);
 
         game.loadUrl(
-            "file:///android_asset/wild-life.html"
+            "file:///android_asset/wild-life.html" + (BuildConfig.DEV_MODE ? "?dev=1" : "")
         );
     }
 
