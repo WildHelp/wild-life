@@ -7,8 +7,9 @@ permissions:
   contents: read
 
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Download project
         uses: actions/checkout@v4
@@ -19,9 +20,33 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Check environment
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Prepare Android SDK
         run: |
-          java -version
-          echo "Android SDK: $ANDROID_HOME"
-          test -f wild-life.html
-          echo "WILD LIFE project ready"
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Copy game
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp wild-life.html android/app/src/main/assets/
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          gradle assemblePlayerDebug assembleDeveloperDebug
+
+      - name: Upload Player APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WILD-LIFE-PLAYER
+          path: android/app/build/outputs/apk/player/debug/*.apk
+
+      - name: Upload Developer APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WILD-LIFE-DEV
+          path: android/app/build/outputs/apk/developer/debug/*.apk
