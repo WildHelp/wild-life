@@ -1,60 +1,81 @@
-name: WILD LIFE Android Build
+
+name: WILD LIFE Android Release
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: wild-life-android-release
+  cancel-in-progress: true
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
 
     steps:
-      - name: Download project
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
+      - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
 
-      - name: Set up Gradle
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Copy game
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          mkdir -p android/app/src/main/assets
-          cp wild-life.html android/app/src/main/assets/
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/wild-life.jks
 
-      - name: Prepare app icons
-        run: |
-          mkdir -p android/app/src/player/res/drawable-nodpi
-          mkdir -p android/app/src/developer/res/drawable-nodpi
-          cp wild-icon.png android/app/src/player/res/drawable-nodpi/wild_icon.png
-          cp wild-icon-dev.png android/app/src/developer/res/drawable-nodpi/wild_icon.png
-
-      - name: Build APK
+      - name: Build signed APK
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          gradle assemblePlayerDebug assembleDeveloperDebug
+          gradle assemblePlayerRelease assembleDeveloperRelease
 
-      - name: Upload Player APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: WILD-LIFE-PLAYER
-          path: android/app/build/outputs/apk/player/debug/*.apk
+      - name: Prepare APK files
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/player/release/app-player-release.apk release/WILD-LIFE.apk
+          cp android/app/build/outputs/apk/developer/release/app-developer-release.apk release/WILD-LIFE-DEV.apk
 
-      - name: Upload Developer APK
-        uses: actions/upload-artifact@v4
+      - name: Verify APK signatures
+        run: |
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release/WILD-LIFE.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify release/WILD-LIFE-DEV.apk
+
+      - name: Publish APK files
+        uses: softprops/action-gh-release@v3
         with:
-          name: WILD-LIFE-DEV
-          path: android/app/build/outputs/apk/developer/debug/*.apk
+          tag_name: android-${{ github.run_id }}-${{ github.run_attempt }}
+          name: WILD LIFE Android Build ${{ github.run_number }}
+          make_latest: true
+          files: |
+            release/WILD-LIFE.apk
+            release/WILD-LIFE-DEV.apk
+          fail_on_unmatched_files: true
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f android/app/wild-life.jks
+        
