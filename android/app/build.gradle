@@ -1,3 +1,4 @@
+
 plugins {
     id 'com.android.application' version '8.7.3'
 }
@@ -10,8 +11,26 @@ android {
         applicationId 'com.wildhelp.wildlife'
         minSdk 26
         targetSdk 35
-        versionCode 50
-        versionName '5.0'
+        versionCode 51
+        versionName '5.0.1'
+    }
+
+    signingConfigs {
+        release {
+            storeFile file('wild-life.jks')
+            storeType 'PKCS12'
+            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            keyAlias 'wildlife'
+            keyPassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            debuggable false
+        }
     }
 
     flavorDimensions 'edition'
