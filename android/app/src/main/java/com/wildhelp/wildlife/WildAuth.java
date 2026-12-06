@@ -321,12 +321,12 @@ final class WildAuth {
                 } else {
                     // A conflict must never trigger an automatic overwrite.
                     current.remove("wild_cloud_revision");
-                    done(current,"Копія змінилася. Перезапустіть гру, щоб перевірити її стан.");
+                    done(current,"Копія змінилася. Натисніть «Перевірити хмарну копію» перед повторним збереженням.");
                 }
             } catch (Exception e) {
                 // A lost response may mean the server already committed the write.
                 current.remove("wild_cloud_revision");
-                done(current,"Не вдалося підтвердити збереження. Локальний прогрес не змінено. Перезапустіть гру для перевірки.");
+                done(current,"Не вдалося підтвердити збереження. Локальний прогрес не змінено. Натисніть «Перевірити хмарну копію» перед повторним збереженням.");
             }
         });
     }
