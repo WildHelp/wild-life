@@ -51,6 +51,8 @@ jobs:
               json.loads(assets)
               source = source.replace(marker, assets, 1)
           Path('android/app/src/main/assets/wild-life.html').write_bytes(source)
+          if b'knowledge550.js' in source:
+              Path('android/app/src/main/assets/knowledge550.js').write_bytes(Path('knowledge550.js').read_bytes())
           PYTHON
 
       - name: Prepare app icons
