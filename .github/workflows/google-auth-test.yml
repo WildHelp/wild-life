@@ -25,7 +25,7 @@ jobs:
           gradle-version: '8.11.1'
       - name: Prepare player assets and Play configuration
         env:
-          PLAY_VERSION_CODE: '55002'
+          PLAY_VERSION_CODE: '55003'
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -53,7 +53,11 @@ jobs:
           assert b'caseOddsBtn550' in source, 'Upload the new shop HTML first'
           dest = app/'src/main/assets'
           dest.mkdir(parents=True,exist_ok=True)
-          (dest/'wild-life.html').write_bytes(source.replace(marker,assets,1))
+          account = Path('wild-account550.js').read_bytes()
+          assert b'window.wildAccountChanged' in account
+          assert b'wild-account550.js' not in source
+          (dest/'wild-life.html').write_bytes(source.replace(marker,assets,1)+b'\n<script src="wild-account550.js"></script>\n')
+          shutil.copyfile('wild-account550.js',dest/'wild-account550.js')
           shutil.copyfile('knowledge550.js',dest/'knowledge550.js')
           for edition, file in [('player','wild-icon.png'),('developer','wild-icon-dev.png')]:
               res=app/'src'/edition/'res/drawable-nodpi'
