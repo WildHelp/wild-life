@@ -75,6 +75,8 @@ final class WildAuth {
                 .put("walletAvailable",session != null && session.has("wild_wallet_balance"))
                 .put("walletBalance",session == null ? 0L : session.optLong("wild_wallet_balance",0L))
                 .put("rewardGranted",session != null && session.optBoolean("wild_reward_granted",false))
+                .put("cloudAvailable",session != null && session.has("wild_cloud_revision"))
+                .put("cloudRevision",session == null ? 0L : session.optLong("wild_cloud_revision",0L))
                 .put("message",message).toString();
         } catch (Exception ignored) { displayState = "{}"; }
         if (changed != null) changed.run();
@@ -131,7 +133,9 @@ final class WildAuth {
                                     JSONObject data = new JSONObject().put("provider","google").put("id_token",token).put("nonce",nonce);
                                     JSONObject result = post("token?grant_type=id_token",data,null);
                                     save(result);
-                                    done(result,claimGoogleReward(result,true));
+                                    String note = claimGoogleReward(result,true);
+                                    readCloudStatus(result);
+                                    done(result,note);
                                 } catch (Exception e) { done(null,"Не вдалося підтвердити вхід у Supabase. Спробуйте ще раз."); }
                             });
                         } catch (Exception e) { done(null,"Не вдалося отримати обліковий запис Google."); }
@@ -158,6 +162,17 @@ final class WildAuth {
                 interactive ? "Вхід виконано. Нагороду вже отримано." : null;
         } catch (Exception ignored) {
             return "Акаунт підключено. Гаманець недоступний; повторимо після наступного запуску.";
+        }
+    }
+    // Read-only cloud backup check; never apply remote state or expose its payload.
+    private void readCloudStatus(JSONObject value) {
+        try {
+            JSONObject remote = postTo(REST,"rpc/wild_get_game_save",new JSONObject(),value.getString("access_token"));
+            long revision = remote.getLong("revision");
+            if (revision < 0) throw new Exception();
+            value.put("wild_cloud_revision",revision);
+        } catch (Exception ignored) {
+            value.remove("wild_cloud_revision");
         }
     }
     private JSONObject post(String path, JSONObject data, String token) throws Exception {
@@ -213,7 +228,10 @@ final class WildAuth {
         worker.execute(() -> {
             try {
                 JSONObject result=post("token?grant_type=refresh_token",new JSONObject().put("refresh_token",refreshToken()),null);
-                save(result); done(result,claimGoogleReward(result,false));
+                save(result);
+                String note = claimGoogleReward(result,false);
+                readCloudStatus(result);
+                done(result,note);
             } catch (Exception e) {
                 if(e instanceof HttpFailure && (((HttpFailure)e).status==400 || ((HttpFailure)e).status==401)) prefs.edit().remove("session").commit();
                 done(null,"Не вдалося відновити сесію. Перевірте інтернет або увійдіть ще раз.");
