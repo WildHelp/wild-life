@@ -158,10 +158,10 @@ public class MainActivity extends Activity implements SensorEventListener {
                     "    var st=state();\n" +
                     "    document.querySelectorAll('.wildAccountRow550').forEach(function(row){\n" +
                     "      var b=row.querySelector('button'),t=row.querySelector('.wildGoogleText550'),hint=row.querySelector('.wildAccountHint550');\n" +
-                    "      var label=st.busy?'Підключення…':st.connected?'Google підключено':'Увійти через Google';\n" +
+                    "      var label=st.busy?'Підключення…':st.connected?'Акаунт Google':'Увійти через Google';\n" +
                     "      if(t.textContent!==label)t.textContent=label;\n" +
-                    "      b.disabled=!!(st.busy||st.connected);\n" +
-                    "      var note=st.message||(!st.connected&&!st.busy?'Вхід необов’язковий':'');\n" +
+                    "      b.disabled=!!st.busy || (!!st.connected && typeof window.wildOpenAccount550!=='function');\n" +
+                    "      var note=st.busy?'':st.connected?'Google підключено':'Вхід необов’язковий';\n" +
                     "      if(hint.textContent!==note)hint.textContent=note;\n" +
                     "    });\n" +
                     "  }\n" +
@@ -171,7 +171,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                     "    var b=document.createElement('button');b.type='button';b.className='wildGoogle550';\n" +
                     "    var g=document.createElement('span');g.className='wildGoogleMark550';g.setAttribute('aria-hidden','true');g.textContent='G';\n" +
                     "    var t=document.createElement('span');t.className='wildGoogleText550';\n" +
-                    "    b.append(g,t);b.addEventListener('click',function(){if(!b.disabled)WildAccount.signIn();});\n" +
+                    "    b.append(g,t);b.addEventListener('click',function(){if(b.disabled)return;if(typeof window.wildOpenAccount550==='function')window.wildOpenAccount550();else WildAccount.signIn();});\n" +
                     "    var hint=document.createElement('span');hint.className='wildAccountHint550';hint.setAttribute('role','status');\n" +
                     "    row.append(b,hint);if(isStart)target.classList.add('wildAccountRoot550');target.append(row);\n" +
                     "  }\n" +
