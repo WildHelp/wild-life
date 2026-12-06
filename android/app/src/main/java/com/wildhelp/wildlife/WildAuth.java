@@ -220,6 +220,48 @@ final class WildAuth {
             }
         });
     }
+    // Recheck the prepared revision and fetch it again before handing it to the local game.
+    // Delivery is on the UI thread and scoped to the active authenticated session.
+    void deliverPreparedRestore(long expectedRevision, java.util.function.Consumer<String> delivery) {
+        if (closed || busy || session == null || delivery == null) return;
+        final JSONObject current = session;
+        final JSONObject prepared = current.optJSONObject("wild_cloud_restore_payload");
+        if (expectedRevision <= 0 || prepared == null
+                || current.optLong("wild_cloud_restore_revision",0) != expectedRevision
+                || current.optLong("wild_cloud_revision",0) != expectedRevision) {
+            clearPreparedRestore(current);
+            message = "Спочатку підготуйте актуальну копію.";
+            label(); return;
+        }
+        busy = true; message = ""; label();
+        worker.execute(() -> {
+            try {
+                JSONObject remote = postTo(REST,"rpc/wild_get_game_save",new JSONObject(),current.getString("access_token"));
+                long revision = remote.getLong("revision");
+                JSONObject payload = remote.optJSONObject("payload");
+                if (revision != expectedRevision || payload == null
+                        || !payload.toString().equals(prepared.toString())) {
+                    clearPreparedRestore(current);
+                    current.remove("wild_cloud_revision");
+                    done(current,"Копія змінилася. Перевірте її повторно."); return;
+                }
+                final String raw = payload.toString();
+                if (raw.getBytes(StandardCharsets.UTF_8).length > 262144) throw new Exception();
+                activity.runOnUiThread(() -> {
+                    if (closed || session != current || !busy) return;
+                    clearPreparedRestore(current);
+                    busy = false;
+                    message = "Копію передано для локальної перевірки.";
+                    label();
+                    delivery.accept(raw);
+                });
+            } catch (Exception e) {
+                clearPreparedRestore(current);
+                current.remove("wild_cloud_revision");
+                done(current,"Не вдалося отримати актуальну копію. Локальний прогрес не змінено.");
+            }
+        });
+    }
     // Preview only: never expose the full snapshot to the WebView or overwrite local progress.
     void previewCloudSave() {
         if (closed || busy || session == null) return;
