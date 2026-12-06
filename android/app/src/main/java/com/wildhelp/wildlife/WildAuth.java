@@ -1,0 +1,199 @@
+package com.wildhelp.wildlife;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.SharedPreferences;
+import android.os.CancellationSignal;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import android.widget.Button;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.ClearCredentialStateRequest;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.ClearCredentialException;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+import org.json.JSONObject;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
+import java.nio.charset.StandardCharsets;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+
+final class WildAuth {
+    private static final String CLIENT = "64252430881-jcqr7eoam665u89d4urimhcjmmdfrptv.apps.googleusercontent.com";
+    private static final String API = "https://jhtwsvutqglksgjkloiv.supabase.co/auth/v1/";
+    private static final String KEY = "sb_publishable_wejBTzoZcfRDMW2YP6VOCA_JHCn0ODj";
+    private static final String ALIAS = "wild_auth_session_v1";
+    private final Activity activity;
+    private final Button button;
+    private final CredentialManager credentials;
+    private final SharedPreferences prefs;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final CancellationSignal cancel = new CancellationSignal();
+    private volatile boolean closed;
+    private JSONObject session;
+    private boolean busy;
+    WildAuth(Activity activity, Button button) {
+        this.activity = activity;
+        this.button = button;
+        credentials = CredentialManager.create(activity);
+        prefs = activity.getSharedPreferences("wild_auth_secure", Activity.MODE_PRIVATE);
+        button.setOnClickListener(v -> account());
+        label();
+        if (prefs.contains("session")) restore();
+    }
+    private void label() {
+        button.setEnabled(!busy);
+        button.setText(busy ? "..." : session == null ? "Google · Вхід" : "Акаунт");
+    }
+    private void done(JSONObject value, String message) {
+        activity.runOnUiThread(() -> {
+            if (closed) return;
+            session = value;
+            busy = false;
+            label();
+            if (message != null) new AlertDialog.Builder(activity).setTitle("WILD LIFE")
+                .setMessage(message).setPositiveButton("OK", null).show();
+        });
+    }
+    private void account() {
+        if (busy || closed) return;
+        if (session != null) {
+            JSONObject user = session.optJSONObject("user");
+            String email = user == null ? "" : user.optString("email", "");
+            new AlertDialog.Builder(activity).setTitle("Акаунт WILD LIFE")
+                .setMessage(email + "\nАвторизація через Google. Ігровий прогрес поки зберігається на телефоні.")
+                .setNegativeButton("Закрити", null).setPositiveButton("Вийти", (d,w) -> logout()).show();
+        } else {
+            new AlertDialog.Builder(activity).setTitle("Акаунт WILD LIFE")
+                .setMessage("Увійдіть через Google або продовжуйте грати без облікового запису.")
+                .setNegativeButton("Грати як гість", null).setPositiveButton("Увійти через Google", (d,w) -> signIn()).show();
+        }
+    }
+    private void signIn() {
+        busy = true; label();
+        try {
+            byte[] random = new byte[32]; new SecureRandom().nextBytes(random);
+            final String nonce = Base64.encodeToString(random, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(nonce.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hash = new StringBuilder();
+            for (byte b : digest) hash.append(String.format(java.util.Locale.US, "%02x", b & 255));
+            GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(new GetSignInWithGoogleOption.Builder(CLIENT).setNonce(hash.toString()).build()).build();
+            credentials.getCredentialAsync(activity, request, cancel, activity.getMainExecutor(),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override public void onResult(GetCredentialResponse response) {
+                        if (closed) return;
+                        try {
+                            if (!(response.getCredential() instanceof CustomCredential)) throw new Exception();
+                            CustomCredential credential = (CustomCredential) response.getCredential();
+                            if (!GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) throw new Exception();
+                            String token = GoogleIdTokenCredential.createFrom(credential.getData()).getIdToken();
+                            worker.execute(() -> {
+                                try {
+                                    JSONObject data = new JSONObject().put("provider","google").put("id_token",token).put("nonce",nonce);
+                                    JSONObject result = post("token?grant_type=id_token",data,null);
+                                    save(result);
+                                    done(result,"Вхід виконано.");
+                                } catch (Exception e) { done(null,"Не вдалося підтвердити вхід у Supabase. Спробуйте ще раз."); }
+                            });
+                        } catch (Exception e) { done(null,"Не вдалося отримати обліковий запис Google."); }
+                    }
+                    @Override public void onError(GetCredentialException e) {
+                        done(null,"Вхід скасовано або Google недоступний.");
+                    }
+                });
+        } catch (Exception e) { done(null,"Не вдалося запустити Google-вхід."); }
+    }
+    private JSONObject post(String path, JSONObject data, String token) throws Exception {
+        HttpsURLConnection c = (HttpsURLConnection) new URL(API + path).openConnection();
+        try {
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000); c.setReadTimeout(15000);
+            c.setRequestMethod("POST"); c.setDoOutput(true);
+            c.setRequestProperty("apikey",KEY);
+            c.setRequestProperty("Content-Type","application/json");
+            if (token != null) c.setRequestProperty("Authorization","Bearer " + token);
+            try (java.io.OutputStream out = c.getOutputStream()) { out.write(data.toString().getBytes(StandardCharsets.UTF_8)); }
+            int status = c.getResponseCode();
+            if (status < 200 || status >= 300) throw new HttpFailure(status);
+            if (status == 204) return new JSONObject();
+            try (InputStream in = c.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                byte[] buf = new byte[4096]; int n;
+                while ((n=in.read(buf)) != -1) { out.write(buf,0,n); if (out.size()>1048576) throw new Exception(); }
+                return new JSONObject(out.toString("UTF-8"));
+            }
+        } finally { c.disconnect(); }
+    }
+    private static final class HttpFailure extends Exception {
+        final int status; HttpFailure(int status) { this.status=status; }
+    }
+    private SecretKey key() throws Exception {
+        KeyStore store=KeyStore.getInstance("AndroidKeyStore"); store.load(null);
+        if (store.containsAlias(ALIAS)) return (SecretKey) store.getKey(ALIAS,null);
+        KeyGenerator generator=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+        generator.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build());
+        return generator.generateKey();
+    }
+    private void save(JSONObject value) throws Exception {
+        if (value.getString("access_token").isEmpty() || value.getString("refresh_token").isEmpty() || value.getJSONObject("user").getString("id").isEmpty()) throw new Exception();
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding"); cipher.init(Cipher.ENCRYPT_MODE,key());
+        String iv=Base64.encodeToString(cipher.getIV(),Base64.NO_WRAP);
+        String encrypted=Base64.encodeToString(cipher.doFinal(value.getString("refresh_token").getBytes(StandardCharsets.UTF_8)),Base64.NO_WRAP);
+        if (!prefs.edit().putString("session",iv+":"+encrypted).commit()) throw new Exception();
+    }
+    private String refreshToken() throws Exception {
+        String[] parts=prefs.getString("session","").split(":");
+        if(parts.length!=2) throw new Exception();
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
+        return new String(cipher.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),StandardCharsets.UTF_8);
+    }
+    private void restore() {
+        busy=true; label();
+        worker.execute(() -> {
+            try {
+                JSONObject result=post("token?grant_type=refresh_token",new JSONObject().put("refresh_token",refreshToken()),null);
+                save(result); done(result,null);
+            } catch (Exception e) {
+                if(e instanceof HttpFailure && (((HttpFailure)e).status==400 || ((HttpFailure)e).status==401)) prefs.edit().remove("session").commit();
+                done(null,null);
+            }
+        });
+    }
+    private void logout() {
+        busy=true; label();
+        final JSONObject previous=session;
+        worker.execute(() -> {
+            try { post("logout?scope=local",new JSONObject(),previous.getString("access_token")); }
+            catch(Exception ignored) {}
+            prefs.edit().remove("session").commit();
+            activity.runOnUiThread(() -> {
+                if(closed) return;
+                credentials.clearCredentialStateAsync(new ClearCredentialStateRequest(),cancel,activity.getMainExecutor(),
+                    new CredentialManagerCallback<Void, ClearCredentialException>() {
+                        @Override public void onResult(Void result) {}
+                        @Override public void onError(ClearCredentialException e) {}
+                    });
+                done(null,"Вихід на цьому пристрої виконано.");
+            });
+        });
+    }
+    void close() { closed=true; cancel.cancel(); worker.shutdown(); }
+}
