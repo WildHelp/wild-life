@@ -153,8 +153,7 @@ final class WildAuth {
     // A reward failure must never invalidate an otherwise valid Google session.
     private String claimGoogleReward(JSONObject value, boolean interactive) {
         try {
-            JSONObject reward = postTo(REST,"rpc/wild_claim_google_login_reward",
-                new JSONObject(),value.getString("access_token"));
+            JSONObject reward = sessionRpc(value,"rpc/wild_claim_google_login_reward",new JSONObject());
             boolean granted = reward.getBoolean("granted");
             long balance = reward.getLong("balance");
             int coins = reward.getInt("coins_added");
@@ -170,7 +169,7 @@ final class WildAuth {
     // Read-only cloud backup check; never apply remote state or expose its payload.
     private void readCloudStatus(JSONObject value) {
         try {
-            JSONObject remote = postTo(REST,"rpc/wild_get_game_save",new JSONObject(),value.getString("access_token"));
+            JSONObject remote = sessionRpc(value,"rpc/wild_get_game_save",new JSONObject());
             long revision = remote.getLong("revision");
             if (revision < 0) throw new Exception();
             value.put("wild_cloud_revision",revision);
@@ -197,7 +196,7 @@ final class WildAuth {
         busy = true; message = ""; label();
         worker.execute(() -> {
             try {
-                JSONObject remote = postTo(REST,"rpc/wild_get_game_save",new JSONObject(),current.getString("access_token"));
+                JSONObject remote = sessionRpc(current,"rpc/wild_get_game_save",new JSONObject());
                 long revision = remote.getLong("revision");
                 if (revision < 0) throw new Exception();
                 current.put("wild_cloud_revision",revision);
@@ -236,7 +235,7 @@ final class WildAuth {
         busy = true; message = ""; label();
         worker.execute(() -> {
             try {
-                JSONObject remote = postTo(REST,"rpc/wild_get_game_save",new JSONObject(),current.getString("access_token"));
+                JSONObject remote = sessionRpc(current,"rpc/wild_get_game_save",new JSONObject());
                 long revision = remote.getLong("revision");
                 JSONObject payload = remote.optJSONObject("payload");
                 if (revision != expectedRevision || payload == null
@@ -272,7 +271,7 @@ final class WildAuth {
             try {
                 current.remove("wild_cloud_preview_level");
                 current.remove("wild_cloud_preview_revision");
-                JSONObject remote = postTo(REST,"rpc/wild_get_game_save",new JSONObject(),current.getString("access_token"));
+                JSONObject remote = sessionRpc(current,"rpc/wild_get_game_save",new JSONObject());
                 long revision = remote.getLong("revision");
                 if (revision < 0) throw new Exception();
                 current.put("wild_cloud_revision",revision);
@@ -312,9 +311,8 @@ final class WildAuth {
         busy = true; message = ""; label();
         worker.execute(() -> {
             try {
-                JSONObject result = postTo(REST,"rpc/wild_put_game_save",
-                    new JSONObject().put("p_expected_revision",expectedRevision).put("p_payload",payload),
-                    current.getString("access_token"));
+                JSONObject result = sessionRpc(current,"rpc/wild_put_game_save",
+                    new JSONObject().put("p_expected_revision",expectedRevision).put("p_payload",payload));
                 if (result.optBoolean("saved",false) && result.getLong("revision") == expectedRevision + 1) {
                     current.put("wild_cloud_revision",result.getLong("revision"));
                     done(current,"Прогрес збережено в хмарі.");
@@ -329,6 +327,38 @@ final class WildAuth {
                 done(current,"Не вдалося підтвердити збереження. Локальний прогрес не змінено. Натисніть «Перевірити хмарну копію» перед повторним збереженням.");
             }
         });
+    }
+    // All authenticated RPCs run on the single worker. Refresh before a request,
+    // preserving the session object's identity and local cloud revision metadata.
+    private void refreshActiveSession(JSONObject current) throws Exception {
+        if (closed) throw new Exception("Session closed");
+        String userId = current.getJSONObject("user").getString("id");
+        JSONObject renewed = post("token?grant_type=refresh_token",
+            new JSONObject().put("refresh_token",current.getString("refresh_token")),null);
+        if (!userId.equals(renewed.getJSONObject("user").getString("id")))
+            throw new Exception("Session identity changed");
+        save(renewed);
+        current.put("access_token",renewed.getString("access_token"));
+        current.put("refresh_token",renewed.getString("refresh_token"));
+        current.put("user",renewed.getJSONObject("user"));
+        current.put("expires_at",renewed.optLong("expires_at",0));
+    }
+    private JSONObject sessionRpc(JSONObject current, String path, JSONObject data) throws Exception {
+        long expires = current.optLong("expires_at",0);
+        boolean refreshed = false;
+        if (expires > 0 && expires <= System.currentTimeMillis()/1000L + 60L) {
+            refreshActiveSession(current);
+            refreshed = true;
+        }
+        try {
+            return postTo(REST,path,data,current.getString("access_token"));
+        } catch (HttpFailure failure) {
+            // Retry only an explicit authentication rejection, not timeouts or
+            // ambiguous write failures. Revision checks still protect cloud writes.
+            if (failure.status != 401 || refreshed) throw failure;
+            refreshActiveSession(current);
+            return postTo(REST,path,data,current.getString("access_token"));
+        }
     }
     private JSONObject post(String path, JSONObject data, String token) throws Exception {
         return postTo(API,path,data,token);
