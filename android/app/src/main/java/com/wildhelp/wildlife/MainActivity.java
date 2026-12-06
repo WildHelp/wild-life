@@ -23,6 +23,7 @@ import android.graphics.Color;
 public class MainActivity extends Activity implements SensorEventListener {
 
     private WebView game;
+    private WildAuth auth;
     private SensorManager sensors;
     private Sensor counter;
     private SharedPreferences steps;
@@ -118,7 +119,16 @@ public class MainActivity extends Activity implements SensorEventListener {
         });
         game.addJavascriptInterface(new StepBridge(), "WildSteps");
 
-        setContentView(game);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(game, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        if (!BuildConfig.DEV_MODE) {
+            android.widget.Button account = new android.widget.Button(this);
+            account.setAllCaps(false);
+            android.widget.FrameLayout.LayoutParams position = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.END);
+            root.addView(account, position);
+            auth = new WildAuth(this, account);
+        }
+        setContentView(root);
 
         game.loadUrl(
             "file:///android_asset/wild-life.html" + (BuildConfig.DEV_MODE ? "?dev=1" : "")
@@ -131,6 +141,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             sensors.unregisterListener(this);
             registered = false;
         }
+        if (auth != null) auth.close();
         if (game != null) {
             game.removeJavascriptInterface("WildSteps");
             game.destroy();
