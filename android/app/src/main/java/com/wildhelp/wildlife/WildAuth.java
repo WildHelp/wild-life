@@ -77,6 +77,8 @@ final class WildAuth {
                 .put("rewardGranted",session != null && session.optBoolean("wild_reward_granted",false))
                 .put("cloudAvailable",session != null && session.has("wild_cloud_revision"))
                 .put("cloudRevision",session == null ? 0L : session.optLong("wild_cloud_revision",0L))
+                .put("cloudPreviewLevel",session == null ? 0 : session.optInt("wild_cloud_preview_level",0))
+                .put("cloudPreviewRevision",session == null ? 0L : session.optLong("wild_cloud_preview_revision",0L))
                 .put("message",message).toString();
         } catch (Exception ignored) { displayState = "{}"; }
         if (changed != null) changed.run();
@@ -177,6 +179,32 @@ final class WildAuth {
     }
     // Manual, revision-checked backup of untrusted LOCAL game state.
     // Never transfer local coins to the authoritative server wallet.
+    // Preview only: never expose the full snapshot to the WebView or overwrite local progress.
+    void previewCloudSave() {
+        if (closed || busy || session == null) return;
+        final JSONObject current = session;
+        busy = true; message = ""; label();
+        worker.execute(() -> {
+            try {
+                current.remove("wild_cloud_preview_level");
+                current.remove("wild_cloud_preview_revision");
+                JSONObject remote = postTo(REST,"rpc/wild_get_game_save",new JSONObject(),current.getString("access_token"));
+                long revision = remote.getLong("revision");
+                if (revision < 0) throw new Exception();
+                current.put("wild_cloud_revision",revision);
+                if (revision == 0) { done(current,"Хмарної копії ще немає."); return; }
+                JSONObject payload = remote.optJSONObject("payload");
+                if (payload == null || payload.isNull("hero") || payload.optInt("level",0)<1)
+                    { done(current,"Хмарна копія має некоректний формат."); return; }
+                current.put("wild_cloud_preview_level",payload.getInt("level"));
+                current.put("wild_cloud_preview_revision",revision);
+                done(current,"Хмарну копію перевірено. Локальний прогрес не змінено.");
+            } catch (Exception e) {
+                current.remove("wild_cloud_revision");
+                done(current,"Не вдалося перевірити хмарну копію. Локальний прогрес не змінено.");
+            }
+        });
+    }
     void backupLocalGame(String raw, long expectedRevision) {
         if (closed || busy || session == null) return;
         if (!session.has("wild_cloud_revision") || expectedRevision < 0
