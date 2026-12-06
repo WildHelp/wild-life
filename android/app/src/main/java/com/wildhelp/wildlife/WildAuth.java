@@ -38,6 +38,7 @@ final class WildAuth {
     private static final String CLIENT = "64252430881-jcqr7eoam665u89d4urimhcjmmdfrptv.apps.googleusercontent.com";
     private static final String API = "https://jhtwsvutqglksgjkloiv.supabase.co/auth/v1/";
     private static final String KEY = "sb_publishable_wejBTzoZcfRDMW2YP6VOCA_JHCn0ODj";
+    private static final String REST = "https://jhtwsvutqglksgjkloiv.supabase.co/rest/v1/";
     private static final String ALIAS = "wild_auth_session_v1";
     private final Activity activity;
     private final Button button;
@@ -71,6 +72,9 @@ final class WildAuth {
         try {
             displayState = new JSONObject().put("busy",busy).put("connected",session != null)
                 .put("email",user == null ? "" : user.optString("email", ""))
+                .put("walletAvailable",session != null && session.has("wild_wallet_balance"))
+                .put("walletBalance",session == null ? 0L : session.optLong("wild_wallet_balance",0L))
+                .put("rewardGranted",session != null && session.optBoolean("wild_reward_granted",false))
                 .put("message",message).toString();
         } catch (Exception ignored) { displayState = "{}"; }
         if (changed != null) changed.run();
@@ -127,7 +131,7 @@ final class WildAuth {
                                     JSONObject data = new JSONObject().put("provider","google").put("id_token",token).put("nonce",nonce);
                                     JSONObject result = post("token?grant_type=id_token",data,null);
                                     save(result);
-                                    done(result,"Вхід виконано.");
+                                    done(result,claimGoogleReward(result,true));
                                 } catch (Exception e) { done(null,"Не вдалося підтвердити вхід у Supabase. Спробуйте ще раз."); }
                             });
                         } catch (Exception e) { done(null,"Не вдалося отримати обліковий запис Google."); }
@@ -138,8 +142,29 @@ final class WildAuth {
                 });
         } catch (Exception e) { done(null,"Не вдалося запустити Google-вхід."); }
     }
+    // The server is the sole source of truth for the one-time reward.
+    // A reward failure must never invalidate an otherwise valid Google session.
+    private String claimGoogleReward(JSONObject value, boolean interactive) {
+        try {
+            JSONObject reward = postTo(REST,"rpc/wild_claim_google_login_reward",
+                new JSONObject(),value.getString("access_token"));
+            boolean granted = reward.getBoolean("granted");
+            long balance = reward.getLong("balance");
+            int coins = reward.getInt("coins_added");
+            if (balance < 0 || coins != (granted ? 100 : 0)) throw new Exception();
+            value.put("wild_wallet_balance",balance);
+            value.put("wild_reward_granted",granted);
+            return granted ? "+100 монет у серверний гаманець." :
+                interactive ? "Вхід виконано. Нагороду вже отримано." : null;
+        } catch (Exception ignored) {
+            return "Акаунт підключено. Гаманець недоступний; повторимо після наступного запуску.";
+        }
+    }
     private JSONObject post(String path, JSONObject data, String token) throws Exception {
-        HttpsURLConnection c = (HttpsURLConnection) new URL(API + path).openConnection();
+        return postTo(API,path,data,token);
+    }
+    private JSONObject postTo(String base, String path, JSONObject data, String token) throws Exception {
+        HttpsURLConnection c = (HttpsURLConnection) new URL(base + path).openConnection();
         try {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000); c.setReadTimeout(15000);
@@ -188,7 +213,7 @@ final class WildAuth {
         worker.execute(() -> {
             try {
                 JSONObject result=post("token?grant_type=refresh_token",new JSONObject().put("refresh_token",refreshToken()),null);
-                save(result); done(result,null);
+                save(result); done(result,claimGoogleReward(result,false));
             } catch (Exception e) {
                 if(e instanceof HttpFailure && (((HttpFailure)e).status==400 || ((HttpFailure)e).status==401)) prefs.edit().remove("session").commit();
                 done(null,"Не вдалося відновити сесію. Перевірте інтернет або увійдіть ще раз.");
