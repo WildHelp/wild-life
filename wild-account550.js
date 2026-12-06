@@ -29,8 +29,27 @@
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.id = 'wlAccountDialog';
-      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Стан хмарної копії доступний для перегляду; створення та відновлення копій ще не підключені. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-close>Продовжити гру</button></div>';
+      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення копій ще не підключено. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-close>Продовжити гру</button></div>';
       dialog.querySelector('[data-wl-action]').onclick = () => {const a=state(); if(!a.busy) a.connected?bridge.signOut():bridge.signIn();};
+      dialog.querySelector('[data-wl-backup]').onclick = () => {
+        const a=state();
+        if(!a.connected || a.busy || !a.cloudAvailable || typeof bridge.backupLocalGame!=='function') return;
+        const revision=Number(a.cloudRevision);
+        if(!Number.isSafeInteger(revision)||revision<0) return;
+        let raw;
+        try {
+          raw=localStorage.getItem('wildlife1');
+          const data=JSON.parse(raw||'null');
+          if(!data || typeof data!=='object' || Array.isArray(data) || data.hero==null || !Number.isInteger(data.level) || data.level<1) throw new Error();
+        } catch (_) {
+          const msg=dialog.querySelector('[data-wl-message]');
+          msg.hidden=false; msg.textContent='Спочатку створіть персонажа та збережіть локальний прогрес.';
+          return;
+        }
+        const question=revision>0?'Замінити хмарну копію (версія '+revision+') поточним прогресом цього телефону? Попередню копію буде втрачено.':'Створити хмарну копію поточного прогресу?';
+        if(!window.confirm(question)) return;
+        bridge.backupLocalGame(raw,revision);
+      };
       dialog.querySelector('[data-wl-close]').onclick = () => dialog.close();
       document.body.append(dialog);
     }
@@ -45,6 +64,7 @@
     document.querySelectorAll('[data-wl-wallet]').forEach(el=>{el.hidden=!a.connected||a.busy;el.textContent=a.walletAvailable?'Серверний гаманець: '+Number(a.walletBalance).toLocaleString('uk-UA')+' монет':'Серверний гаманець недоступний';});
     document.querySelectorAll('[data-wl-cloud]').forEach(el=>{el.hidden=!a.connected||a.busy;el.textContent=!a.cloudAvailable?'Хмарна копія недоступна':a.cloudRevision>0?'Хмарна копія існує · версія '+a.cloudRevision:'Хмарної копії ще немає';});
     document.querySelectorAll('[data-wl-message]').forEach(el=>{el.textContent=a.message||'';el.hidden=!el.textContent;});
+    document.querySelectorAll('[data-wl-backup]').forEach(el=>{el.hidden=!a.connected||typeof bridge.backupLocalGame!=='function';el.disabled=!!a.busy||!a.cloudAvailable;});
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):'Акаунт ›';el.onclick=open;});
   }
