@@ -175,6 +175,48 @@ final class WildAuth {
             value.remove("wild_cloud_revision");
         }
     }
+    // Manual, revision-checked backup of untrusted LOCAL game state.
+    // Never transfer local coins to the authoritative server wallet.
+    void backupLocalGame(String raw, long expectedRevision) {
+        if (closed || busy || session == null) return;
+        if (!session.has("wild_cloud_revision") || expectedRevision < 0
+                || session.optLong("wild_cloud_revision",-1) != expectedRevision) {
+            message = "Стан копії змінився. Перевірте його перед збереженням.";
+            label(); return;
+        }
+        final JSONObject payload;
+        try {
+            if (raw == null || raw.length() > 262144 ||
+                raw.getBytes(StandardCharsets.UTF_8).length > 262144) throw new Exception();
+            payload = new JSONObject(raw);
+            if (payload.length() == 0 || !payload.has("hero") || payload.isNull("hero")
+                    || payload.optInt("level",0) < 1) throw new Exception();
+        } catch (Exception e) {
+            message = "Немає коректного локального прогресу для копіювання.";
+            label(); return;
+        }
+        final JSONObject current = session;
+        busy = true; message = ""; label();
+        worker.execute(() -> {
+            try {
+                JSONObject result = postTo(REST,"rpc/wild_put_game_save",
+                    new JSONObject().put("p_expected_revision",expectedRevision).put("p_payload",payload),
+                    current.getString("access_token"));
+                if (result.optBoolean("saved",false) && result.getLong("revision") == expectedRevision + 1) {
+                    current.put("wild_cloud_revision",result.getLong("revision"));
+                    done(current,"Прогрес збережено в хмарі.");
+                } else {
+                    // A conflict must never trigger an automatic overwrite.
+                    current.remove("wild_cloud_revision");
+                    done(current,"Копія змінилася. Перезапустіть гру, щоб перевірити її стан.");
+                }
+            } catch (Exception e) {
+                // A lost response may mean the server already committed the write.
+                current.remove("wild_cloud_revision");
+                done(current,"Не вдалося підтвердити збереження. Локальний прогрес не змінено. Перезапустіть гру для перевірки.");
+            }
+        });
+    }
     private JSONObject post(String path, JSONObject data, String token) throws Exception {
         return postTo(API,path,data,token);
     }
