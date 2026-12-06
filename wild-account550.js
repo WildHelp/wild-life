@@ -29,7 +29,7 @@
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.id = 'wlAccountDialog';
-      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-close>Продовжити гру</button></div>';
+      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-close>Продовжити гру</button></div>';
       dialog.querySelector('[data-wl-action]').onclick = () => {const a=state(); if(!a.busy) a.connected?bridge.signOut():bridge.signIn();};
       dialog.querySelector('[data-wl-close]').onclick = () => dialog.close();
       document.body.append(dialog);
@@ -42,6 +42,7 @@
     const status=a.busy?'З’єднання…':a.connected?'Google підключено':'Гостьовий режим';
     document.querySelectorAll('[data-wl-status]').forEach(el=>el.textContent=status);
     document.querySelectorAll('[data-wl-email]').forEach(el=>{el.textContent=a.connected?(a.email||''):'';el.hidden=!el.textContent;});
+    document.querySelectorAll('[data-wl-wallet]').forEach(el=>{el.hidden=!a.connected||a.busy;el.textContent=a.walletAvailable?'Серверний гаманець: '+Number(a.walletBalance).toLocaleString('uk-UA')+' монет':'Серверний гаманець недоступний';});
     document.querySelectorAll('[data-wl-message]').forEach(el=>{el.textContent=a.message||'';el.hidden=!el.textContent;});
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):'Акаунт ›';el.onclick=open;});
@@ -49,7 +50,7 @@
   window.wildAccountChanged=refresh;
   const settings = views54.settings520;
   views54.settings520 = function() {
-    const account = panel54('<div class="wlAccountPanel"><div class="wlAccountRow"><h3>Акаунт</h3><button class="g54" type="button" data-wl-open="settings">Акаунт ›</button></div><small data-wl-status></small><small data-wl-email hidden></small></div>');
+    const account = panel54('<div class="wlAccountPanel"><div class="wlAccountRow"><h3>Акаунт</h3><button class="g54" type="button" data-wl-open="settings">Акаунт ›</button></div><small data-wl-status></small><small data-wl-email hidden></small><small data-wl-wallet hidden></small></div>');
     const html=settings();
     const index=html.indexOf('<section');
     return index<0?account+html:html.slice(0,index)+account+html.slice(index);
