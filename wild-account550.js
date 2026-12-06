@@ -90,6 +90,15 @@
        !integer(data.level)||data.level<1||data.level!==level) throw new Error('core');
     if(data.v2!==true||!['catXP','counts','specialAt'].every(k=>Array.isArray(data[k])&&data[k].length===3&&data[k].every(integer))) throw new Error('progress');
     if(!integer(data.coins)||!integer(data.xp)||!integer(data.correct)) throw new Error('numbers');
+    // Additional disciplines are separate from the three required XP tracks.
+    if(data.knowledge550!==undefined){
+      const k=data.knowledge550;
+      if(!k||typeof k!=='object'||Array.isArray(k))throw new Error('knowledge');
+      for(const key of ['xp','correct','wrong','total','frac']){
+        if(!Array.isArray(k[key])||k[key].length!==2||!k[key].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0))throw new Error('knowledge '+key);
+      }
+      if(!Array.isArray(k.stock)||k.stock.length!==8||!k.stock.every(integer))throw new Error('knowledge stock');
+    }
     // The historical game renderer interpolates save fields into HTML. Reject
     // markup and executable attribute delimiters instead of trusting cloud JSON.
     function check(value,depth=0){
@@ -218,10 +227,12 @@
         try {
           raw=localStorage.getItem('wildlife1');
           const data=JSON.parse(raw||'null');
-          if(!data || typeof data!=='object' || Array.isArray(data) || data.hero==null || !Number.isInteger(data.level) || data.level<1) throw new Error();
+          if(!data || typeof data!=='object' || data.hero==null) throw new Error('no hero');
+          // A backup must pass the same validation as a later restore.
+          validRestore(raw,data.level);
         } catch (_) {
           const msg=dialog.querySelector('[data-wl-message]');
-          msg.hidden=false; msg.textContent='Спочатку створіть персонажа та збережіть локальний прогрес.';
+          msg.hidden=false; msg.textContent='Не вдалося створити копію: спочатку створіть персонажа або перевірте сумісність локальних даних. Наявну хмарну копію не змінено.';
           return;
         }
         const question=revision>0?'Замінити хмарну копію (версія '+revision+') поточним прогресом цього телефону? Попередню копію буде втрачено.':'Створити хмарну копію поточного прогресу?';
