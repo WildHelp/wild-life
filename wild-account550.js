@@ -18,6 +18,7 @@
 #wlAccountDialog .wlAccountActions {display:grid;gap:8px;margin-top:14px;}
 #wlAccountDialog button {min-height:39px;padding:8px 12px;border:1px solid #a97b40;border-radius:8px;color:#fff1d1;background:linear-gradient(#503926,#21160f);font-weight:700;box-shadow:inset 0 1px 1px #e6bd6750;}
 #wlAccountDialog button:disabled {opacity:.55;}
+#wlAccountDialog [hidden] {display:none!important;}
 #wlAccountDialog .wlPrimary {background:linear-gradient(#af7c30,#634018);}
 `;
   document.head.append(style);
@@ -42,6 +43,13 @@
         const p=pendingBackup,a=state();
         cancelBackup();
         if(!p || !a.connected || a.busy || !a.cloudAvailable || a.email!==p.email || Number(a.cloudRevision)!==p.revision) return;
+        try {
+          if(localStorage.getItem('wildlife1')!==p.raw) throw new Error();
+        } catch (_) {
+          const msg=dialog.querySelector('[data-wl-message]');
+          msg.hidden=false; msg.textContent='Прогрес змінився. Повторіть збереження.';
+          return;
+        }
         bridge.backupLocalGame(p.raw,p.revision);
       };
       dialog.querySelector('[data-wl-backup]').onclick = () => {
