@@ -399,16 +399,24 @@ final class WildAuth {
         busy=true; label();
         final JSONObject previous=session;
         worker.execute(() -> {
+            // Do not report a successful local logout until the stored token is removed.
+            try {
+                if (!prefs.edit().remove("session").commit()) throw new Exception();
+            } catch (Exception e) {
+                done(previous,"Не вдалося видалити збережену сесію. Спробуйте вийти ще раз.");
+                return;
+            }
             try { post("logout?scope=local",new JSONObject(),previous.getString("access_token")); }
-            catch(Exception ignored) {}
-            prefs.edit().remove("session").commit();
+            catch(Exception ignored) { /* Local logout remains valid when offline. */ }
             activity.runOnUiThread(() -> {
                 if(closed) return;
-                credentials.clearCredentialStateAsync(new ClearCredentialStateRequest(),cancel,activity.getMainExecutor(),
-                    new CredentialManagerCallback<Void, ClearCredentialException>() {
-                        @Override public void onResult(Void result) {}
-                        @Override public void onError(ClearCredentialException e) {}
-                    });
+                try {
+                    credentials.clearCredentialStateAsync(new ClearCredentialStateRequest(),cancel,activity.getMainExecutor(),
+                        new CredentialManagerCallback<Void, ClearCredentialException>() {
+                            @Override public void onResult(Void result) {}
+                            @Override public void onError(ClearCredentialException e) {}
+                        });
+                } catch (Exception ignored) { /* Credential provider must not block local logout. */ }
                 done(null,"Вихід на цьому пристрої виконано.");
             });
         });
