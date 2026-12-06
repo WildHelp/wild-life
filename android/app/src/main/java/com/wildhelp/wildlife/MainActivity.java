@@ -74,6 +74,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface public void signOut() {
             runOnUiThread(() -> { if (auth != null) auth.logout(); });
         }
+        @JavascriptInterface public void prepareCloudRestore(long expectedRevision) {
+            runOnUiThread(() -> { if (auth != null) auth.prepareCloudRestore(expectedRevision); });
+        }
         @JavascriptInterface public void previewCloudSave() {
             runOnUiThread(() -> { if (auth != null) auth.previewCloudSave(); });
         }
