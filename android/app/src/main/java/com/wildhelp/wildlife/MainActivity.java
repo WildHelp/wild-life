@@ -122,6 +122,50 @@ public class MainActivity extends Activity implements SensorEventListener {
         game.getSettings().setAllowFileAccess(false);
         game.getSettings().setAllowContentAccess(false);
         game.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (!BuildConfig.DEV_MODE && view == game && "file:///android_asset/wild-life.html".equals(url)) {
+                    view.evaluateJavascript(
+                    "(function(){\n" +
+                    "  if(!window.WildAccount || window.wildStartAccount550) return;\n" +
+                    "  window.wildStartAccount550=true;\n" +
+                    "  var css=document.createElement('style');\n" +
+                    "  css.textContent='#app.new54.approvedSelect54 .approvedRoot54.wildAccountRoot550{grid-template-rows:clamp(95px,14dvh,142px) minmax(0,1fr) auto!important} @media(max-height:720px){#app.new54.approvedSelect54 .approvedRoot54.wildAccountRoot550{grid-template-rows:86px minmax(0,1fr) auto!important}} #app.new54.approvedSelect54 .wildAccountRoot550 .approvedStatus54{bottom:47px} .wildAccountRow550{display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;padding:3px 0;flex-wrap:wrap} .wildAccountRow550 .wildGoogle550{display:inline-flex!important;align-items:center;justify-content:center;gap:7px;width:auto!important;min-height:36px!important;max-width:100%;margin:0!important;padding:5px 12px!important;border:1px solid #c79b55!important;border-radius:8px!important;background:linear-gradient(180deg,#39291e,#151015 65%,#251710)!important;color:#ffe5b0!important;font:700 12px system-ui,sans-serif!important;box-shadow:inset 0 1px #f3ce8155,0 2px 5px #0008!important;text-shadow:none!important} .wildGoogle550:disabled{opacity:.65} .wildGoogle550:focus-visible{outline:2px solid #fff0bd;outline-offset:2px} .wildGoogleMark550{background:#fff;border-radius:50%;color:#4285f4;font:bold 15px Arial;display:inline-grid;place-items:center;width:20px;height:20px;flex:none} .wildAccountHint550{font:11px system-ui,sans-serif;color:#dfcbb0;text-align:center;max-width:100%;overflow-wrap:anywhere} .wildAccountHint550:empty{display:none}';\n" +
+                    "  document.head.append(css);\n" +
+                    "  function state(){try{return JSON.parse(WildAccount.getState())||{};}catch(e){return {};}}\n" +
+                    "  function sync(){\n" +
+                    "    var st=state();\n" +
+                    "    document.querySelectorAll('.wildAccountRow550').forEach(function(row){\n" +
+                    "      var b=row.querySelector('button'),t=row.querySelector('.wildGoogleText550'),hint=row.querySelector('.wildAccountHint550');\n" +
+                    "      var label=st.busy?'Підключення…':st.connected?'Google підключено':'Увійти через Google';\n" +
+                    "      if(t.textContent!==label)t.textContent=label;\n" +
+                    "      b.disabled=!!(st.busy||st.connected);\n" +
+                    "      var note=st.message||(!st.connected&&!st.busy?'Вхід необов’язковий':'');\n" +
+                    "      if(hint.textContent!==note)hint.textContent=note;\n" +
+                    "    });\n" +
+                    "  }\n" +
+                    "  function mount(target,isStart){\n" +
+                    "    if(!target||target.querySelector(':scope > .wildAccountRow550'))return;\n" +
+                    "    var row=document.createElement('div');row.className='wildAccountRow550';\n" +
+                    "    var b=document.createElement('button');b.type='button';b.className='wildGoogle550';\n" +
+                    "    var g=document.createElement('span');g.className='wildGoogleMark550';g.setAttribute('aria-hidden','true');g.textContent='G';\n" +
+                    "    var t=document.createElement('span');t.className='wildGoogleText550';\n" +
+                    "    b.append(g,t);b.addEventListener('click',function(){if(!b.disabled)WildAccount.signIn();});\n" +
+                    "    var hint=document.createElement('span');hint.className='wildAccountHint550';hint.setAttribute('role','status');\n" +
+                    "    row.append(b,hint);if(isStart)target.classList.add('wildAccountRoot550');target.append(row);\n" +
+                    "  }\n" +
+                    "  function refresh(){\n" +
+                    "    mount(document.querySelector('#app.approvedSelect54 .approvedRoot54'),true);\n" +
+                    "    mount(document.querySelector('.welcome525 article'),false);\n" +
+                    "    sync();\n" +
+                    "  }\n" +
+                    "  window.wildAccountChanged=refresh;\n" +
+                    "  var queued=false;\n" +
+                    "  new MutationObserver(function(){if(!queued){queued=true;requestAnimationFrame(function(){queued=false;refresh();});}}).observe(document.body,{childList:true,subtree:true});\n" +
+                    "  refresh();\n" +
+                    "})();\n", null);
+                }
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 return true;
             }
