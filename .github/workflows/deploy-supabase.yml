@@ -27,5 +27,6 @@ jobs:
       - name: Deploy purchase verifier
         run: |
           supabase functions deploy verify-play-purchase \
-            --project-ref "$SUPABASE_PROJECT_ID"
+            --remote="$SUPABASE_PROJECT_ID" \
+            --yes
             
