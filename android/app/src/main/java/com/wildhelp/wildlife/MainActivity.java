@@ -159,7 +159,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                     "    mount(document.querySelector('.welcome525 article'),false);\n" +
                     "    sync();\n" +
                     "  }\n" +
-                    "  window.wildAccountChanged=refresh;\n" +
+                    "  window.wildStartAccountChanged550=refresh;\n" +
                     "  var queued=false;\n" +
                     "  new MutationObserver(function(){if(!queued){queued=true;requestAnimationFrame(function(){queued=false;refresh();});}}).observe(document.body,{childList:true,subtree:true});\n" +
                     "  refresh();\n" +
@@ -180,7 +180,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (!BuildConfig.DEV_MODE) {
             auth = new WildAuth(this, null, () -> {
                 if (game != null) game.evaluateJavascript(
-                    "if(window.wildAccountChanged)window.wildAccountChanged()", null);
+                    "try{if(window.wildAccountChanged)window.wildAccountChanged()}finally{if(window.wildStartAccountChanged550)window.wildStartAccountChanged550()}", null);
             });
             game.addJavascriptInterface(new AccountBridge(), "WildAccount");
         }
