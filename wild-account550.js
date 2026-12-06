@@ -29,9 +29,23 @@
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.id = 'wlAccountDialog';
-      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення копій ще не підключено. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-close>Продовжити гру</button></div>';
-      dialog.querySelector('[data-wl-action]').onclick = () => {const a=state(); if(!a.busy) a.connected?bridge.signOut():bridge.signIn();};
+      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення копій ще не підключено. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><p data-wl-confirm-note hidden></p><button type="button" data-wl-confirm hidden>Підтвердити збереження</button><button type="button" data-wl-cancel hidden>Скасувати збереження</button><button type="button" data-wl-close>Продовжити гру</button></div>';
+      dialog.querySelector('[data-wl-action]').onclick = () => {cancelBackup();const a=state(); if(!a.busy) a.connected?bridge.signOut():bridge.signIn();};
+      let pendingBackup=null;
+      function cancelBackup(){
+        pendingBackup=null;
+        for(const key of ['confirm-note','confirm','cancel']) dialog.querySelector('[data-wl-'+key+']').hidden=true;
+      }
+      dialog.addEventListener('close',cancelBackup);
+      dialog.querySelector('[data-wl-cancel]').onclick=cancelBackup;
+      dialog.querySelector('[data-wl-confirm]').onclick=()=>{
+        const p=pendingBackup,a=state();
+        cancelBackup();
+        if(!p || !a.connected || a.busy || !a.cloudAvailable || a.email!==p.email || Number(a.cloudRevision)!==p.revision) return;
+        bridge.backupLocalGame(p.raw,p.revision);
+      };
       dialog.querySelector('[data-wl-backup]').onclick = () => {
+        cancelBackup();
         const a=state();
         if(!a.connected || a.busy || !a.cloudAvailable || typeof bridge.backupLocalGame!=='function') return;
         const revision=Number(a.cloudRevision);
@@ -47,8 +61,11 @@
           return;
         }
         const question=revision>0?'Замінити хмарну копію (версія '+revision+') поточним прогресом цього телефону? Попередню копію буде втрачено.':'Створити хмарну копію поточного прогресу?';
-        if(!window.confirm(question)) return;
-        bridge.backupLocalGame(raw,revision);
+        pendingBackup={raw,revision,email:a.email};
+        const note=dialog.querySelector('[data-wl-confirm-note]');
+        note.textContent=question;note.hidden=false;
+        dialog.querySelector('[data-wl-confirm]').hidden=false;
+        dialog.querySelector('[data-wl-cancel]').hidden=false;
       };
       dialog.querySelector('[data-wl-close]').onclick = () => dialog.close();
       document.body.append(dialog);
