@@ -11,8 +11,8 @@ android {
         applicationId 'com.wildhelp.wildlife'
         minSdk 26
         targetSdk 35
-        versionCode 52
-        versionName '5.0.2'
+        versionCode 55001
+        versionName '5.5.0'
     }
 
     signingConfigs {
