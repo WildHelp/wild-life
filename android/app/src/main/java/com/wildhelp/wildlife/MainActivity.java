@@ -74,6 +74,18 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface public void signOut() {
             runOnUiThread(() -> { if (auth != null) auth.logout(); });
         }
+        @JavascriptInterface public void deliverPreparedRestore(long expectedRevision) {
+            runOnUiThread(() -> {
+                if (auth == null || game == null ||
+                    !"file:///android_asset/wild-life.html".equals(game.getUrl())) return;
+                auth.deliverPreparedRestore(expectedRevision, raw -> {
+                    if (game == null || !"file:///android_asset/wild-life.html".equals(game.getUrl())) return;
+                    game.evaluateJavascript(
+                        "if(typeof window.wildReceiveCloudRestore==='function')window.wildReceiveCloudRestore("
+                        + expectedRevision + "," + org.json.JSONObject.quote(raw) + ");", null);
+                });
+            });
+        }
         @JavascriptInterface public void prepareCloudRestore(long expectedRevision) {
             runOnUiThread(() -> { if (auth != null) auth.prepareCloudRestore(expectedRevision); });
         }
