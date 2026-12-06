@@ -1,13 +1,16 @@
 name: WILD LIFE — Play Bundle (test)
+
 on:
   workflow_dispatch:
     inputs:
       version_code:
         description: 'Play versionCode (must increase each upload)'
         required: true
-        default: '55000'
+        default: '55001'
+
 permissions:
   contents: read
+
 jobs:
   bundle:
     runs-on: ubuntu-24.04
@@ -37,10 +40,10 @@ jobs:
           text = p.read_text()
           for pattern, replacement in [
               (r"(id\s+['\"]com\.android\.application['\"]\s+version\s+['\"])[^'\"]+", r'\g<1>8.10.1'),
-              (r'(?m)^\s*compileSdk\s+\d+\s*$', '\n    compileSdk 36'),
-              (r'(?m)^\s*targetSdk\s+\d+\s*$', '\n        targetSdk 36'),
-              (r'(?m)^\s*versionCode\s+\d+\s*$', '\n        versionCode '+str(version)),
-              (r'(?m)^\s*versionName\s+[\'\"][^\'\"]+[\'\"]\s*$', "\n        versionName '5.5.0'")]:
+              (r'(?m)^\s*compileSdk\s+\d+\s*$', '\n compileSdk 36'),
+              (r'(?m)^\s*targetSdk\s+\d+\s*$', '\n targetSdk 36'),
+              (r'(?m)^\s*versionCode\s+\d+\s*$', '\n versionCode '+str(version)),
+              (r'(?m)^\s*versionName\s+[\'\"][^\'\"]+[\'\"]\s*$', "\n versionName '5.5.0'")]:
               text, n = re.subn(pattern, replacement, text)
               assert n == 1, 'Unexpected Gradle layout: '+pattern
           p.write_text(text)
@@ -68,20 +71,27 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/wild-life.jks
           test -s android/app/wild-life.jks
-      - name: Build signed player AAB
+      - name: Build signed player AAB and APK
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: gradle bundlePlayerRelease
+        run: gradle bundlePlayerRelease assemblePlayerRelease
       - name: Verify and stage
         run: |
           mkdir -p play-output
           cp android/app/build/outputs/bundle/playerRelease/app-player-release.aab play-output/WILD-LIFE-PLAY-TEST.aab
+          cp android/app/build/outputs/apk/player/release/app-player-release.apk play-output/WILD-LIFE.apk
           jarsigner -verify play-output/WILD-LIFE-PLAY-TEST.aab
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs play-output/WILD-LIFE.apk
       - uses: actions/upload-artifact@v4
         with:
           name: WILD-LIFE-PLAY-TEST
           path: play-output/WILD-LIFE-PLAY-TEST.aab
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WILD-LIFE-PLAYER-APK
+          path: play-output/WILD-LIFE.apk
           if-no-files-found: error
       - name: Clean key
         if: always()
