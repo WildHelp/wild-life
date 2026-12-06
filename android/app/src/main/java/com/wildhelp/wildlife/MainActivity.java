@@ -140,6 +140,8 @@ public class MainActivity extends Activity implements SensorEventListener {
         game.setBackgroundColor(Color.BLACK);
         game.getSettings().setJavaScriptEnabled(true);
         game.getSettings().setDomStorageEnabled(true);
+        // Megan's local, prerecorded tutorial must continue between game screens without a second tap.
+        game.getSettings().setMediaPlaybackRequiresUserGesture(false);
         game.getSettings().setAllowFileAccess(false);
         game.getSettings().setAllowContentAccess(false);
         game.setWebViewClient(new WebViewClient() {
