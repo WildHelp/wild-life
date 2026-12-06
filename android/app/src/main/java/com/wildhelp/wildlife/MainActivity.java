@@ -64,6 +64,18 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
     }
 
+    public class AccountBridge {
+        @JavascriptInterface public String getState() {
+            return auth == null ? "{}" : auth.getState();
+        }
+        @JavascriptInterface public void signIn() {
+            runOnUiThread(() -> { if (auth != null) auth.signIn(); });
+        }
+        @JavascriptInterface public void signOut() {
+            runOnUiThread(() -> { if (auth != null) auth.logout(); });
+        }
+    }
+
     @Override public void onSensorChanged(SensorEvent event) {
         if (event.sensor.getType() != Sensor.TYPE_STEP_COUNTER || event.values.length == 0) return;
         long raw = (long) event.values[0];
@@ -122,11 +134,11 @@ public class MainActivity extends Activity implements SensorEventListener {
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(game, new android.widget.FrameLayout.LayoutParams(-1, -1));
         if (!BuildConfig.DEV_MODE) {
-            android.widget.Button account = new android.widget.Button(this);
-            account.setAllCaps(false);
-            android.widget.FrameLayout.LayoutParams position = new android.widget.FrameLayout.LayoutParams(-2, -2, android.view.Gravity.TOP | android.view.Gravity.END);
-            root.addView(account, position);
-            auth = new WildAuth(this, account);
+            auth = new WildAuth(this, null, () -> {
+                if (game != null) game.evaluateJavascript(
+                    "if(window.wildAccountChanged)window.wildAccountChanged()", null);
+            });
+            game.addJavascriptInterface(new AccountBridge(), "WildAccount");
         }
         setContentView(root);
 
@@ -144,7 +156,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         if (auth != null) auth.close();
         if (game != null) {
             game.removeJavascriptInterface("WildSteps");
+            game.removeJavascriptInterface("WildAccount");
             game.destroy();
+            game = null;
         }
         super.onDestroy();
     }
