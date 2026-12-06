@@ -26,7 +26,62 @@
     try { return JSON.parse(bridge.getState()); } catch (_) { return {connected:false,busy:false}; }
   }
   const SAVE_KEY='wildlife1', RECOVERY_KEY='wildlife1.pre-cloud-restore';
+  const UNDO_KEY='wildlife1.pre-local-rollback';
   let restoreRequest=null;
+  function readInsurance(){
+    try{
+      const raw=localStorage.getItem(RECOVERY_KEY);
+      const copy=JSON.parse(raw||'null');
+      if(!copy||copy.schema!==1||!Object.hasOwn(copy,'previous'))return null;
+      if(copy.previous!==null){
+        if(typeof copy.previous!=='string'||new TextEncoder().encode(copy.previous).length>262144)return null;
+        const data=JSON.parse(copy.previous);
+        if(!data||typeof data!=='object'||Array.isArray(data)||!Number.isSafeInteger(data.level)||data.level<1||
+          !(data.hero===null||(Number.isInteger(data.hero)&&data.hero>=0&&data.hero<=5)))return null;
+        // Reject dangerous object keys from a damaged local backup.
+        const inspect=(v,d=0)=>{
+          if(d>24)throw new Error('depth');
+          if(v&&typeof v==='object')for(const k of Object.keys(v)){
+            if(['__proto__','constructor','prototype'].includes(k))throw new Error('key');
+            inspect(v[k],d+1);
+          }
+        };
+        inspect(data);
+      }
+      return {raw,previous:copy.previous};
+    }catch(_){return null;}
+  }
+  function rollbackLocal(p,dialog){
+    let wrote=false;
+    const previousSave=save;
+    try{
+      const copy=readInsurance();
+      if(!copy||copy.raw!==p.insurance||localStorage.getItem(SAVE_KEY)!==p.raw||JSON.stringify(s)!==p.live)throw new Error('changed');
+      if(copy.previous===p.raw)throw new Error('same');
+      const before=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:p.raw});
+      localStorage.setItem(UNDO_KEY,before);
+      if(localStorage.getItem(UNDO_KEY)!==before)throw new Error('backup');
+      if(copy.previous===null)localStorage.removeItem(SAVE_KEY);
+      else localStorage.setItem(SAVE_KEY,copy.previous);
+      wrote=true;
+      if(localStorage.getItem(SAVE_KEY)!==copy.previous)throw new Error('write');
+      save=function(){};
+      window.location.reload();
+    }catch(_){
+      save=previousSave;
+      if(wrote){
+        try{
+          if(p.raw===null)localStorage.removeItem(SAVE_KEY);
+          else localStorage.setItem(SAVE_KEY,p.raw);
+          if(localStorage.getItem(SAVE_KEY)!==p.raw)throw new Error();
+        }catch(_){
+          restoreMessage(dialog,'Не вдалося повернути поточний стан. Обидві страхові копії збережено; не перезапускайте гру.');
+          return;
+        }
+      }
+      restoreMessage(dialog,'Повернення скасовано: локальні дані змінилися або сховище недоступне.');
+    }
+  }
   function validRestore(raw,level){
     if(typeof raw!=='string'||new TextEncoder().encode(raw).length>262144) throw new Error('size');
     const data=JSON.parse(raw);
@@ -92,7 +147,7 @@
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.id = 'wlAccountDialog';
-      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення замінює локальний прогрес після підтвердження та створення страхової копії. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-preview hidden>Перевірити хмарну копію</button><p data-wl-preview-info hidden></p><button type="button" data-wl-prepare hidden>Підготувати копію до відновлення</button><button type="button" data-wl-restore hidden>Відновити прогрес</button><p data-wl-confirm-note hidden></p><button type="button" data-wl-confirm hidden>Підтвердити збереження</button><button type="button" data-wl-cancel hidden>Скасувати збереження</button><button type="button" data-wl-close>Продовжити гру</button></div>';
+      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення замінює локальний прогрес після підтвердження та створення страхової копії. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-preview hidden>Перевірити хмарну копію</button><p data-wl-preview-info hidden></p><button type="button" data-wl-prepare hidden>Підготувати копію до відновлення</button><button type="button" data-wl-restore hidden>Відновити прогрес</button><button type="button" data-wl-undo hidden>Повернути попередній локальний прогрес</button><p data-wl-confirm-note hidden></p><button type="button" data-wl-confirm hidden>Підтвердити збереження</button><button type="button" data-wl-cancel hidden>Скасувати збереження</button><button type="button" data-wl-close>Продовжити гру</button></div>';
       dialog.querySelector('[data-wl-action]').onclick = () => {cancelBackup();const a=state(); if(!a.busy) a.connected?bridge.signOut():bridge.signIn();};
       let pendingBackup=null;
       function cancelBackup(){
@@ -104,7 +159,9 @@
       dialog.querySelector('[data-wl-confirm]').onclick=()=>{
         const p=pendingBackup,a=state();
         cancelBackup();
-        if(!p || !a.connected || a.busy || !a.cloudAvailable || a.email!==p.email || Number(a.cloudRevision)!==p.revision) return;
+        if(!p||a.busy)return;
+        if(p.undo){rollbackLocal(p,dialog);return;}
+        if(!a.connected || !a.cloudAvailable || a.email!==p.email || Number(a.cloudRevision)!==p.revision) return;
         try {
           if(localStorage.getItem('wildlife1')!==p.raw) throw new Error();
         } catch (_) {
@@ -117,6 +174,19 @@
           restoreRequest={previous:p.raw,live:p.live,revision:p.revision,level:p.level,email:p.email};
           bridge.deliverPreparedRestore(p.revision);
         } else bridge.backupLocalGame(p.raw,p.revision);
+      };
+      dialog.querySelector('[data-wl-undo]').onclick=()=>{
+        cancelBackup();if(state().busy)return;
+        try{
+          const copy=readInsurance(),raw=localStorage.getItem(SAVE_KEY);
+          if(!copy||copy.previous===raw)return;
+          pendingBackup={undo:true,insurance:copy.raw,raw,live:JSON.stringify(s)};
+          const note=dialog.querySelector('[data-wl-confirm-note]');
+          note.textContent='Повернути локальний стан до останнього хмарного відновлення? Поточний стан буде замінено, але окрему копію буде збережено на телефоні. Серверні дані не зміняться.';
+          note.hidden=false;
+          const yes=dialog.querySelector('[data-wl-confirm]'),no=dialog.querySelector('[data-wl-cancel]');
+          yes.textContent='Підтвердити повернення';no.textContent='Скасувати';yes.hidden=false;no.hidden=false;
+        }catch(_){restoreMessage(dialog,'Не вдалося прочитати страхову копію.');}
       };
       dialog.querySelector('[data-wl-restore]').onclick = () => {
         cancelBackup();const a=state();
@@ -178,6 +248,7 @@
     document.querySelectorAll('[data-wl-cloud]').forEach(el=>{el.hidden=!a.connected||a.busy;el.textContent=!a.cloudAvailable?'Хмарна копія недоступна':a.cloudRevision>0?'Хмарна копія існує · версія '+a.cloudRevision:'Хмарної копії ще немає';});
     document.querySelectorAll('[data-wl-message]').forEach(el=>{el.textContent=a.message||'';el.hidden=!el.textContent;});
     document.querySelectorAll('[data-wl-preview]').forEach(el=>{el.hidden=!a.connected||typeof bridge.previewCloudSave!=='function';el.disabled=!!a.busy;});
+    document.querySelectorAll('[data-wl-undo]').forEach(el=>{let ok=false;try{const copy=readInsurance();ok=!!copy&&copy.previous!==localStorage.getItem(SAVE_KEY);}catch(_){}el.hidden=!ok;el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-restore]').forEach(el=>{const ok=a.connected&&a.cloudAvailable&&a.cloudRestoreReady&&a.cloudPreviewRevision===a.cloudRevision&&typeof bridge.deliverPreparedRestore==='function';el.hidden=!ok;el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-prepare]').forEach(el=>{const ok=a.connected&&a.cloudAvailable&&Number(a.cloudRevision)>0&&a.cloudPreviewRevision===a.cloudRevision&&typeof bridge.prepareCloudRestore==='function';el.hidden=!ok;el.disabled=!!a.busy||!!a.cloudRestoreReady;el.textContent=a.cloudRestoreReady?'Копію підготовлено':'Підготувати копію до відновлення';});
     document.querySelectorAll('[data-wl-preview-info]').forEach(el=>{const ok=a.connected&&!a.busy&&a.cloudAvailable&&Number(a.cloudPreviewRevision)>0&&a.cloudPreviewRevision===a.cloudRevision&&Number(a.cloudPreviewLevel)>0;el.hidden=!ok;el.textContent=ok?'Копія: рівень '+a.cloudPreviewLevel+' · версія '+a.cloudPreviewRevision:'';});
