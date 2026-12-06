@@ -30,7 +30,7 @@
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.id = 'wlAccountDialog';
-      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення копій ще не підключено. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-preview hidden>Перевірити хмарну копію</button><p data-wl-preview-info hidden></p><p data-wl-confirm-note hidden></p><button type="button" data-wl-confirm hidden>Підтвердити збереження</button><button type="button" data-wl-cancel hidden>Скасувати збереження</button><button type="button" data-wl-close>Продовжити гру</button></div>';
+      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення копій ще не підключено. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-preview hidden>Перевірити хмарну копію</button><p data-wl-preview-info hidden></p><button type="button" data-wl-prepare hidden>Підготувати копію до відновлення</button><p data-wl-confirm-note hidden></p><button type="button" data-wl-confirm hidden>Підтвердити збереження</button><button type="button" data-wl-cancel hidden>Скасувати збереження</button><button type="button" data-wl-close>Продовжити гру</button></div>';
       dialog.querySelector('[data-wl-action]').onclick = () => {cancelBackup();const a=state(); if(!a.busy) a.connected?bridge.signOut():bridge.signIn();};
       let pendingBackup=null;
       function cancelBackup(){
@@ -51,6 +51,10 @@
           return;
         }
         bridge.backupLocalGame(p.raw,p.revision);
+      };
+      dialog.querySelector('[data-wl-prepare]').onclick = () => {
+        cancelBackup();const a=state();
+        if(a.connected&&!a.busy&&a.cloudAvailable&&Number.isSafeInteger(a.cloudRevision)&&a.cloudRevision>0&&a.cloudPreviewRevision===a.cloudRevision&&typeof bridge.prepareCloudRestore==='function') bridge.prepareCloudRestore(a.cloudRevision);
       };
       dialog.querySelector('[data-wl-preview]').onclick = () => {
         cancelBackup();const a=state();
@@ -94,6 +98,7 @@
     document.querySelectorAll('[data-wl-cloud]').forEach(el=>{el.hidden=!a.connected||a.busy;el.textContent=!a.cloudAvailable?'Хмарна копія недоступна':a.cloudRevision>0?'Хмарна копія існує · версія '+a.cloudRevision:'Хмарної копії ще немає';});
     document.querySelectorAll('[data-wl-message]').forEach(el=>{el.textContent=a.message||'';el.hidden=!el.textContent;});
     document.querySelectorAll('[data-wl-preview]').forEach(el=>{el.hidden=!a.connected||typeof bridge.previewCloudSave!=='function';el.disabled=!!a.busy;});
+    document.querySelectorAll('[data-wl-prepare]').forEach(el=>{const ok=a.connected&&a.cloudAvailable&&Number(a.cloudRevision)>0&&a.cloudPreviewRevision===a.cloudRevision&&typeof bridge.prepareCloudRestore==='function';el.hidden=!ok;el.disabled=!!a.busy||!!a.cloudRestoreReady;el.textContent=a.cloudRestoreReady?'Копію підготовлено':'Підготувати копію до відновлення';});
     document.querySelectorAll('[data-wl-preview-info]').forEach(el=>{const ok=a.connected&&!a.busy&&a.cloudAvailable&&Number(a.cloudPreviewRevision)>0&&a.cloudPreviewRevision===a.cloudRevision&&Number(a.cloudPreviewLevel)>0;el.hidden=!ok;el.textContent=ok?'Копія: рівень '+a.cloudPreviewLevel+' · версія '+a.cloudPreviewRevision:'';});
     document.querySelectorAll('[data-wl-backup]').forEach(el=>{el.hidden=!a.connected||typeof bridge.backupLocalGame!=='function';el.disabled=!!a.busy||!a.cloudAvailable;});
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
