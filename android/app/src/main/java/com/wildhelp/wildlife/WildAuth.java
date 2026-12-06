@@ -79,6 +79,7 @@ final class WildAuth {
                 .put("cloudRevision",session == null ? 0L : session.optLong("wild_cloud_revision",0L))
                 .put("cloudPreviewLevel",session == null ? 0 : session.optInt("wild_cloud_preview_level",0))
                 .put("cloudPreviewRevision",session == null ? 0L : session.optLong("wild_cloud_preview_revision",0L))
+                .put("cloudRestoreReady",session != null && session.has("wild_cloud_restore_payload") && session.optLong("wild_cloud_restore_revision",-1)==session.optLong("wild_cloud_revision",0))
                 .put("message",message).toString();
         } catch (Exception ignored) { displayState = "{}"; }
         if (changed != null) changed.run();
@@ -179,10 +180,51 @@ final class WildAuth {
     }
     // Manual, revision-checked backup of untrusted LOCAL game state.
     // Never transfer local coins to the authoritative server wallet.
+    // Staging is session-scoped and does not write any local or remote game data.
+    private void clearPreparedRestore(JSONObject value) {
+        value.remove("wild_cloud_restore_payload");
+        value.remove("wild_cloud_restore_revision");
+    }
+    void prepareCloudRestore(long expectedRevision) {
+        if (closed || busy || session == null) return;
+        final JSONObject current = session;
+        clearPreparedRestore(current);
+        if (expectedRevision <= 0 || current.optLong("wild_cloud_revision",0) != expectedRevision
+                || current.optLong("wild_cloud_preview_revision",0) != expectedRevision) {
+            message = "Спочатку перевірте актуальну хмарну копію.";
+            label(); return;
+        }
+        busy = true; message = ""; label();
+        worker.execute(() -> {
+            try {
+                JSONObject remote = postTo(REST,"rpc/wild_get_game_save",new JSONObject(),current.getString("access_token"));
+                long revision = remote.getLong("revision");
+                if (revision < 0) throw new Exception();
+                current.put("wild_cloud_revision",revision);
+                if (revision != expectedRevision) {
+                    done(current,"Хмарна копія змінилася. Перевірте її повторно."); return;
+                }
+                JSONObject payload = remote.optJSONObject("payload");
+                if (payload == null || payload.isNull("hero") || payload.optInt("level",0)<1
+                    || payload.optInt("level",0)!=current.optInt("wild_cloud_preview_level",0)
+                    || payload.toString().getBytes(StandardCharsets.UTF_8).length > 262144) {
+                    done(current,"Хмарна копія має некоректний формат."); return;
+                }
+                current.put("wild_cloud_restore_payload",payload);
+                current.put("wild_cloud_restore_revision",revision);
+                done(current,"Копію підготовлено. Локальний прогрес не змінено.");
+            } catch (Exception e) {
+                clearPreparedRestore(current);
+                current.remove("wild_cloud_revision");
+                done(current,"Не вдалося підготувати хмарну копію.");
+            }
+        });
+    }
     // Preview only: never expose the full snapshot to the WebView or overwrite local progress.
     void previewCloudSave() {
         if (closed || busy || session == null) return;
         final JSONObject current = session;
+        clearPreparedRestore(current);
         busy = true; message = ""; label();
         worker.execute(() -> {
             try {
@@ -207,6 +249,7 @@ final class WildAuth {
     }
     void backupLocalGame(String raw, long expectedRevision) {
         if (closed || busy || session == null) return;
+        clearPreparedRestore(session);
         if (!session.has("wild_cloud_revision") || expectedRevision < 0
                 || session.optLong("wild_cloud_revision",-1) != expectedRevision) {
             message = "Стан копії змінився. Перевірте його перед збереженням.";
