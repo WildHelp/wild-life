@@ -1,0 +1,78 @@
+/* WILD LIFE 5.5.0 — account UI. Native bridge exposes only display state, never tokens. */
+(() => {
+  'use strict';
+  if (!window.WildAccount || window.wildAccountChanged) return;
+  const bridge = window.WildAccount;
+  const style = document.createElement('style');
+  style.textContent = `
+#app.new54 .wlAccountStart { display:flex;align-items:center;justify-content:center;gap:6px;margin:2px auto 0;max-width:100%; }
+#app.new54 .wlAccountStart .g54 { min-height:26px;padding:3px 10px;font-size:11px;width:auto; }
+#app.new54 .wlAccountStart small {font-size:9px;color:#e4cfad;line-height:1.15;}
+#app.new54 .wlAccountPanel {display:grid;gap:4px;}
+#app.new54 .wlAccountPanel .wlAccountRow {display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0;}
+#app.new54 .wlAccountPanel small {overflow-wrap:anywhere;color:#d9c5a7;}
+#wlAccountDialog {box-sizing:border-box;width:min(91vw,390px);max-height:85dvh;overflow:auto;padding:17px;border:1px solid #bf9558;border-radius:15px;color:#ffe6b8;background:radial-gradient(ellipse at top right,#4a2b20,#140e15 70%);box-shadow:0 15px 50px #000b;}
+#wlAccountDialog::backdrop {background:#000b;}
+#wlAccountDialog h2 {font:700 23px Georgia,serif;margin:0 0 12px;color:#f4d18a;}
+#wlAccountDialog p {font-size:13px;line-height:1.4;margin:8px 0;overflow-wrap:anywhere;}
+#wlAccountDialog .wlAccountActions {display:grid;gap:8px;margin-top:14px;}
+#wlAccountDialog button {min-height:39px;padding:8px 12px;border:1px solid #a97b40;border-radius:8px;color:#fff1d1;background:linear-gradient(#503926,#21160f);font-weight:700;box-shadow:inset 0 1px 1px #e6bd6750;}
+#wlAccountDialog button:disabled {opacity:.55;}
+#wlAccountDialog .wlPrimary {background:linear-gradient(#af7c30,#634018);}
+`;
+  document.head.append(style);
+  function state() {
+    try { return JSON.parse(bridge.getState()); } catch (_) { return {connected:false,busy:false}; }
+  }
+  function open() {
+    let dialog = document.getElementById('wlAccountDialog');
+    if (!dialog) {
+      dialog = document.createElement('dialog');
+      dialog.id = 'wlAccountDialog';
+      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-close>Продовжити гру</button></div>';
+      dialog.querySelector('[data-wl-action]').onclick = () => {const a=state(); if(!a.busy) a.connected?bridge.signOut():bridge.signIn();};
+      dialog.querySelector('[data-wl-close]').onclick = () => dialog.close();
+      document.body.append(dialog);
+    }
+    refresh();
+    if (!dialog.open) dialog.showModal();
+  }
+  function refresh() {
+    const a=state();
+    const status=a.busy?'З’єднання…':a.connected?'Google підключено':'Гостьовий режим';
+    document.querySelectorAll('[data-wl-status]').forEach(el=>el.textContent=status);
+    document.querySelectorAll('[data-wl-email]').forEach(el=>{el.textContent=a.connected?(a.email||''):'';el.hidden=!el.textContent;});
+    document.querySelectorAll('[data-wl-message]').forEach(el=>{el.textContent=a.message||'';el.hidden=!el.textContent;});
+    document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
+    document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):'Акаунт ›';el.onclick=open;});
+  }
+  window.wildAccountChanged=refresh;
+  const settings = views54.settings520;
+  views54.settings520 = function() {
+    const account = panel54('<div class="wlAccountPanel"><div class="wlAccountRow"><h3>Акаунт</h3><button class="g54" type="button" data-wl-open="settings">Акаунт ›</button></div><small data-wl-status></small><small data-wl-email hidden></small></div>');
+    const html=settings();
+    const index=html.indexOf('<section');
+    return index<0?account+html:html.slice(0,index)+account+html.slice(index);
+  };
+  const base=render;
+  render=function(){
+    base();
+    const header=document.querySelector('#app.new54.select54 .selectBrand54');
+    if(header&&!header.querySelector('.wlAccountStart')){
+      const row=document.createElement('div');
+      row.className='wlAccountStart';
+      row.innerHTML='<button type="button" class="g54" data-wl-open="start">G · Увійти через Google</button><small>або грай<br>як гість</small>';
+      header.append(row);
+    }
+    refresh();
+  };
+  // Do not render the whole game again at startup: preserve input and guide state.
+  const initial=document.querySelector('#app.new54.select54 .selectBrand54');
+  if(initial&&!initial.querySelector('.wlAccountStart')){
+    const row=document.createElement('div');
+    row.className='wlAccountStart';
+    row.innerHTML='<button type="button" class="g54" data-wl-open="start">G · Увійти через Google</button><small>або грай<br>як гість</small>';
+    initial.append(row);
+  }
+  refresh();
+})();
