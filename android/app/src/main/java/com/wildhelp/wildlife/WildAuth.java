@@ -41,6 +41,9 @@ final class WildAuth {
     private static final String ALIAS = "wild_auth_session_v1";
     private final Activity activity;
     private final Button button;
+    private final Runnable changed;
+    private volatile String displayState = "{}";
+    private String message = "";
     private final CredentialManager credentials;
     private final SharedPreferences prefs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -48,26 +51,38 @@ final class WildAuth {
     private volatile boolean closed;
     private JSONObject session;
     private boolean busy;
-    WildAuth(Activity activity, Button button) {
+    WildAuth(Activity activity, Button button) { this(activity, button, null); }
+    WildAuth(Activity activity, Button button, Runnable changed) {
         this.activity = activity;
         this.button = button;
+        this.changed = changed;
         credentials = CredentialManager.create(activity);
         prefs = activity.getSharedPreferences("wild_auth_secure", Activity.MODE_PRIVATE);
-        button.setOnClickListener(v -> account());
+        if (button != null) button.setOnClickListener(v -> account());
         label();
         if (prefs.contains("session")) restore();
     }
     private void label() {
-        button.setEnabled(!busy);
-        button.setText(busy ? "..." : session == null ? "Google · Вхід" : "Акаунт");
+        if (button != null) {
+            button.setEnabled(!busy);
+            button.setText(busy ? "..." : session == null ? "Google · Вхід" : "Акаунт");
+        }
+        JSONObject user = session == null ? null : session.optJSONObject("user");
+        try {
+            displayState = new JSONObject().put("busy",busy).put("connected",session != null)
+                .put("email",user == null ? "" : user.optString("email", ""))
+                .put("message",message).toString();
+        } catch (Exception ignored) { displayState = "{}"; }
+        if (changed != null) changed.run();
     }
     private void done(JSONObject value, String message) {
         activity.runOnUiThread(() -> {
             if (closed) return;
             session = value;
             busy = false;
+            this.message = message == null ? "" : message;
             label();
-            if (message != null) new AlertDialog.Builder(activity).setTitle("WILD LIFE")
+            if (button != null && message != null) new AlertDialog.Builder(activity).setTitle("WILD LIFE")
                 .setMessage(message).setPositiveButton("OK", null).show();
         });
     }
@@ -85,7 +100,10 @@ final class WildAuth {
                 .setNegativeButton("Грати як гість", null).setPositiveButton("Увійти через Google", (d,w) -> signIn()).show();
         }
     }
-    private void signIn() {
+    String getState() { return displayState; }
+    void signIn() {
+        if (busy || closed || session != null) return;
+        message = "";
         busy = true; label();
         try {
             byte[] random = new byte[32]; new SecureRandom().nextBytes(random);
@@ -173,11 +191,13 @@ final class WildAuth {
                 save(result); done(result,null);
             } catch (Exception e) {
                 if(e instanceof HttpFailure && (((HttpFailure)e).status==400 || ((HttpFailure)e).status==401)) prefs.edit().remove("session").commit();
-                done(null,null);
+                done(null,"Не вдалося відновити сесію. Перевірте інтернет або увійдіть ще раз.");
             }
         });
     }
-    private void logout() {
+    void logout() {
+        if (busy || closed || session == null) return;
+        message = "";
         busy=true; label();
         final JSONObject previous=session;
         worker.execute(() -> {
