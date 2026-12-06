@@ -267,6 +267,7 @@
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):'Акаунт ›';el.onclick=open;});
   }
+  window.wildOpenAccount550=open;
   window.wildAccountChanged=refresh;
   const settings = views54.settings520;
   views54.settings520 = function() {
