@@ -289,6 +289,24 @@ assert.equal(fractions.loss4,0);
         with self.assertRaises(ValueError):
             stage_gameplay_pair(main, staged_knowledge)
 
+    def test_activated_gameplay_scripts(self):
+        import re
+        import subprocess
+        from xp550_stage_boot import stage_gameplay_pair, stage_module_loading, XP_SCRIPT, MAIN_SCRIPT
+        root = Path(__file__).resolve().parents[1]
+        main, knowledge = stage_gameplay_pair(
+            (root / "wild-life.html").read_text(encoding="utf-8"),
+            (root / "knowledge550.js").read_text(encoding="utf-8"))
+        main = stage_module_loading(main)
+        self.assertEqual(main.count(XP_SCRIPT), 1)
+        self.assertLess(main.index(XP_SCRIPT), main.index(MAIN_SCRIPT))
+        scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script\\s*>", main, flags=re.S|re.I)
+        self.assertTrue(any("prepareXPBoot550(s,need())" in script for script in scripts))
+        for script in scripts:
+            if script.strip():
+                subprocess.run(["node", "--check", "-"], input=script, text=True, check=True)
+        subprocess.run(["node", "--check", "-"], input=knowledge, text=True, check=True)
+
     def test_knowledge_help(self):
         from xp550_stage_knowledge import stage_knowledge_help
         source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
