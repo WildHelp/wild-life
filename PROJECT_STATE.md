@@ -225,3 +225,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2 consolidation: stage_knowledge now delegates to existing stage_knowledge_progress and stage_knowledge_answer, eliminating conflicting r.mode mapping in favor of i+3 (ba37bae17f1b67f092c9728e47776b0ac84878fb). Both mandatory-discipline labels matched independently (42d6a2eccca33ddae24a3604b99d91a7033cbd47); unified regression test added (28f9685a6aaf9f225d1a7d8cc0e9774ac8691506). CI pending, candidate not activated. Next verify CI, align primary answer and completed-track guards. Seven milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2: CI runs 47798209562 and 47798290747 failed at Verify XP integration markers (later steps skipped). Actual knowledge550.js contains two occurrences of ' · авто XP'; staged exact-once replacement was ambiguous. Replaced it with two distinct context-specific markers in tests/xp550_stage_boot.py (32dced0f15f343f9ad822dd42e77233762566d6a). Each context observed once; CI for fix not yet confirmed. Next verify staged tests, fix any remaining marker failures, then align primary answers and completed-track guards. Seven milestones remain. Runtime, LIVE/main and Supabase unchanged.
