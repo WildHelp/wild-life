@@ -549,3 +549,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: packaged wild-reward-journal550.js before account UI in DEV Android workflow (531b14b4b8f1e52c42a345d84ff3e63dec2ceeac). Native transport CI 47827094456 passed; journal-enabled CI 47826893244 passed, one subsequent checkpoint build 47826902664 failed (cause not yet inspected), latest bridge/integration builds pending. Next inspect failed job and verify packaged build, test live state/retry lifecycle and conflicts. Gate remains false; no deployment or changes to LIVE/main. Two milestones, six release substeps, three internal tasks remain.
+
+
+07.12.2026 — 7.2 B: diagnosed failed CI 47826902664 from job logs: Maven Central HTTP 429 on Kotlin dependencies during Gradle resolution, not a reported game compile error. Bridge CI 47827229181 and 47827237197 passed. Reduced redundant DEV builds using paths-ignore for docs/checkpoints and isolated SQL-only changes, plus latest-build concurrency cancellation (001ee260617254b4783d014d1c3499a8edfbe7bd). Latest integrated APK still needs verification; next address reward orchestration lifecycle/retry tests. No feature activation or hosted changes. Two milestones, six substeps, three internal tasks remain; LIVE/main unchanged.
