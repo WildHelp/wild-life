@@ -39,3 +39,18 @@ def stage_resets(source):
     for old, new in RESET_MARKERS:
         source = once(source, old, new)
     return source
+
+KNOWLEDGE_MARKERS = (
+    ("function xpCap550(){return 25+Math.max(0,Math.floor((s.level-1)/5)*5)}", "function xpCap550(i){return caps()[i+3]}"),
+    ("function xpText550(i){return `${knowledge550().xp[i]} / ${xpCap550()} XP`}", "function xpText550(i){return `${s.catXP[i+3]} / ${xpCap550(i)} XP`}"),
+    ("bar54(knowledge550().xp[m],xpCap550())", "bar54(s.catXP[m+3],xpCap550(m))"),
+    ("bar54(knowledge550().xp[i],xpCap550())", "bar54(s.catXP[i+3],xpCap550(i))"),
+    ("bar54(knowledge550().xp[j],xpCap550())", "bar54(s.catXP[j+3],xpCap550(j))"),
+    (" · авто XP", ""),
+)
+
+def stage_knowledge_progress(source):
+    """Stage shared progress display; answer and limit handling must follow before activation."""
+    for old, new in KNOWLEDGE_MARKERS:
+        source = once(source, old, new)
+    return source
