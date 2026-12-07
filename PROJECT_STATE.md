@@ -576,3 +576,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 C: added four presentation tests (56fdf3c358c2a017c88e844a4ff621d953cf76da) for exact balance count-up, invalid/duplicate popup guard, reduced motion and dismissal/cancellation, included in Android CI. Latest animation build was pending before new commits; presentation tests not yet confirmed. B conflict reconciliation and D rollout remain outstanding. Two milestones, six release substeps, three internal tasks remain. Native gate false, LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — 7.2 C completed at automated presentation-test level: CI 47829647659 job 146665000316 reward UI contract step success; signed build failed due Maven Central HTTP 429 Kotlin dependency resolution, confirmed from logs. No visual acceptance on Android yet; included in D/owner acceptance. Remaining internal tasks B conflict recovery and D deployment/end-to-end; two main milestones, six release substeps, two internal tasks. Gate false. LIVE/main and hosted Supabase unchanged. Next implement bounded conflict recovery without overwriting progress, then rerun final integrated build.
