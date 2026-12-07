@@ -2,6 +2,8 @@ import unittest
 from pathlib import Path
 from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS, stage_knowledge_answer, KNOWLEDGE_ANSWER_MARKERS
 
+from xp550_stage_knowledge import stage_knowledge
+
 class BootStageTests(unittest.TestCase):
     def test_actual_source(self):
         source = (Path(__file__).resolve().parents[1] / "wild-life.html").read_text(encoding="utf-8")
@@ -69,6 +71,15 @@ class BootStageTests(unittest.TestCase):
                 stage_knowledge_answer(fixture.replace(old, ""))
             with self.assertRaises(ValueError):
                 stage_knowledge_answer(fixture + "\n" + old)
+
+    def test_unified_knowledge(self):
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        candidate = stage_knowledge(source)
+        self.assertIn("resolveXPAnswer550(s,need(),i+3,gain,boost4(5))", candidate)
+        self.assertNotIn("ДОДАТКОВИЙ РОЗВИТОК", candidate)
+        self.assertEqual(candidate.count("ОБОВ’ЯЗКОВІ ДИСЦИПЛІНИ"), 2)
+        with self.assertRaises(ValueError):
+            stage_knowledge(candidate)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
