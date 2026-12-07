@@ -306,3 +306,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 5 staged-complete: paired gameplay run 47804011929/job 146577103481 completed/success including XP integration, Node XP, Megan and signed APK/AAB. Runtime activation remains milestone 7. Milestone 6 started: added regression test test_knowledge_help for mandatory discipline XP help text (2d0db1402b2910f20d4aa500001258111c181c5c), including fail-closed markers; CI pending. Next audit actual progress and navigation UI, compose help transform, implement owner-requested horizontal swipe navigation with gesture guards and tests. Three of eight milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 6: inspected actual bottom54 navigation in wild-life.html: home, daily, stats, shop, life. Added isolated wild-swipe550.js candidate (2be9aae42957fcbe8e4d8413b21016d3e809b551), left/right adjacent main-page navigation via existing go(), no wrap, 65px minimum, horizontal dominance, duration limit, edge/vertical/multitouch cancellation, blocked controls, scrollable elements, dialogs, guides and case activity. Not yet loaded in Android assets or tested. Next add Node gesture tests and audit actual existing touch handlers/modal selectors before wiring; continue XP UI progress/help. Three milestones remain. Runtime, LIVE/main and Supabase unchanged.
