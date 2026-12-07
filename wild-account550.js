@@ -345,6 +345,9 @@
         const attempt=a.accountId+':'+a.cloudRevision;
         if(autoAttempted===attempt)return;
         p=journal.begin(localStorage,a.accountId,crypto.randomUUID(),a.cloudRevision);
+        const local=journal.attachLineage(localStorage,a.accountId);
+        s.googleRewardPending=local.googleRewardPending;
+        p=journal.read(localStorage);
       }
       const key=p.account+':'+p.delivery;
       if(autoAttempted===key)return;
@@ -364,6 +367,7 @@
         if(response.status==='save_conflict'){
           // Server confirmed no transfer; permit a fresh operation only after cloud revision changes.
           window.WildRewardJournal.releaseConflict(localStorage,p.account,p.delivery,response);
+          delete s.googleRewardPending;
           autoAttempted=p.account+':'+a.cloudRevision;
         }
         if(response.status==='already_received'){
@@ -376,15 +380,16 @@
       const current=localStorage.getItem(SAVE_KEY);
       if(JSON.stringify(s)!==current){autoRewardMessage='Бонус очікує: локальний прогрес змінився. Дані не перезаписано.';return;}
       const recovery=window.WildRewardJournal.recoveryState(localStorage,p.account,response);
-      if(recovery==='conflict'||recovery==='unverified'){
+      if(recovery==='unverified'){
         autoRewardMessage='Бонус очікує: потрібне безпечне відновлення. Поточний прогрес збережено.';
         return;
       }
       validRestore(JSON.stringify(response.payload),JSON.parse(p.raw).level);
-      const result=window.WildRewardJournal.apply(localStorage,p.account,response);
+      const result=recovery==='conflict'?window.WildRewardJournal.recoverProgress(localStorage,p.account,response):window.WildRewardJournal.apply(localStorage,p.account,response);
       // Update the live object before any subsequent game save/render.
       s.coins=result.save.coins;
       s.googleRewardDelivery=result.save.googleRewardDelivery;
+      if(!result.save.googleRewardPending)delete s.googleRewardPending;
       autoRetryAt=0;autoRetryCount=0;autoRewardMessage='';
       render();
       if(result.applied&&typeof window.wildShowGoogleReward==='function')window.wildShowGoogleReward(100,result.save.coins);
