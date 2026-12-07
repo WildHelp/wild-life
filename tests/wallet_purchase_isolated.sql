@@ -61,5 +61,44 @@ begin
  if (r->>'balance')::bigint is distinct from 70 or (r->>'replayed')::boolean is distinct from false then raise exception 'Cross-account isolation failed'; end if;
  if (select balance from public.wild_wallets where user_id=u) is distinct from 40::bigint then raise exception 'Other wallet changed'; end if;
 end $$;
+do $
+declare
+ u uuid := '00000000-0000-0000-0000-000000000001';
+ v uuid := '00000000-0000-0000-0000-000000000002';
+ w uuid := '00000000-0000-0000-0000-000000000003';
+ op uuid := '00000000-0000-0000-0000-000000000010';
+ snapshot jsonb;
+ restored jsonb;
+begin
+ if has_function_privilege('anon','wild_internal.wallet_recovery_snapshot()','EXECUTE') or has_function_privilege('authenticated','wild_internal.wallet_recovery_snapshot()','EXECUTE') then raise exception 'Recovery exposed prematurely'; end if;
+ perform set_config('request.jwt.claim.sub','',true);
+ begin
+  perform wild_internal.wallet_recovery_snapshot();
+  raise exception 'Unauthenticated recovery accepted';
+ exception when sqlstate '42501' then null;
+ end;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ snapshot := wild_internal.wallet_recovery_snapshot();
+ if snapshot->>'user_id' is distinct from u::text or (snapshot->>'schema_version')::int is distinct from 1 or (snapshot->>'balance')::bigint is distinct from 40 or jsonb_array_length(snapshot->'receipts') is distinct from 1 then raise exception 'Invalid recovery snapshot: %',snapshot; end if;
+ if snapshot#>>'{receipts,0,operation_id}' is distinct from op::text or snapshot#>>'{receipts,0,product_id}' is distinct from 'test-a' or (snapshot#>>'{receipts,0,price}')::bigint is distinct from 60 or snapshot#>>'{receipts,0,purchased_at}' is null then raise exception 'Invalid receipt'; end if;
+ perform wild_internal.purchase_wallet_product(op,'test-a');
+ restored := wild_internal.wallet_recovery_snapshot();
+ if restored is distinct from snapshot then raise exception 'Retry mutated recovery state'; end if;
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ restored := wild_internal.wallet_recovery_snapshot();
+ if restored->>'user_id' is distinct from v::text or (restored->>'balance')::bigint is distinct from 70 or jsonb_array_length(restored->'receipts') is distinct from 1 or restored#>>'{receipts,0,product_id}' is distinct from 'test-b' then raise exception 'Cross-account recovery failed'; end if;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ if wild_internal.wallet_recovery_snapshot() is distinct from snapshot then raise exception 'Account switch changed recovery'; end if;
+ insert into auth.users values(w);
+ perform set_config('request.jwt.claim.sub',w::text,true);
+ begin
+  perform wild_internal.wallet_recovery_snapshot();
+  raise exception 'Missing wallet accepted';
+ exception when no_data_found then null;
+ end;
+ insert into public.wild_wallets(user_id,balance) values(w,100);
+ restored := wild_internal.wallet_recovery_snapshot();
+ if (restored->>'balance')::bigint is distinct from 100 or restored->'receipts' is distinct from '[]'::jsonb then raise exception 'Invalid empty recovery'; end if;
+end $;
 rollback;
 \echo Wallet sequential regression passed
