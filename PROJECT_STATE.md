@@ -669,3 +669,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Diagnostic Android CI 47846584774 failed at dependency resolution (Maven Central HTTP 429 for Kotlin and coroutines). No source compilation failure established. Requested retry of failed job; no gameplay edits, no new APK yet. Auth root cause still unconfirmed; portrait splash pending. LIVE/main and Supabase unchanged. Two milestones, six release substeps remain.
+
+
+07.12.2026 — Diagnostic CI 47846584774 retry completed/success (job 146725890177). Verified available DEV APK artifact 16070628558. Next owner installs over existing DEV and captures exact Google credential/Supabase/session error from account dialog; auth root cause remains unconfirmed. Portrait splash remains pending. No runtime changes this turn. Global rollout off, one pilot; LIVE/main and Supabase unchanged. Two milestones, six release substeps remain.
