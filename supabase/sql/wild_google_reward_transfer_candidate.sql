@@ -18,6 +18,7 @@ declare
  v_save wild_internal.game_saves%rowtype;
  v_receipt bigint;
  v_coins numeric;
+ v_paid_total bigint;
 begin
  if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if p_expected_revision is null or p_expected_revision < 1 then
@@ -41,6 +42,12 @@ begin
    raise exception 'Invalid coins' using errcode='22023';
  end if;
  if v_balance < 100 then raise exception 'Insufficient wallet balance' using errcode='22023'; end if;
+ -- Conservative reserve for every recorded paid credit. Never move paid funds
+ -- into the restorable local economy. Revisit if server spending is activated.
+ select coalesce(sum(coins),0) into v_paid_total from public.wild_purchases where user_id=v_user;
+ if v_paid_total < 0 or v_balance - 100 < v_paid_total then
+   raise exception 'Paid wallet reserve protected' using errcode='22023';
+ end if;
  update public.wild_wallets set balance=balance-100,updated_at=now() where user_id=v_user;
  update wild_internal.game_saves set payload=jsonb_set(payload,'{coins}',to_jsonb(v_coins+100)),
    revision=revision+1,updated_at=now() where user_id=v_user returning revision into v_receipt;
