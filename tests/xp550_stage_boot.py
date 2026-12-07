@@ -97,3 +97,8 @@ def stage_knowledge_limits(source):
     for old, new in KNOWLEDGE_LIMIT_MARKERS:
         source = once(source, old, new)
     return source
+
+
+# Both knowledge disciplines have a base reward of 5 XP, hence the same base penalty as mathematics and logic.
+def stage_knowledge_penalty(source):
+    return once(source, "else{k.wrong[i]++;s.stats49.wrong++;r.feedback='✗ Правильна відповідь: '+r.correct;r.gain=0;sound520('bad')}", "else{k.wrong[i]++;s.stats49.wrong++;let penalty=resolveXPAnswer550(s,need(),i+3,-loss508(1));Object.assign(s,penalty.state);r.feedback='✗ −'+(-penalty.applied)+' XP · Правильна відповідь: '+r.correct;r.gain=0;sound520('bad')}")
