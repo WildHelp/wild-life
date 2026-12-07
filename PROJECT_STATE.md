@@ -207,3 +207,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7A-8c.2b.6b: added combined actual validRestore + prepareXPBoot550 regression test for legacy/new saves, preserving hero, level, coins, XP, reserve and correct-answer count across repeated serialized reloads (b28403ffbb4ecb050c9a29d7ef7c22b6106d63ac). Earlier reset CI run 47796745003/job 146552290816 was still setting up Gradle, tests pending; combined test also pending CI. Next verify both and mark milestone 1 staged-complete if successful, then integrate five discipline answer paths. 8 milestones remain including current partial stage. Runtime, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 1 staged-complete: reset and combined restore/boot CI runs 47796745003 and 47796893757 both completed/success. Milestone 2 started (7A-8c.2b.7a): stage_knowledge_progress changes geography/memory progress readers to shared catXP[3/4] and caps, removes automatic-XP banner label (723bc28b14d34a9978082a6180e0ad8df225c088); tests added (67d13bbad8cc0e9730d2614aa15d373edc13e186), pending CI. Candidate only; answer/limit handling not yet aligned. Next verify tests and stage extraAnswer550 direct XP and shared level transition, preserving bonuses/statistics. Seven main milestones remain, including milestone 2 in progress. Runtime, LIVE/main and Supabase unchanged.
