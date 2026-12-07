@@ -58,5 +58,22 @@ function recoveryState(storage,account,response){
  if(raw===p.raw)return 'ready';
  return 'conflict';
 }
-return {begin,apply,read,releaseConflict,recoveryState};
+// Explicit recovery preserves current gameplay; allowed only with a matching
+// confirmed original receipt and an intact journal. Offline rollback remains untrusted.
+function recoverCurrent(storage,account,response,confirmedRaw){
+ if(recoveryState(storage,account,response)!=='conflict')throw Error('not recoverable conflict');
+ const p=read(storage),raw=storage.getItem(SAVE);
+ if(raw!==confirmedRaw)throw Error('progress changed after confirmation');
+ const current=parse(raw);
+ if(!valid(current)||current[MARK])throw Error('existing receipt or invalid save');
+ const before=parse(p.raw);
+ if(current.hero!==before.hero)throw Error('hero changed');
+ const marked={...current,coins:current.coins+100,[MARK]:{account,delivery:p.delivery}};
+ const encoded=JSON.stringify(marked);
+ storage.setItem(SAVE,encoded);
+ if(storage.getItem(SAVE)!==encoded)throw Error('save write failed');
+ storage.removeItem(KEY);
+ return {applied:true,recovered:true,save:marked};
+}
+return {begin,apply,read,releaseConflict,recoveryState,recoverCurrent};
 });
