@@ -228,3 +228,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2: CI runs 47798209562 and 47798290747 failed at Verify XP integration markers (later steps skipped). Actual knowledge550.js contains two occurrences of ' · авто XP'; staged exact-once replacement was ambiguous. Replaced it with two distinct context-specific markers in tests/xp550_stage_boot.py (32dced0f15f343f9ad822dd42e77233762566d6a). Each context observed once; CI for fix not yet confirmed. Next verify staged tests, fix any remaining marker failures, then align primary answers and completed-track guards. Seven milestones remain. Runtime, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2: run 47798574250/job 146558471351 verified: integration preflight passed, 7 staged Python tests passed, 17 Node XP tests passed (0 failures), Megan 3 scenarios passed. Signed Android build blocked at mapPlayerReleaseSourceSetPaths by Maven Central HTTP 429 for Kotlin/coroutines dependencies. Auto-XP marker fix verified; no runtime activation. Next align primary answers and completed-track guards; defer full Android rebuild until integration ready. Seven milestones remain. LIVE/main and Supabase unchanged.
