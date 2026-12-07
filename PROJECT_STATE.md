@@ -540,3 +540,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — revised 7.2 B: native WildAuth automatic reward transport staged (88c87b811edd68cb484388811bcd805e139db7fd): stable account ID in display state, UUID/revision/payload validation, session-scoped RPC and response with operation identity, retry on failure. No JS bridge exposed, public RPC unavailable, feature inactive. Journal CI still pending at check. Next validate compilation and connect bridge behind disabled gate, then game-state integration. Two milestones, six substeps, three internal tasks remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — revised 7.2 B: connected native automatic reward transport to a separate disabled WebView bridge (95823830c2d980aa091461daaf90e2e590557443), automaticRewardAvailable/requestAutomaticReward, exact local game URL checks before request and callback, quoted JSON response. Manual transfer gate unchanged. Next integrate journal into live game state and package scripts, guard pending request and account change; verify CI. Native and journal test CI pending. Two milestones, six substeps, three internal tasks remain. No activation, hosted Supabase or LIVE/main changes.
