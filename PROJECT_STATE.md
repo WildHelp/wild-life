@@ -492,3 +492,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: staged native WildAuth.transferGoogleReward(expectedRevision) handler (eb3d22605baff24d053bc999df5e9f9bae65897d), requiring active session and matching preview revision, validating receipt and invalidating stale preview, refreshing wallet/cloud status, no local coin mutation. No WebView bridge or invocation; public RPC is not deployed or exposed. Build pending. Next verify Android compile, add guarded explicit UI/bridge and isolated integration tests; resolve local rollback and paid/free separation before activation. Two main milestones, six substeps remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — checklist 7.2: staged AccountBridge rewardTransferAvailable() and transferGoogleReward(expectedRevision) behind explicit false compile-time gate (062d942c1b792ccbb4f17273cd3092674311ecf2). No UI or RPC invocation possible while disabled. Prior native handler Android run 47822715743 still pending at check. Next add gated confirmation UI and tests, then verify compile; hosted RPC and rollout remain unapproved. Two milestones, six substeps remain. LIVE/main and hosted Supabase unchanged.
