@@ -558,3 +558,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: packaged Android CI 47827549801 and integration CI 47827423257 succeeded. Added bounded automatic transport retry (up to three retries with 2/4/8s delays, same durable operation, no immediate retry loop) in 13b153fcbb8285fbfcfdc86e79840e2ad0edf860. Latest orchestration CI was still running at check; new retry behavior not yet tested. Next add deterministic retry tests and handle conflict/recovery explicitly. Gate false, no hosted changes or LIVE/main changes. Two milestones, six release substeps, three internal tasks remain.
+
+
+07.12.2026 — 7.2 B: added deterministic retry tests (e01b24920cf8045e3101a04252e4b63abfb69566): exact same durable operation, delays 2/4/8 seconds, max three retries, no premature balance change, successful retry credits once. CI pending. Next inspect conflict/recovery and actual game save lifecycle. Feature gate false, hosted Supabase and LIVE/main unchanged. Two milestones, six release substeps, three internal tasks remain.
