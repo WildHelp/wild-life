@@ -222,3 +222,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2 continued: existing tests/xp550_stage_knowledge.py was already present (create rejected, no overwrite); inspected and extended it with mandatory five-discipline hub wording and removal of auto-XP banner (0b1dc23a50b650e8975546669022a0399b43c94f). Discovered overlapping candidate implementations in stage_boot and stage_knowledge files; consolidate into one tested path before activation, not both. New wording transformations not tested. Next reconcile candidates and run composed tests; align primary answer and completed-track guards. Seven milestones remain. Runtime, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2 consolidation: stage_knowledge now delegates to existing stage_knowledge_progress and stage_knowledge_answer, eliminating conflicting r.mode mapping in favor of i+3 (ba37bae17f1b67f092c9728e47776b0ac84878fb). Both mandatory-discipline labels matched independently (42d6a2eccca33ddae24a3604b99d91a7033cbd47); unified regression test added (28f9685a6aaf9f225d1a7d8cc0e9774ac8691506). CI pending, candidate not activated. Next verify CI, align primary answer and completed-track guards. Seven milestones remain. LIVE/main and Supabase unchanged.
