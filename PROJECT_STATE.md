@@ -369,3 +369,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7 owner fixes: located actual wlBoot552 web loading overlay; DEV workflow now inserts existing wild-icon.png above game title with responsive sizing and copies it into packaged assets (47fa42feae979288b3cdb9b754df5665d70f85b6). Build and device appearance not yet verified. Next gate Megan playback on actual boot overlay release, then audit Google reward. Two milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 7 owner fixes: DEV workflow commit 6e0c7dd8e711ce7d345fa6ce96b3f1c984599ee0 defers character intro playback while wlBoot552 is active; boot release dispatches wlBootReady550, one pending listener resumes only if hero selection remains visible. CI and device acceptance unverified. Next inspect native Android loading artwork, verify CI and audit Google reward. Two milestones remain. LIVE/main and Supabase unchanged.
