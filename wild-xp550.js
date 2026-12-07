@@ -50,4 +50,13 @@ function allocateReserve550(state,total) {
   }
   return {state:{...state,catXP,xp:catXP.reduce((a,b)=>a+b,0),caseXP,caseLevel42:state.level,caseUsed42:used},parts,total:parts.reduce((a,b)=>a+b,0)};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550,levelComplete550,allocateReserve550};
+// Boot preparation is pure; call only after the legacy v2 normalization.
+function prepareXPBoot550(state,total) {
+  if (!state || state.v2 !== true) throw new RangeError('Legacy normalization required');
+  const next=migrateXP550(state,total);
+  validProgress550(next.catXP,total);
+  const xp=next.catXP.reduce((a,b)=>a+b,0);
+  if(next.xp!==xp) throw new RangeError('Inconsistent XP total');
+  return next;
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550,levelComplete550,allocateReserve550,prepareXPBoot550};
