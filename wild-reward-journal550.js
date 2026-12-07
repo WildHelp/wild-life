@@ -21,7 +21,11 @@ function apply(storage,account,response){
  const currentRaw=storage.getItem(SAVE),current=parse(currentRaw);
  const marked={...expected,[MARK]:{account,delivery:p.delivery}};
  if(currentRaw!==p.raw){
-   if(equal(current,marked)){storage.removeItem(KEY);return {applied:false,recovered:true,save:current};}
+   // A committed local receipt survives later legitimate gameplay and cleanup interruption.
+   const receipt=current[MARK];
+   if(equal(current,marked)||(receipt&&receipt.account===account&&receipt.delivery===p.delivery)){
+     storage.removeItem(KEY);return {applied:false,recovered:true,save:current};
+   }
    throw Error('local progress changed');
  }
  const encoded=JSON.stringify(marked);
