@@ -243,3 +243,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2: primary answer test CI run 47799583687 completed/success. Added composed knowledge limit regression test (3bc2896faeace4ecd9b59ffa6da9ed977cfb5c4a) checking start/answer guards, auto-next return on cap/level advancement and missing/duplicate markers against actual knowledge source. New CI pending. Next verify remaining(i) compatibility and knowledge limits CI, then align knowledge penalties/item side effects before activation. Seven milestones remain; runtime, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2: CI run 47800249197/job 146564133926 confirmed knowledge limit tests, XP tests, Megan and asset preparation successful; signed Android build still running. Verified remaining(i) uses caps()[i]-s.catXP[i], compatible with staged five caps. Added stage_knowledge_penalty (3361b337f606f878016325bdb801ba9b36c42ec0), applying base -1 XP via existing loss508 reduction and shared transition for geography/memory, matching 5-XP discipline policy. Candidate not tested or activated. Next compose penalty test and audit item/streak consumption and UI, then milestone 3 reserve integration. Seven milestones remain; LIVE/main and Supabase unchanged.
