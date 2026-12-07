@@ -1,0 +1,27 @@
+import unittest
+from pathlib import Path
+from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END
+
+class BootStageTests(unittest.TestCase):
+    def test_actual_source(self):
+        source = (Path(__file__).resolve().parents[1] / "wild-life.html").read_text(encoding="utf-8")
+        candidate = stage_boot(source)
+        self.assertIn("let c=legacyCaps550();for(let i=0;i<3;i++)", candidate)
+        self.assertIn("function caps(){return caps550(need())}", candidate)
+        self.assertIn(BOOT_END + "Object.assign(s,prepareXPBoot550(s,need()));", candidate)
+        self.assertLess(candidate.index("let c=legacyCaps550();"), candidate.index("Object.assign(s,prepareXPBoot550"))
+        self.assertNotEqual(source, candidate)
+        with self.assertRaises(ValueError):
+            stage_boot(candidate)
+
+    def test_missing_or_duplicate_markers(self):
+        fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
+        for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
+            with self.subTest(marker=marker):
+                with self.assertRaises(ValueError):
+                    stage_boot(fixture.replace(marker, ""))
+                with self.assertRaises(ValueError):
+                    stage_boot(fixture + "\n" + marker)
+
+if __name__ == "__main__":
+    unittest.main()
