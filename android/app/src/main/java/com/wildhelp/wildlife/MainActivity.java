@@ -94,6 +94,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface public void stop() { runOnUiThread(() -> stopMeganSpeech()); }
     }
     private WildAuth auth;
+    private static boolean trustedGameUrl(String url) {
+        return ("file:///android_asset/wild-life.html" + (BuildConfig.DEV_MODE ? "?dev=1" : "")).equals(url);
+    }
     private SensorManager sensors;
     private Sensor counter;
     private SharedPreferences steps;
@@ -147,9 +150,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface public void deliverPreparedRestore(long expectedRevision) {
             runOnUiThread(() -> {
                 if (auth == null || game == null ||
-                    !"file:///android_asset/wild-life.html".equals(game.getUrl())) return;
+                    !trustedGameUrl(game.getUrl())) return;
                 auth.deliverPreparedRestore(expectedRevision, raw -> {
-                    if (game == null || !"file:///android_asset/wild-life.html".equals(game.getUrl())) return;
+                    if (game == null || !trustedGameUrl(game.getUrl())) return;
                     game.evaluateJavascript(
                         "if(typeof window.wildReceiveCloudRestore==='function')window.wildReceiveCloudRestore("
                         + expectedRevision + "," + org.json.JSONObject.quote(raw) + ");", null);
@@ -175,9 +178,9 @@ public class MainActivity extends Activity implements SensorEventListener {
             if (!GOOGLE_REWARD_AUTO_ENABLED) return;
             runOnUiThread(() -> {
                 if (auth == null || game == null ||
-                    !"file:///android_asset/wild-life.html".equals(game.getUrl())) return;
+                    !trustedGameUrl(game.getUrl())) return;
                 auth.deliverAutomaticReward(accountId, deliveryId, expectedRevision, localRaw, raw -> {
-                    if (game == null || !"file:///android_asset/wild-life.html".equals(game.getUrl())) return;
+                    if (game == null || !trustedGameUrl(game.getUrl())) return;
                     game.evaluateJavascript(
                         "if(typeof window.wildReceiveAutomaticReward==='function')window.wildReceiveAutomaticReward("
                         + org.json.JSONObject.quote(raw) + ");", null);
@@ -259,7 +262,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                     view.evaluateJavascript("requestAnimationFrame(function(){requestAnimationFrame(function(){if(window.WildStartup)WildStartup.painted()})})", null);
                 }
 
-                if (!BuildConfig.DEV_MODE && view == game && "file:///android_asset/wild-life.html".equals(url)) {
+                if (view == game && trustedGameUrl(url)) {
                     view.evaluateJavascript(
                     "(function(){\n" +
                     "  if(!window.WildAccount || window.wildStartAccount550) return;\n" +
@@ -342,7 +345,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             }
         }, "WildStartup");
 
-        if (!BuildConfig.DEV_MODE) {
+        {
             auth = new WildAuth(this, null, () -> {
                 if (game != null) game.evaluateJavascript(
                     "try{if(window.wildAccountChanged)window.wildAccountChanged()}finally{if(window.wildStartAccountChanged550)window.wildStartAccountChanged550()}", null);
