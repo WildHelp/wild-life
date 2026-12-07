@@ -9,3 +9,10 @@ def stage_knowledge(source):
         source = once(source, f'class="{cls}">ДОДАТКОВИЙ РОЗВИТОК', f'class="{cls}">ОБОВ’ЯЗКОВІ ДИСЦИПЛІНИ')
     source = once(source, "Три основні шкали — рівень. Додатковий XP застосовується автоматично.", "Заповни всі п’ять шкал, щоб підвищити рівень.")
     return source
+
+
+from xp550_stage_boot import stage_knowledge_limits, stage_knowledge_penalty, stage_knowledge_coin_stats
+
+def stage_all_knowledge(source):
+    """Compose all five-track knowledge changes exactly once; candidate only."""
+    return stage_knowledge_coin_stats(stage_knowledge_penalty(stage_knowledge_limits(stage_knowledge(source))))
