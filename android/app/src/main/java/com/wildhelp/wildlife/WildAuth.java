@@ -184,6 +184,48 @@ final class WildAuth {
         value.remove("wild_cloud_restore_payload");
         value.remove("wild_cloud_restore_revision");
     }
+    // DEV candidate only: no WebView bridge or automatic invocation yet.
+    // The server RPC must be deployed and explicitly enabled before use.
+    // Never add coins locally from the response; restore through existing checks.
+    void transferGoogleReward(long expectedRevision) {
+        if (closed || busy || session == null) return;
+        final JSONObject current = session;
+        if (expectedRevision <= 0
+                || current.optLong("wild_cloud_revision",0) != expectedRevision
+                || current.optLong("wild_cloud_preview_revision",0) != expectedRevision) {
+            message = "Спочатку перевірте актуальну хмарну копію.";
+            label(); return;
+        }
+        clearPreparedRestore(current);
+        busy = true; message = ""; label();
+        worker.execute(() -> {
+            try {
+                JSONObject result = sessionRpc(current,"rpc/wild_transfer_google_reward",
+                    new JSONObject().put("p_expected_revision",expectedRevision));
+                boolean transferred = result.getBoolean("transferred");
+                boolean replayed = result.getBoolean("replayed");
+                long revision = result.getLong("transfer_revision");
+                if (transferred == replayed || revision <= 0
+                        || (transferred && revision != expectedRevision + 1)) throw new Exception();
+                current.remove("wild_cloud_preview_revision");
+                current.remove("wild_cloud_preview_level");
+                current.remove("wild_wallet_balance");
+                // Refresh authoritative balances without issuing a second transfer.
+                claimGoogleReward(current,false);
+                readCloudStatus(current);
+                done(current,transferred
+                    ? "Бонус додано до хмарної копії. Перевірте її перед відновленням."
+                    : "Бонус уже перенесено. Перевірте актуальну хмарну копію.");
+            } catch (Exception e) {
+                clearPreparedRestore(current);
+                current.remove("wild_cloud_revision");
+                current.remove("wild_cloud_preview_revision");
+                current.remove("wild_cloud_preview_level");
+                current.remove("wild_wallet_balance");
+                done(current,"Не вдалося підтвердити перенесення бонусу. Локальний прогрес не змінено. Перевірте хмарну копію.");
+            }
+        });
+    }
     void prepareCloudRestore(long expectedRevision) {
         if (closed || busy || session == null) return;
         final JSONObject current = session;
