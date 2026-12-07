@@ -61,7 +61,7 @@ begin
  if (r->>'balance')::bigint is distinct from 70 or (r->>'replayed')::boolean is distinct from false then raise exception 'Cross-account isolation failed'; end if;
  if (select balance from public.wild_wallets where user_id=u) is distinct from 40::bigint then raise exception 'Other wallet changed'; end if;
 end $$;
-do $
+do $recovery$
 declare
  u uuid := '00000000-0000-0000-0000-000000000001';
  v uuid := '00000000-0000-0000-0000-000000000002';
@@ -99,6 +99,6 @@ begin
  insert into public.wild_wallets(user_id,balance) values(w,100);
  restored := wild_internal.wallet_recovery_snapshot();
  if (restored->>'balance')::bigint is distinct from 100 or restored->'receipts' is distinct from '[]'::jsonb then raise exception 'Invalid empty recovery'; end if;
-end $;
+end $recovery$;
 rollback;
 \echo Wallet sequential regression passed
