@@ -213,3 +213,20 @@ test('cloud restore followed by XP boot preserves legacy and new saves across re
     assert.equal(JSON.stringify(prepareXPBoot550(JSON.parse(JSON.stringify(reloaded)),250)),JSON.stringify(migrated));
   }
 });
+
+// Multiple case/step/manual claims share one level budget and cannot finish a track.
+test('repeated reserve claims from different reward sources share the same cap',()=>{
+  let state={level:1,catXP:[0,0,0,0,0],xp:0,caseXP:0,caseLevel42:1,caseUsed42:0};
+  for(const reward of [17,23,100]) {
+    state={...state,caseXP:state.caseXP+reward};
+    const result=allocateReserve550(state,100);
+    assert.equal(result.parts.length,5);
+    assert.equal(result.parts.reduce((a,b)=>a+b,0),result.total);
+    state=result.state;
+  }
+  assert.equal(state.xp,50);
+  assert.equal(state.caseUsed42,50);
+  assert.equal(state.caseXP,90);
+  assert.ok(state.catXP.every(v=>v<20));
+  assert.equal(allocateReserve550(state,100).total,0);
+});
