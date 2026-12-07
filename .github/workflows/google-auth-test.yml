@@ -23,8 +23,37 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Prepare unified discipline lesson
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          audio = Path('megan-disciplines550.mp3').read_bytes()
+          assert hashlib.sha256(audio).hexdigest() == '0821479a43628c0482be6c04e9ee115f9ee67b01eef0d7a5871523d91b660578', 'Unexpected discipline recording'
+          p = Path('knowledge550.js')
+          t = p.read_text()
+          def once(old, new):
+              global t
+              assert t.count(old) == 1, 'Unexpected lesson controller: '+old[:100]
+              t = t.replace(old, new, 1)
+          once(" let combined=i===1&&s.hero!==null&&v520.settings.voice,old=guideAudio522[1];\n if(combined)guideAudio522[1]=lessonAudio552;\n try{originalGuide(i)}finally{guideAudio522[1]=old}", " if(i===1&&guidePages520[1]){guidePages520[1][1]='П’ять дисциплін';guidePages520[1][2]='Математика, історія, логіка, географія та пам’ять — п’ять напрямів розвитку героя. Виконуй завдання, здобувай XP та розвивай знання.';}\n if(i===1&&s.hero!==null){knowledge550().guideSeen=true;save()}\n originalGuide(i)")
+          start = t.index(" if(i!==1){if(!v520.settings.voice)silentAdvance553")
+          end = t.index("\n}\nguide521=guide520=originalGuideWithKnowledge;", start)
+          t = t[:start] + " if(i===1)fixedPage541(0);\n if(!v520.settings.voice)silentAdvance553(o,()=>next.click());" + t[end:]
+          once("a.src=window.WILD_MEGAN_KNOWLEDGE_AUDIO;", "a.src='megan-disciplines550.mp3';")
+          once("if(!e||!window.WILD_MEGAN_KNOWLEDGE_AUDIO)return;", "if(!e)return;")
+          once("Три основні дисципліни — для нового рівня. Географія й пам’ять дають XP, який автоматично застосовується. У пам’яті запитання з’являться лише після таймера.", "Математика, історія, логіка, географія та пам’ять — п’ять напрямів розвитку героя. У пам’яті запитання з’являться лише після таймера.")
+          once("Озвучення · 36 сек.", "Озвучення · 30 сек.")
+          p.write_text(t)
+          p = Path('tests/megan-greeting.test.cjs')
+          t = p.read_text()
+          once("guide520: null, guidePages520: Array(10), guideAudio522: ['', ''],", "guide520: null, guidePages520: Array.from({length:10},()=>['stats','','']), guideAudio522: ['', ''], knowledge550: () => (c.knowledgeState ||= {}),")
+          once("t.c.guide521(0); t.next(); t.next(); t.knowledgeNext();", "t.c.guide521(0); t.next(); assert.equal(t.c.knowledgeState.guideSeen,true); assert.equal(t.c.guidePages520[1][1],'П’ять дисциплін'); t.next();")
+          once("t.c.guide521(1); t.next(); t.knowledgeSkip();", "t.c.guide521(1); t.skip();")
+          p.write_text(t)
+          PY
       - name: Test Megan greeting
-        run: node --check wild-megan550.js && node tests/megan-greeting.test.cjs
+        run: node --check wild-megan550.js && node --check knowledge550.js && node tests/megan-greeting.test.cjs
       - name: Prepare player assets and Play configuration
         env:
           PLAY_VERSION_CODE: '55003'
@@ -63,8 +92,9 @@ jobs:
           source = source.replace(intro_old, b"introAudio.src='megan-intro550.mp3'", 1)
           lesson_old = b"a.src='data:audio/mpeg;base64,'+guideAudio522[guideIndex520]"
           assert source.count(lesson_old) == 1, 'Unexpected lesson audio source'
-          source = source.replace(lesson_old, b"a.src=guideIndex520===0?'megan-development550.mp3':'data:audio/mpeg;base64,'+guideAudio522[guideIndex520]", 1)
+          source = source.replace(lesson_old, b"a.src=guideIndex520===0?'megan-development550.mp3':guideIndex520===1?'megan-disciplines550.mp3':'data:audio/mpeg;base64,'+guideAudio522[guideIndex520]", 1)
           shutil.copyfile('megan-development550.mp3',dest/'megan-development550.mp3')
+          shutil.copyfile('megan-disciplines550.mp3',dest/'megan-disciplines550.mp3')
           (dest/'wild-life.html').write_bytes(source.replace(marker,assets,1)+b'\n<script src="wild-megan550.js"></script>\n<script src="wild-account550.js"></script>\n')
           shutil.copyfile('wild-account550.js',dest/'wild-account550.js')
           shutil.copyfile('wild-megan550.js',dest/'wild-megan550.js')
