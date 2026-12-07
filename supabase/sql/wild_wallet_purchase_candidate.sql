@@ -43,6 +43,13 @@ begin
   end if;
   -- Serialize purchases by locking the user's wallet, including retries.
   select balance into strict v_balance from public.wild_wallets where user_id = v_user for update;
+  -- Equipment candidate is optional in the isolated wallet fixture.
+  -- Both ledgers serialize on the same wallet row.
+  if pg_catalog.to_regclass('wild_internal.equipment_operations') is not null then
+    if exists (select 1 from wild_internal.equipment_operations where user_id = v_user and operation_id = p_operation) then
+      raise exception 'Operation conflict' using errcode = '22023';
+    end if;
+  end if;
   select * into v_receipt from wild_internal.wallet_purchases
     where user_id = v_user and operation_id = p_operation;
   if found then
