@@ -462,3 +462,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: wallet regression CI 47820386287 for equipment test commit 891965adf38f6608136d7980e85ceecab0759584 completed/success; reciprocal guard CI 47820219202 also success. Isolated sequential and concurrent wallet tests plus equipment sale/upgrade, retry, cross-ledger conflicts, stale revision, equipped-sale rejection and cross-account isolation passed. Android run 47820386321 in progress. Next add insufficient-funds/max-level/sold-item rejection and authoritative equipment recovery tests. No client activation, hosted Supabase or LIVE/main changes. Two milestones remain.
+
+
+07.12.2026 — milestone 7: added isolated equipment limit regression tests (d894435e73f5e0dff3a30660a0383c45f622fed3): insufficient funds, level 5 upgrade rejection, sold item resale/upgrade rejection, and unchanged balance/inventory/ledger on failure. CI pending. Next verify and implement private authoritative active equipment recovery snapshot. No client activation, hosted Supabase or LIVE/main changes. Two milestones remain.
