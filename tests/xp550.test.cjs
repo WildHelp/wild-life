@@ -179,3 +179,25 @@ test('shared level transition pays once, resets only level resources and preserv
   assert.equal(s.coins,55);
   assert.equal(s.level,1);
 });
+
+test('atomic answer transition credits level reward only once across all five disciplines',()=>{
+  const {resolveXPAnswer550}=require('../wild-xp550.js');
+  for(let i=0;i<5;i++){
+    const catXP=Array(5).fill(20);catXP[i]=19;
+    const s={xpSchema550:1,hero:1,level:1,highestLevel:1,coins:55,catXP,xp:99,caseXP:37};
+    const wrong=resolveXPAnswer550(s,100,i,-1,10);
+    assert.equal(wrong.advanced,false);
+    assert.equal(wrong.state.coins,55);
+    const t=resolveXPAnswer550(s,100,i,5,10);
+    assert.equal(t.applied,1);
+    assert.equal(t.advanced,true);
+    assert.equal(t.coins,38);
+    assert.equal(t.state.coins,93);
+    assert.equal(t.state.caseXP,37);
+    const next=resolveXPAnswer550(t.state,250,i,5,10);
+    assert.equal(next.advanced,false);
+    assert.equal(next.coins,0);
+    assert.equal(next.state.coins,93);
+    assert.equal(resolveXPAnswer550({...s,highestLevel:2},100,i,5,10).coins,0);
+  }
+});
