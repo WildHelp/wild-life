@@ -534,3 +534,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — revised 7.2 B: staged standalone wild-reward-journal550.js (fac23c3186bc6e1eb976ca299d74ceee9eb387c8), durable account-scoped pending request, exact snapshot/revision and +100 payload validation, single local save write with receipt marker and interrupted cleanup recovery; rejects changed local progress. Not wired into game or tested. Next unit tests, then native stable account ID/RPC and game integration, ensuring save() preserves receipt and live state updates safely. No public RPC or deployment. Two milestones, six substeps, three internal tasks remain. LIVE/main unchanged.
+
+
+07.12.2026 — revised 7.2 B: seven standalone journal tests added in commit 6d0921123099af38a6d3f367490594e381025d05 and connected to Android CI. Cover exact +100, account isolation, malformed receipts, changed progress, interrupted cleanup, failed save write and existing revision. CI results pending; journal not integrated. Next native stable account ID and RPC, then safe game-state integration; test results must pass. Two milestones, six release substeps, three internal tasks remain. LIVE/main and hosted Supabase unchanged.
