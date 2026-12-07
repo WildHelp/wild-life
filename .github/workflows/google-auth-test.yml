@@ -27,6 +27,8 @@ jobs:
         run: python3 tests/xp550_preflight.py && python3 tests/test_xp550_stage_boot.py
       - name: Test five-discipline XP module
         run: node --check wild-xp550.js && node --test tests/xp550.test.cjs
+      - name: Test horizontal swipe navigation
+        run: node --check wild-swipe550.js && node --test tests/swipe550.test.cjs
       - name: Prepare unified discipline lesson
         run: |
           python3 - <<'PY'
