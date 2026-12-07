@@ -25,6 +25,15 @@
   function state() {
     try { return JSON.parse(bridge.getState()); } catch (_) { return {connected:false,busy:false}; }
   }
+  function rewardTransferReady(a) {
+    try {
+      return typeof bridge.rewardTransferAvailable==='function' && bridge.rewardTransferAvailable()===true &&
+        typeof bridge.transferGoogleReward==='function' && a.connected && !a.busy &&
+        a.walletAvailable && Number(a.walletBalance)>=100 && a.cloudAvailable &&
+        Number.isSafeInteger(a.cloudRevision) && a.cloudRevision>0 &&
+        a.cloudPreviewRevision===a.cloudRevision && Number(a.cloudPreviewLevel)>0;
+    } catch (_) { return false; }
+  }
   const SAVE_KEY='wildlife1', RECOVERY_KEY='wildlife1.pre-cloud-restore';
   const UNDO_KEY='wildlife1.pre-local-rollback';
   let restoreRequest=null;
@@ -159,7 +168,7 @@
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.id = 'wlAccountDialog';
-      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення замінює локальний прогрес після підтвердження та створення страхової копії. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-preview hidden>Перевірити хмарну копію</button><p data-wl-preview-info hidden></p><button type="button" data-wl-prepare hidden>Підготувати копію до відновлення</button><button type="button" data-wl-restore hidden>Відновити прогрес</button><button type="button" data-wl-undo hidden>Повернути попередній локальний прогрес</button><p data-wl-confirm-note hidden></p><button type="button" data-wl-confirm hidden>Підтвердити збереження</button><button type="button" data-wl-cancel hidden>Скасувати збереження</button><button type="button" data-wl-close>Продовжити гру</button></div>';
+      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення замінює локальний прогрес після підтвердження та створення страхової копії. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-preview hidden>Перевірити хмарну копію</button><p data-wl-preview-info hidden></p><button type="button" data-wl-reward-transfer hidden>Перенести бонус Google +100</button><button type="button" data-wl-prepare hidden>Підготувати копію до відновлення</button><button type="button" data-wl-restore hidden>Відновити прогрес</button><button type="button" data-wl-undo hidden>Повернути попередній локальний прогрес</button><p data-wl-confirm-note hidden></p><button type="button" data-wl-confirm hidden>Підтвердити збереження</button><button type="button" data-wl-cancel hidden>Скасувати збереження</button><button type="button" data-wl-close>Продовжити гру</button></div>';
       dialog.querySelector('[data-wl-action]').onclick = () => {cancelBackup();const a=state(); if(!a.busy) a.connected?bridge.signOut():bridge.signIn();};
       let pendingBackup=null;
       function cancelBackup(){
@@ -173,6 +182,14 @@
         cancelBackup();
         if(!p||a.busy)return;
         if(p.undo){rollbackLocal(p,dialog);return;}
+        if(p.reward){
+          try {
+            if(!rewardTransferReady(a)||a.email!==p.email||a.cloudRevision!==p.revision||
+               localStorage.getItem(SAVE_KEY)!==p.raw||JSON.stringify(s)!==p.live) throw new Error('changed');
+            bridge.transferGoogleReward(p.revision);
+          } catch (_) {restoreMessage(dialog,'Перенесення скасовано: стан гри або акаунта змінився.');}
+          return;
+        }
         if(!a.connected || !a.cloudAvailable || a.email!==p.email || Number(a.cloudRevision)!==p.revision) return;
         try {
           if(localStorage.getItem('wildlife1')!==p.raw) throw new Error();
@@ -215,6 +232,20 @@
       dialog.querySelector('[data-wl-prepare]').onclick = () => {
         cancelBackup();const a=state();
         if(a.connected&&!a.busy&&a.cloudAvailable&&Number.isSafeInteger(a.cloudRevision)&&a.cloudRevision>0&&a.cloudPreviewRevision===a.cloudRevision&&typeof bridge.prepareCloudRestore==='function') bridge.prepareCloudRestore(a.cloudRevision);
+      };
+      dialog.querySelector('[data-wl-reward-transfer]').onclick=()=>{
+        cancelBackup();const a=state();
+        if(!rewardTransferReady(a))return;
+        try{
+          const raw=localStorage.getItem(SAVE_KEY);
+          validRestore(raw,a.cloudPreviewLevel);
+          pendingBackup={reward:true,raw,live:JSON.stringify(s),revision:a.cloudRevision,email:a.email};
+          const note=dialog.querySelector('[data-wl-confirm-note]');
+          note.textContent='Перенести одноразовий бонус +100 монет у перевірену хмарну копію? Спочатку переконайтеся, що вона містить актуальний прогрес. Після перенесення перевірте та відновіть копію вручну. Локальний баланс автоматично не зміниться.';
+          note.hidden=false;
+          const yes=dialog.querySelector('[data-wl-confirm]'),no=dialog.querySelector('[data-wl-cancel]');
+          yes.textContent='Підтвердити перенесення';no.textContent='Скасувати';yes.hidden=false;no.hidden=false;
+        }catch(_){restoreMessage(dialog,'Спочатку збережіть актуальний прогрес та перевірте хмарну копію.');}
       };
       dialog.querySelector('[data-wl-preview]').onclick = () => {
         cancelBackup();const a=state();
@@ -261,6 +292,7 @@
     document.querySelectorAll('[data-wl-wallet]').forEach(el=>{el.hidden=!a.connected||a.busy;el.textContent=a.walletAvailable?'Серверний гаманець: '+Number(a.walletBalance).toLocaleString('uk-UA')+' монет':'Серверний гаманець недоступний';});
     document.querySelectorAll('[data-wl-cloud]').forEach(el=>{el.hidden=!a.connected||a.busy;el.textContent=!a.cloudAvailable?'Хмарна копія недоступна':a.cloudRevision>0?'Хмарна копія існує · версія '+a.cloudRevision:'Хмарної копії ще немає';});
     document.querySelectorAll('[data-wl-message]').forEach(el=>{el.textContent=a.message||'';el.hidden=!el.textContent;});
+    document.querySelectorAll('[data-wl-reward-transfer]').forEach(el=>{const ready=rewardTransferReady(a);el.hidden=!ready;el.disabled=!ready;});
     document.querySelectorAll('[data-wl-preview]').forEach(el=>{el.hidden=!a.connected||typeof bridge.previewCloudSave!=='function';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-undo]').forEach(el=>{let ok=false;try{const copy=readInsurance();ok=!!copy&&copy.previous!==localStorage.getItem(SAVE_KEY);}catch(_){}el.hidden=!ok;el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-restore]').forEach(el=>{const ok=a.connected&&a.cloudAvailable&&a.cloudRestoreReady&&a.cloudPreviewRevision===a.cloudRevision&&typeof bridge.deliverPreparedRestore==='function';el.hidden=!ok;el.disabled=!!a.busy;});
