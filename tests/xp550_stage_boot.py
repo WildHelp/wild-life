@@ -134,3 +134,11 @@ def stage_penalty_track(source):
 
 def stage_knowledge_penalty_track(source):
     return once(source, "resolveXPAnswer550(s,need(),i+3,-loss508(1))", "resolveXPAnswer550(s,need(),i+3,-loss508(1,i+3))")
+
+
+def stage_gameplay_pair(main, knowledge):
+    """Compose current gameplay candidates together; UI and restore activation remain separate."""
+    from xp550_stage_knowledge import stage_all_knowledge
+    main = stage_penalty_track(stage_reserve(stage_primary_answer(stage_resets(stage_boot(main)))))
+    knowledge = stage_knowledge_penalty_track(stage_all_knowledge(knowledge))
+    return main, knowledge
