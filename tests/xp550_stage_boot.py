@@ -138,7 +138,7 @@ def stage_knowledge_penalty_track(source):
 
 def stage_gameplay_pair(main, knowledge):
     """Compose current gameplay candidates together; UI and restore activation remain separate."""
-    from xp550_stage_knowledge import stage_all_knowledge, stage_knowledge_help
+    from xp550_stage_knowledge import stage_all_knowledge, stage_knowledge_help, stage_knowledge_stats_ui
     main = stage_penalty_track(stage_reserve(stage_primary_answer(stage_resets(stage_boot(main)))))
-    knowledge = stage_knowledge_help(stage_knowledge_penalty_track(stage_all_knowledge(knowledge)))
+    knowledge = stage_knowledge_stats_ui(stage_knowledge_help(stage_knowledge_penalty_track(stage_all_knowledge(knowledge))))
     return main, knowledge
