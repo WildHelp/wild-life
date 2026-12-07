@@ -303,3 +303,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — NEW OWNER REQUIREMENT, milestone 6 UI: add horizontal swipe left/right navigation between main pages alongside existing icon taps. Preserve approved visual design and icon navigation. Proposed implementation: follow actual bottom navigation order, swipe left to next and right to previous; avoid triggering on vertical scrolling, quiz answers, case carousels, dialogs or other interactive gestures; no wrapping by default. Verify actual navigation and touch behavior before activation. Added to milestone 6 before final build; requirement recorded only, no implementation yet. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 5 staged-complete: paired gameplay run 47804011929/job 146577103481 completed/success including XP integration, Node XP, Megan and signed APK/AAB. Runtime activation remains milestone 7. Milestone 6 started: added regression test test_knowledge_help for mandatory discipline XP help text (2d0db1402b2910f20d4aa500001258111c181c5c), including fail-closed markers; CI pending. Next audit actual progress and navigation UI, compose help transform, implement owner-requested horizontal swipe navigation with gesture guards and tests. Three of eight milestones remain. LIVE/main and Supabase unchanged.
