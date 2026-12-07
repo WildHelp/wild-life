@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS
+from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS, stage_knowledge_answer, KNOWLEDGE_ANSWER_MARKERS
 
 class BootStageTests(unittest.TestCase):
     def test_actual_source(self):
@@ -51,6 +51,24 @@ class BootStageTests(unittest.TestCase):
                 self.assertIn(new, candidate)
         with self.assertRaises(ValueError):
             stage_knowledge_progress(candidate)
+
+    def test_knowledge_answer(self):
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        candidate = stage_knowledge_answer(stage_knowledge_progress(source))
+        for old, new in KNOWLEDGE_ANSWER_MARKERS:
+            self.assertNotIn(old, candidate)
+            self.assertEqual(candidate.count(new), 1)
+        self.assertIn("resolveXPAnswer550(s,need(),i+3,gain,boost4(5))", candidate)
+        self.assertIn("consumeXp550(r.mode)", candidate)
+        self.assertIn("streakResult550(ok,prior)", candidate)
+        with self.assertRaises(ValueError):
+            stage_knowledge_answer(candidate)
+        fixture = "\n".join(old for old, new in KNOWLEDGE_ANSWER_MARKERS)
+        for old, new in KNOWLEDGE_ANSWER_MARKERS:
+            with self.assertRaises(ValueError):
+                stage_knowledge_answer(fixture.replace(old, ""))
+            with self.assertRaises(ValueError):
+                stage_knowledge_answer(fixture + "\n" + old)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
