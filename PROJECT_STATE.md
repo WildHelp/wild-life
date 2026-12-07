@@ -585,3 +585,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: local journal recognizes matching committed receipt even after later gameplay following interrupted journal cleanup (a1d39a02c92ddd9ac04f32cc71d1b8203c97c807). Retains current coins/XP and never recredits. Added regression. Does not resolve server-committed but locally unapplied receipt with divergent progress; requires separate safe recovery or explicit conflict UX. CI pending, gate false. Two milestones, six release substeps, two internal tasks remain. No hosted deployment or LIVE/main changes.
+
+
+07.12.2026 15:28 Kyiv — CI 47830501547 job 146667915896 completed/success including reward journal and UI tests, signed APK/AAB build. Remaining B blocker is server-committed receipt with divergent locally unapplied progress; avoid merging blindly or overwriting progress. Next implement explicit recovery with validated original receipt and preserve current save, accounting for manual restore/rollback paths. C complete at automated level. D rollout pending. Two milestones, six release substeps, two internal tasks remain. Feature gate false; LIVE/main and hosted Supabase unchanged.
