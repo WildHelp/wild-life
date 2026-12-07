@@ -537,3 +537,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — revised 7.2 B: seven standalone journal tests added in commit 6d0921123099af38a6d3f367490594e381025d05 and connected to Android CI. Cover exact +100, account isolation, malformed receipts, changed progress, interrupted cleanup, failed save write and existing revision. CI results pending; journal not integrated. Next native stable account ID and RPC, then safe game-state integration; test results must pass. Two milestones, six release substeps, three internal tasks remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — revised 7.2 B: native WildAuth automatic reward transport staged (88c87b811edd68cb484388811bcd805e139db7fd): stable account ID in display state, UUID/revision/payload validation, session-scoped RPC and response with operation identity, retry on failure. No JS bridge exposed, public RPC unavailable, feature inactive. Journal CI still pending at check. Next validate compilation and connect bridge behind disabled gate, then game-state integration. Two milestones, six substeps, three internal tasks remain. LIVE/main and hosted Supabase unchanged.
