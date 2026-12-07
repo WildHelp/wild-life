@@ -378,3 +378,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7 reward audit: repository SQL wild_google_login_reward.sql grants 100 once per Google auth user into public.wild_wallets; WildAuth.java calls RPC and validates response; wild-account550.js explicitly displays server wallet separately from local game coins. Reinstall/new hero does not reset server claim. Actual database claim for owner not verified. Next decide safe spend/credit integration without duplicating rewards across devices or restores; no local credit hack or database reset. Two milestones remain; LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 7 wallet spending audit: inspected actual wild-life.html. Local s.coins is debited directly by buy/buy41, buyCase/buyBatch30, purchase4, upgrade508, eqBuy510, eqCase510, eqUpgrade510 and buy511; save() persists local state. Directly adding server wallet balance to s.coins on login is unsafe across reinstall/restore and devices. Proposed next step: isolated server-authoritative spending or redemption design with durable idempotency and explicit failure/recovery tests; do not wire into purchases until reviewed. No runtime changes in this audit; actual owner reward still unverified. Two milestones remain. LIVE/main and Supabase unchanged.
