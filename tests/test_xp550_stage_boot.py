@@ -300,7 +300,7 @@ assert.equal(fractions.loss4,0);
         main = stage_module_loading(main)
         self.assertEqual(main.count(XP_SCRIPT), 1)
         self.assertLess(main.index(XP_SCRIPT), main.index(MAIN_SCRIPT))
-        scripts = re.findall(r"<script(?:\\s[^>]*)?>(.*?)</script\\s*>", main, flags=re.S|re.I)
+        scripts = re.findall(r"<script(?:\s[^>]*)?>(.*?)</script\s*>", main, flags=re.S|re.I)
         self.assertTrue(any("prepareXPBoot550(s,need())" in script for script in scripts))
         for script in scripts:
             if script.strip():
