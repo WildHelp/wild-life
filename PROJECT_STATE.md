@@ -495,3 +495,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: staged AccountBridge rewardTransferAvailable() and transferGoogleReward(expectedRevision) behind explicit false compile-time gate (062d942c1b792ccbb4f17273cd3092674311ecf2). No UI or RPC invocation possible while disabled. Prior native handler Android run 47822715743 still pending at check. Next add gated confirmation UI and tests, then verify compile; hosted RPC and rollout remain unapproved. Two milestones, six substeps remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — checklist 7.2: staged hidden-by-default reward transfer UI in wild-account550.js (cca236605ec8041d5711921563a769a869e398ce). Requires native gate, connected account, wallet >=100, current preview revision; explicit confirmation rechecks account/revision/local state before bridge call. No automatic local credit or restore. Current local-vs-cloud exact equality is not yet proven (only level validation and local stability), so keep disabled; next add exact payload matching and integration tests. Native gate remains false, RPC not exposed/deployed. Two milestones, six substeps remain; internal 7.2 implementation 5/6 staged, integration validation pending. LIVE/main and hosted Supabase unchanged.
