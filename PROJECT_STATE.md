@@ -705,3 +705,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Wallet Regression CI 47861055209 job 146774946058 completed/success for divergent local/cloud reward candidate and regression tests. Hosted SQL remains unchanged; before deployment review restore behavior and receipt marker consistency so restoring old saves cannot duplicate local free reward. Existing pilot only, global rollout off. Main unchanged. Two milestones and six release substeps remain.
+
+
+07.12.2026 — Reviewed cloud restore and local reward journal. Added regression tests: completed receipt cannot replay without journal after restoring old save; outstanding receipt cannot credit restored divergent save lacking pending lineage. Tests pending CI. Server unique receipt prevents a new transfer; offline local saves are not authoritative and restoring old balances remains possible by design, so no claim of tamper-proof local economy. Hosted Supabase and main unchanged. Next verify tests and deploy only tested pilot SQL candidate; global rollout remains off. Two milestones and six release substeps remain.
