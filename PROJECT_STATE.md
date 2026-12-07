@@ -489,3 +489,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: Google reward transfer regression runs 47821990777 and 47822000729 completed/success, including atomic transfer, revision conflict, repeat receipt, preserved save fields and account isolation. Android run 47821805822 also success. The server candidate is private and not deployed. Existing local rollback limitation persists; do not treat server tests as client acceptance. Owner said continue; next implement DEV-only client contract for free reward with explicit restore/revision checks, keeping paid coins separate and no hosted deployment. Two milestones, six substeps remain. LIVE/main unchanged.
+
+
+07.12.2026 — checklist 7.2: staged native WildAuth.transferGoogleReward(expectedRevision) handler (eb3d22605baff24d053bc999df5e9f9bae65897d), requiring active session and matching preview revision, validating receipt and invalidating stale preview, refreshing wallet/cloud status, no local coin mutation. No WebView bridge or invocation; public RPC is not deployed or exposed. Build pending. Next verify Android compile, add guarded explicit UI/bridge and isolated integration tests; resolve local rollback and paid/free separation before activation. Two main milestones, six substeps remain. LIVE/main and hosted Supabase unchanged.
