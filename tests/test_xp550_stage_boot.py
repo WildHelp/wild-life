@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END
+from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT
 
 class BootStageTests(unittest.TestCase):
     def test_actual_source(self):
@@ -13,6 +13,19 @@ class BootStageTests(unittest.TestCase):
         self.assertNotEqual(source, candidate)
         with self.assertRaises(ValueError):
             stage_boot(candidate)
+
+    def test_module_loading(self):
+        source = (Path(__file__).resolve().parents[1] / "wild-life.html").read_text(encoding="utf-8")
+        candidate = stage_module_loading(stage_boot(source))
+        self.assertEqual(candidate.count(XP_SCRIPT), 1)
+        self.assertIn(XP_SCRIPT + "\n" + MAIN_SCRIPT, candidate)
+        self.assertLess(candidate.index(XP_SCRIPT), candidate.index("Object.assign(s,prepareXPBoot550"))
+        with self.assertRaises(ValueError):
+            stage_module_loading(candidate)
+        with self.assertRaises(ValueError):
+            stage_module_loading("")
+        with self.assertRaises(ValueError):
+            stage_module_loading(MAIN_SCRIPT + MAIN_SCRIPT)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
