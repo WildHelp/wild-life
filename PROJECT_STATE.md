@@ -237,3 +237,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2: added primary answer integration regression test to existing CI suite (724d3a3b4d8e7d29f8da592e24dcec897082ac4f). Composes boot/reset/primary transforms against real HTML; checks shared correct/wrong XP, retained counters/double reward multiplier, both legacy payout guards and fail-closed missing/duplicate markers. CI result pending. Next check CI and stage geography/memory completed-track entry/next-round guards. Seven milestones remain; runtime, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2: staged knowledge completed-track guards in tests/xp550_stage_boot.py (136b567d40434a5d0674c8036983e6178b238f0a). Blocks entry and answering when discipline cap reached; next550 returns to hub on cap or level advancement, including delayed auto-next; records level advancement on round. Candidate composes after stage_knowledge_answer, not activated or tested. Next add composed regression test, confirm primary CI and check remaining(i) compatibility, penalties and item side effects before activation. Seven milestones remain. LIVE/main and Supabase unchanged.
