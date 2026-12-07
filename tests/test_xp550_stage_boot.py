@@ -3,7 +3,7 @@ from pathlib import Path
 from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS, stage_knowledge_answer, KNOWLEDGE_ANSWER_MARKERS
 
 from xp550_stage_knowledge import stage_knowledge
-from xp550_stage_boot import stage_knowledge_penalty
+from xp550_stage_boot import stage_knowledge_penalty, stage_knowledge_coin_stats
 from xp550_stage_boot import stage_primary_answer, PRIMARY_ANSWER_MARKERS, stage_knowledge_limits, KNOWLEDGE_LIMIT_MARKERS
 
 class BootStageTests(unittest.TestCase):
@@ -141,6 +141,18 @@ class BootStageTests(unittest.TestCase):
             stage_knowledge_penalty("")
         with self.assertRaises(ValueError):
             stage_knowledge_penalty(staged + staged)
+
+    def test_knowledge_coin_stats(self):
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        staged = stage_knowledge_penalty(stage_knowledge_limits(stage_knowledge(source)))
+        candidate = stage_knowledge_coin_stats(staged)
+        self.assertEqual(candidate.count("s.stats49.earned+=transition.coins;"), 1)
+        self.assertIn("consumeXp550(r.mode);s.stats49.earned+=transition.coins;", candidate)
+        self.assertIn("streakResult550(ok,prior)", candidate)
+        with self.assertRaises(ValueError):
+            stage_knowledge_coin_stats("")
+        with self.assertRaises(ValueError):
+            stage_knowledge_coin_stats(staged + staged)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
