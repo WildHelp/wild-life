@@ -606,3 +606,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47832473463 failed at reward tests, job 146674660613: recoverProgress existed but was missing from public journal exports. Added export; retest required. Lineage UI integration not yet confirmed. Two milestones, six release substeps, two internal tasks remain. No LIVE/main or hosted Supabase changes.
+
+
+07.12.2026 — CI 47832905811 passed signed APK/AAB and reward tests. B: introduced attachLineage local-only operation, retaining original journal raw payload for exact cloud comparison; recoverProgress reads journal lineage and removes pending marker on credit. Regression added. UI not connected yet; next handle marker cleanup on confirmed pre-transfer conflict and integrate callback/initial request, then verify. Two milestones, six release substeps, two internal tasks remain. Gate false, LIVE/main and hosted Supabase unchanged.
