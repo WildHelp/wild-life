@@ -597,3 +597,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47831506701 job 146671333525 completed/success, reward tests and signed APK/AAB passed. Owner requests direct active CI run URL after each change; provide exact run link and avoid pointless polling or cancelling active checks. B divergent server-committed receipt recovery remains unresolved, D rollout pending; C/A completed at automated level. Two main milestones, six release substeps, two internal tasks remain. No feature activation, LIVE/main or hosted Supabase changes.
+
+
+07.12.2026 — B: staged explicit recoverCurrent journal operation (1ef2d54002d44cf29796ee7a8789f1fdbe036a8f), matching validated receipt, exact user-confirmed current snapshot, same hero, no existing marker, +100 only with atomic save. Added regression. Not exposed in UI; offline rollback can remove markers and remains a limitation, not full anti-cheat. Next connect explicit recovery UI and test; gate false. Two milestones, six release substeps, two internal tasks remain. LIVE/main and hosted Supabase unchanged.
