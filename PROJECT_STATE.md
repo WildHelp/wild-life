@@ -411,3 +411,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: added private wallet_recovery_snapshot() to staged SQL candidate (3467b30bd051fdbb56121b5f5a8f9b4e48e94db2). Authenticated identity scoped balance and ordered receipts read in one statement; no client execution grant. Purchase history is not current inventory: consumed/sold items and mutable upgrades require separate authoritative entitlement state. Next test empty/history snapshots, cross-account isolation, missing identity and retry invariance, then define entitlement reconciliation. New recovery code not tested or deployed. LIVE/main and hosted Supabase unchanged. Two milestones remain.
+
+
+07.12.2026 — milestone 7: extended tests/wallet_purchase_isolated.sql (520b6b27bbd3ad7bc41a11005ede32dc6d8da28b) with recovery snapshot checks for no execute grants, missing identity, correct receipt fields/balance, retry invariance, account switching, missing wallet and empty history. CI result not yet verified. Tests simulate account switching using fixture identity, not physical reinstall. Next verify wallet CI then design authoritative entitlement state for permanent items and consumption/sale rules before client integration. LIVE/main and hosted Supabase unchanged. Two milestones remain.
