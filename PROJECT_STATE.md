@@ -483,3 +483,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: added isolated SQL transfer regression using actual reward and cloud-save definitions (c2656374db2712a2b0beb640315db9cf10123f1b), testing auth/private access, missing claim, revision conflict, preservation of existing coins/level, atomic debit, retry and cross-account isolation. CI trigger extended to reward/save SQL. Tests pending; server transfer does not solve arbitrary local backup replay. No deployment or client activation. Two milestones, six substeps remain. Next verify CI and address rollback limitation. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — checklist 7.2: CI 47821990777 and 47822000729 still in progress when checked. Documented free-reward release tradeoff: one server transfer can be guaranteed, but offline local rollback cannot be made authoritative without changing the existing economy. Free reward only may use existing local rollback semantics with owner acceptance; paid wallet funds must remain server-side. No runtime change or deployment. Next confirm CI and obtain owner decision on this explicit limitation before activating transfer. Six substeps, two milestones remain. LIVE/main and hosted Supabase unchanged.
