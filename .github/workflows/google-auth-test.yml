@@ -81,7 +81,11 @@ jobs:
               text, n = re.subn(pattern, replacement, text)
               assert n == 1, 'Unexpected Gradle layout: '+pattern
           p.write_text(text)
-          source = Path('wild-life.html').read_bytes()
+          import sys
+          sys.path.insert(0, str(Path('tests').resolve()))
+          from xp550_stage_boot import stage_gameplay_pair, stage_module_loading
+          main, knowledge = stage_gameplay_pair(Path('wild-life.html').read_text(), Path('knowledge550.js').read_text())
+          source = stage_module_loading(main).encode('utf-8')
           marker = b'/* WILD_ASSETS_527 */ null'
           assert source.count(marker)==1, 'Asset marker missing or duplicated'
           assets = b''.join(Path(f'wild-assets-{i:02}.part').read_bytes() for i in range(1,5))
@@ -105,7 +109,9 @@ jobs:
           shutil.copyfile('wild-account550.js',dest/'wild-account550.js')
           shutil.copyfile('wild-megan550.js',dest/'wild-megan550.js')
           shutil.copyfile('ElevenLabs_2026-12-07T06_51_05_Megan - Warm & Trusted Training_pvc_s50_sim75_v4.mp3',dest/'megan-intro550.mp3')
-          shutil.copyfile('knowledge550.js',dest/'knowledge550.js')
+          (dest/'knowledge550.js').write_text(knowledge, encoding='utf-8')
+          import subprocess
+          subprocess.run(['node','--check',str(dest/'knowledge550.js')],check=True)
           shutil.copyfile('wild-xp550.js',dest/'wild-xp550.js')
           shutil.copyfile('wild-swipe550.js',dest/'wild-swipe550.js')
           for edition, file in [('player','wild-icon.png'),('developer','wild-icon-dev.png')]:
