@@ -186,3 +186,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7A-8c.2b.4a: added tests/xp550_preflight.py (commit 2033a0939be2110f8ec6725f3b75bde3e480108b), seven exact markers for legacy boot/caps, answer/reward and knowledge direct/reserve paths. Markers observed in bounded source excerpts; uniqueness against full files and execution not yet verified. Preflight does not patch runtime and is not yet wired into CI. Next: execute preflight in DEV CI and confirm existing XP tests, then prepare guarded transformations. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — 7A-8c.2b.4b: DEV workflow now executes python3 tests/xp550_preflight.py before Node XP tests (commit c05355a96b95e8ca8706875a7d865c5ac1a59d45). GitHub Actions lookup for this commit returned no runs yet; preflight and latest XP test results unconfirmed. Next 7A-8c.2b.4c: verify run, correct marker mismatches if needed, then prepare guarded runtime transformations without activation until all consumers are aligned. Runtime, LIVE/main and Supabase unchanged.
