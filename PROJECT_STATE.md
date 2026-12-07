@@ -717,3 +717,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Owner explicitly confirmed repeat entry preserves 200 coins and does not award additional coins. PLAYER pilot acceptance for Google sign-in, automatic +100, reward presentation, persistence and no duplicate completed (7.2). Remaining release substeps: 7.3 comprehensive integration acceptance and Play signing/OAuth verification, 7.4 signed candidate, 8.1 Android acceptance, 8.2 fixes if required, 8.3 final APK/AAB. Milestone count remains 6/8 until milestone 7 complete; five release substeps remain. Global rollout still off, main untouched; no hosted changes this turn. Broader reward activation requires explicit approval.
+
+
+07.12.2026 — 7.3 hosted reward preflight (read-only): global_enabled=false, pilot_count=1, transfers=1, complete_receipts=1, anon RPC execute=false, authenticated RPC execute=true, authenticated direct candidate execute=false, RLS enabled on all three private tables. No hosted writes or LIVE/main changes. Next controlled global activation per owner-approved release plan, then verify switch and preserve existing receipts; Play signing/OAuth verification still outstanding. Five release substeps remain, milestone count 6/8. No new build or device test performed.
