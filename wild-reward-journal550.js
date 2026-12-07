@@ -57,6 +57,14 @@ function releaseConflict(storage,account,delivery,response){
  if(!p||p.account!==account||p.delivery!==delivery||!response||
     response.accountId!==account||response.deliveryId!==delivery||response.status!=='save_conflict')
    throw Error('unconfirmed conflict');
+ const raw=storage.getItem(SAVE),current=parse(raw);
+ const marker=current.googleRewardPending;
+ if(marker&&marker.account===account&&marker.delivery===delivery){
+   delete current.googleRewardPending;
+   const encoded=JSON.stringify(current);
+   storage.setItem(SAVE,encoded);
+   if(storage.getItem(SAVE)!==encoded)throw Error('lineage cleanup failed');
+ }
  storage.removeItem(KEY);
  if(read(storage)!==null)throw Error('journal cleanup failed');
  return true;
