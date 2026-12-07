@@ -284,8 +284,55 @@
     refresh();
     if (!dialog.open) dialog.showModal();
   }
+  // Automatic free reward candidate. Gate stays disabled until rollout.
+  let autoInFlight=null,autoAttempted='';
+  function autoEnabled(){
+    return typeof bridge.automaticRewardAvailable==='function'&&bridge.automaticRewardAvailable()===true&&
+      typeof bridge.requestAutomaticReward==='function'&&!!window.WildRewardJournal;
+  }
+  function tryAutomaticReward(a){
+    if(!autoEnabled()||!a.connected||a.busy||!a.accountId||autoInFlight)return;
+    try{
+      const journal=window.WildRewardJournal;
+      let p=journal.read(localStorage);
+      if(p&&p.account!==a.accountId)return;
+      if(!p){
+        if(!a.walletAvailable||Number(a.walletBalance)<100||!a.cloudAvailable||!Number.isSafeInteger(a.cloudRevision)||a.cloudRevision<0)return;
+        const raw=localStorage.getItem(SAVE_KEY);
+        if(!raw||!s||s.hero==null||JSON.stringify(s)!==raw)return;
+        validRestore(raw,s.level);
+        if(s.googleRewardDelivery&&s.googleRewardDelivery.account===a.accountId)return;
+        const attempt=a.accountId+':'+a.cloudRevision;
+        if(autoAttempted===attempt)return;
+        p=journal.begin(localStorage,a.accountId,crypto.randomUUID(),a.cloudRevision);
+      }
+      const key=p.account+':'+p.delivery;
+      if(autoAttempted===key)return;
+      autoAttempted=key;autoInFlight=p;
+      bridge.requestAutomaticReward(p.account,p.delivery,p.revision,p.raw);
+    }catch(_){autoInFlight=null;}
+  }
+  window.wildReceiveAutomaticReward=function(raw){
+    const p=autoInFlight;autoInFlight=null;
+    if(!p||!autoEnabled())return;
+    try{
+      const a=state(),response=JSON.parse(raw);
+      if(!a.connected||a.accountId!==p.account||response.accountId!==p.account||response.deliveryId!==p.delivery)return;
+      if(response.status!=='delivered')return;
+      const current=localStorage.getItem(SAVE_KEY);
+      if(JSON.stringify(s)!==current)return;
+      validRestore(JSON.stringify(response.payload),s.level);
+      const result=window.WildRewardJournal.apply(localStorage,p.account,response);
+      // Update the live object before any subsequent game save/render.
+      s.coins=result.save.coins;
+      s.googleRewardDelivery=result.save.googleRewardDelivery;
+      render();
+      if(result.applied&&typeof window.wildShowGoogleReward==='function')window.wildShowGoogleReward(100);
+    }catch(_){/* retain pending journal; never overwrite changed gameplay */}
+  };
   function refresh() {
     const a=state();
+    if(autoInFlight&&!a.busy&&a.message)autoInFlight=null;
     const status=a.busy?'З’єднання…':a.connected?'Google підключено':'Гостьовий режим';
     document.querySelectorAll('[data-wl-status]').forEach(el=>el.textContent=status);
     document.querySelectorAll('[data-wl-email]').forEach(el=>{el.textContent=a.connected?(a.email||''):'';el.hidden=!el.textContent;});
@@ -301,6 +348,7 @@
     document.querySelectorAll('[data-wl-backup]').forEach(el=>{el.hidden=!a.connected||typeof bridge.backupLocalGame!=='function';el.disabled=!!a.busy||!a.cloudAvailable;});
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):(a.connected?'● Акаунт ›':'Акаунт ›');el.classList.toggle('wlConnected551',!!a.connected);el.onclick=open;});
+    tryAutomaticReward(a);
   }
   window.wildOpenAccount550=open;
   window.wildAccountChanged=refresh;
