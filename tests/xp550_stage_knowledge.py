@@ -6,7 +6,7 @@ from xp550_stage_boot import once, stage_knowledge_progress, stage_knowledge_ans
 def stage_knowledge(source):
     source = stage_knowledge_answer(stage_knowledge_progress(source))
     for cls in ("extraLabel550", "extraDivider551"):
-        source = once(source, f'class="{cls}">ДОДАТКОВИЙ РОЗВИТОК', f'class="{cls}">ОБОВ’ЯЗКОВІ ДИСЦИПЛІНИ')
+        source = once(source, f'<div class="{cls}">ДОДАТКОВИЙ РОЗВИТОК</div>', '')
     source = once(source, "Три основні шкали — рівень. Додатковий XP застосовується автоматично.", "Заповни всі п’ять шкал, щоб підвищити рівень.")
     return source
 
