@@ -380,5 +380,63 @@ begin
  if (select balance from public.wild_wallets where user_id='00000000-0000-0000-0000-000000000002') is distinct from 70::bigint then raise exception 'Pilot wallet incorrect'; end if;
 end $pilot_verify$;
 
+
+\ir ../supabase/sql/wild_google_reward_auto_candidate.sql
+do $auto_reward$
+declare
+ u uuid := '00000000-0000-0000-0000-000000000061';
+ v uuid := '00000000-0000-0000-0000-000000000062';
+ op uuid := '00000000-0000-0000-0000-000000000063';
+ other_op uuid := '00000000-0000-0000-0000-000000000064';
+ original jsonb := '{"hero":0,"level":3,"coins":250,"xp":17}'::jsonb;
+ changed jsonb := '{"hero":0,"level":3,"coins":251,"xp":17}'::jsonb;
+ expected jsonb := '{"hero":0,"level":3,"coins":350,"xp":17}'::jsonb;
+ r jsonb;
+begin
+ if has_function_privilege('authenticated','wild_internal.auto_google_reward_candidate(uuid,bigint,jsonb)','EXECUTE') or has_function_privilege('anon','wild_internal.auto_google_reward_candidate(uuid,bigint,jsonb)','EXECUTE') then raise exception 'Automatic reward exposed prematurely'; end if;
+ insert into auth.users values(u),(v);
+ insert into auth.identities values(u,'google'),(v,'google');
+ perform set_config('request.jwt.claim.sub','',true);
+ begin
+  perform wild_internal.auto_google_reward_candidate(op,0,original);
+  raise exception 'Unauthenticated automatic reward accepted';
+ exception when sqlstate '42501' then null;
+ end;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform wild_internal.claim_google_login_reward();
+ begin
+  perform wild_internal.auto_google_reward_candidate(op,0,'{"hero":null,"level":1,"coins":0}'::jsonb);
+  raise exception 'Missing hero accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Invalid reward save' then raise; end if;
+ end;
+ r:=wild_internal.auto_google_reward_candidate(op,1,original);
+ if r->>'status' is distinct from 'save_conflict' then raise exception 'Missing save revision accepted'; end if;
+ if exists(select 1 from wild_internal.game_saves where user_id=u) or (select balance from public.wild_wallets where user_id=u) is distinct from 100::bigint then raise exception 'Rejected request mutated state'; end if;
+ r:=wild_internal.auto_google_reward_candidate(op,0,original);
+ if r->>'status' is distinct from 'delivered' or (r->>'replayed')::boolean is distinct from false or (r->>'revision')::bigint is distinct from 2 or r->'payload' is distinct from expected then raise exception 'Fresh delivery failed: %',r; end if;
+ r:=wild_internal.auto_google_reward_candidate(op,0,original);
+ if r->>'status' is distinct from 'delivered' or (r->>'replayed')::boolean is distinct from true or r->'payload' is distinct from expected then raise exception 'Lost response retry failed: %',r; end if;
+ r:=wild_internal.auto_google_reward_candidate(other_op,0,original);
+ if r->>'status' is distinct from 'already_received' or r ? 'payload' then raise exception 'Duplicate delivery leaked payload'; end if;
+ r:=wild_internal.auto_google_reward_candidate(op,0,changed);
+ if r->>'status' is distinct from 'recovery_required' then raise exception 'Modified retry accepted'; end if;
+ perform wild_internal.claim_google_login_reward();
+ if (select balance from public.wild_wallets where user_id=u) is distinct from 0::bigint or (select revision from wild_internal.game_saves where user_id=u) is distinct from 2::bigint then raise exception 'Retry mutated reward state'; end if;
+ perform wild_internal.put_game_save(2,changed);
+ r:=wild_internal.auto_google_reward_candidate(op,0,original);
+ if r->>'status' is distinct from 'recovery_required' then raise exception 'Outdated receipt replay accepted'; end if;
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ perform wild_internal.claim_google_login_reward();
+ perform wild_internal.put_game_save(0,original);
+ r:=wild_internal.auto_google_reward_candidate(op,1,changed);
+ if r->>'status' is distinct from 'save_conflict' then raise exception 'Different existing save overwritten'; end if;
+ r:=wild_internal.auto_google_reward_candidate(op,0,original);
+ if r->>'status' is distinct from 'save_conflict' then raise exception 'Stale existing revision accepted'; end if;
+ r:=wild_internal.auto_google_reward_candidate(op,1,original);
+ if r->>'status' is distinct from 'delivered' or r->'payload' is distinct from expected or (r->>'replayed')::boolean is distinct from false then raise exception 'Existing identical save delivery failed'; end if;
+ if (select payload from wild_internal.game_saves where user_id=u) is distinct from changed then raise exception 'Cross-account mutation'; end if;
+end $auto_reward$;
+
 rollback;
 \echo Wallet sequential regression passed
