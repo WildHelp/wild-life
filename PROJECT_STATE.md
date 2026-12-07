@@ -639,3 +639,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — D: CI 47839150825 job 146697904947 completed/success. Reward tests, signed player APK/AAB and developer APK, DEV signature verification all passed. DEV bridge enabled, player gate false. Hosted RPC remains undeployed. Next prepare deployment/rollback checklist with read-only hosted prerequisite validation; no hosted mutations without approval of LIVE boundary. Two main milestones, six release substeps, one internal task remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — D: hosted schema preflight read-only confirmed required column types, no transfer or rollout tables yet. DEV SQL now includes separate administrator-only automatic pilot allowlist, empty by default, so real-device acceptance need not enable all accounts. Added isolated pilot permission, award, unrelated-account denial and removal tests. New SQL CI pending. No hosted mutations or LIVE/main changes. Two milestones, six release substeps, one internal task remain. Hosted deployment requires explicit LIVE-boundary approval; after CI passes prepare exact deployment and disable procedure. The global switch and player gate stay off during pilot.
