@@ -324,3 +324,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 6: swipe classifier CI 47804937276 completed/success; VM touch-event regression CI 47805159390/job 146581064884 passed swipe and XP integration tests, signed Android build in progress. Existing event-level tests cover overlay/case guards, vertical motion, controls, cancellation and both directions. Wired wild-swipe550.js into DEV Android asset preparation and HTML script loading after account script (d37c3d82eeef520922ccb9f47a17b67986b6ff13). Swipe now enabled in subsequent DEV builds, build and actual phone gestures not yet verified. Next verify new CI and complete five-discipline progress/help UI. Three milestones remain; XP runtime still staged, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 6: mandatory XP help test CI 47804506570 completed/success. Composed verified stage_knowledge_help into stage_gameplay_pair (8cc87226e75a42ccee48049884d080f4c5b80121). Swipe asset CI 47805354374/job 146581757307 still preparing environment when checked; build not confirmed. Knowledge progress markers already use five-track caps, retained. Next verify combined CI, audit main stats and hub progress UI, then close milestone 6 after checks. Three milestones remain. XP runtime not activated, LIVE/main and Supabase unchanged.
