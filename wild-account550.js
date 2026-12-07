@@ -20,8 +20,21 @@
 #wlAccountDialog button:disabled {opacity:.55;}
 #wlAccountDialog [hidden] {display:none!important;}
 #wlAccountDialog .wlPrimary {background:linear-gradient(#af7c30,#634018);}
-`;
+\n#wlGoogleReward550{box-sizing:border-box;width:min(88vw,340px);text-align:center;color:#ffe6ad;background:radial-gradient(ellipse at top,#53351a,#171017 70%);border:2px solid #cda351;border-radius:18px;padding:26px 18px;box-shadow:0 0 35px #d59a493d;}\n#wlGoogleReward550::backdrop{background:#000b;}\n#wlGoogleReward550 h2{font:700 24px Georgia,serif;color:#f5d68c;margin:16px 0 6px;}\n#wlGoogleReward550 strong{display:block;font-size:32px;color:#ffdb75;text-shadow:0 2px 12px #c48a45;}\n#wlGoogleReward550 p{font-size:14px;margin:12px 0 20px;}\n#wlGoogleReward550 button{width:100%;min-height:44px;border:1px solid #edc16a;border-radius:9px;background:linear-gradient(#a87b35,#5b361a);color:#fff1c9;font-weight:700;}\n.wlRewardCoin550{display:grid;place-items:center;width:84px;height:84px;margin:auto;border:5px double #ffe3a0;border-radius:50%;background:radial-gradient(#f6d57e,#ae691c);color:#744615;font:700 45px Georgia,serif;box-shadow:0 0 25px #d8a04888;animation:wlRewardPop550 .65s ease-out both;}\n@keyframes wlRewardPop550{from{opacity:0;transform:scale(.4) rotate(-20deg)}to{opacity:1;transform:scale(1) rotate(0)}}\n@media(prefers-reduced-motion:reduce){.wlRewardCoin550{animation:none;}}\n`;
   document.head.append(style);
+  // Reward presentation is only called after validated local balance application.
+  window.wildShowGoogleReward=function(amount){
+    if(amount!==100||document.getElementById('wlGoogleReward550'))return;
+    const dialog=document.createElement('dialog');
+    dialog.id='wlGoogleReward550';
+    dialog.setAttribute('aria-labelledby','wlGoogleRewardTitle550');
+    dialog.innerHTML='<div class="wlRewardCoin550" aria-hidden="true">W</div><h2 id="wlGoogleRewardTitle550">ВІТАЄМО!</h2><strong>+100 МОНЕТ</strong><p>Нагорода за прив’язку Google-акаунта</p><button type="button">Чудово!</button>';
+    dialog.querySelector('button').onclick=()=>dialog.close();
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    document.body.append(dialog);
+    try{dialog.showModal();}catch(_){dialog.remove();}
+  };
+
   function state() {
     try { return JSON.parse(bridge.getState()); } catch (_) { return {connected:false,busy:false}; }
   }
