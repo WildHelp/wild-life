@@ -101,7 +101,10 @@ jobs:
           source = stage_module_loading(main).encode('utf-8')
           boot_marker = b'<div id="wlBoot552" role="status"><b>WILD LIFE</b>'
           assert source.count(boot_marker) == 1, 'Unexpected boot screen markup'
-          source = source.replace(boot_marker, b'<div id="wlBoot552" role="status"><img src="wild-icon.png" alt="" style="display:block;margin:auto;width:min(48vw,180px);max-height:28vh;object-fit:contain;border-radius:22px"><b>WILD LIFE</b>', 1)
+          source = source.replace(boot_marker, b'<div id="wlBoot552" role="status"><img src="wild-icon.png" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:-1"><b>WILD LIFE</b>', 1)
+          # Keep the artwork full-screen while preserving readable loading/error text.
+          boot_css = b'<style>#wlBoot552{isolation:isolate;overflow:hidden;place-content:end center;padding:0 16px max(28px,env(safe-area-inset-bottom));box-sizing:border-box}#wlBoot552 b{display:none}#wlBoot552 small{background:#100b11d9;padding:8px 14px;border-radius:8px;color:#ffe6b8}#wlBoot552 i{box-shadow:0 0 10px #000}</style>'
+          source = source.replace(b'</head>', boot_css+b'</head>', 1) if b'</head>' in source else boot_css+source
           # Defer character greeting until the actual web loading overlay is gone.
           intro_gate = b'function playIntro(){if(!v520.settings.voice)return;'
           assert source.count(intro_gate) == 1, 'Unexpected intro playback function'
