@@ -327,6 +327,25 @@ public class MainActivity extends Activity implements SensorEventListener {
         android.widget.FrameLayout.LayoutParams logoParams =
             new android.widget.FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER);
         startup.addView(logo, logoParams);
+        // Native loading is indeterminate until the web readiness handshake.
+        float density = getResources().getDisplayMetrics().density;
+        android.widget.FrameLayout track = new android.widget.FrameLayout(this);
+        android.graphics.drawable.GradientDrawable trackBg = new android.graphics.drawable.GradientDrawable();
+        trackBg.setColor(Color.rgb(25, 11, 19));
+        trackBg.setCornerRadius(7 * density);
+        trackBg.setStroke(Math.max(1, Math.round(2 * density)), Color.rgb(217, 173, 88));
+        track.setBackground(trackBg);
+        track.setPadding(Math.round(3 * density), Math.round(3 * density), Math.round(3 * density), Math.round(3 * density));
+        android.widget.ProgressBar loading = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        loading.setIndeterminate(true);
+        loading.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.rgb(220, 38, 48)));
+        loading.setContentDescription("Завантаження гри");
+        track.addView(loading, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        int trackWidth = Math.min(Math.round(350 * density), Math.round(getResources().getDisplayMetrics().widthPixels * .76f));
+        android.widget.FrameLayout.LayoutParams trackParams =
+            new android.widget.FrameLayout.LayoutParams(trackWidth, Math.round(15 * density), android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+        trackParams.bottomMargin = Math.round(70 * density);
+        startup.addView(track, trackParams);
         root.addView(startup, new android.widget.FrameLayout.LayoutParams(-1, -1));
         game.addJavascriptInterface(new Object() {
             @JavascriptInterface public void painted() {
