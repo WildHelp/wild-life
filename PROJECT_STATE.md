@@ -672,3 +672,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Diagnostic CI 47846584774 retry completed/success (job 146725890177). Verified available DEV APK artifact 16070628558. Next owner installs over existing DEV and captures exact Google credential/Supabase/session error from account dialog; auth root cause remains unconfirmed. Portrait splash remains pending. No runtime changes this turn. Global rollout off, one pilot; LIVE/main and Supabase unchanged. Two milestones, six release substeps remain.
+
+
+07.12.2026 — Owner approved portrait splash artwork with equally prominent heroes and no baked loading UI; uploaded file_00000000d5f881f497147e9e379e4da6.png (2210623 bytes, blob dff988d5949e82d2115a797de3165f531df671c2). Workflow now validates PNG header and packages it separately from unchanged app icons for native and web; MainActivity uses new drawable with FIT_CENTER; web uses object-fit:contain. Full artwork preserved, narrow dark bars possible depending on screen ratio. Commits cc6675d90869c615cf92cc95578d37de2765ffc1 and 6e77a47d6e83954295acbd6065a17153294f6fa5. New CI pending. Actual stage-linked gold/red loading indicator not yet implemented; next task. Diagnostic Google login included; device validation pending. LIVE/main and hosted Supabase unchanged, global rollout off, one pilot. Two milestones, six release substeps remain.
