@@ -345,6 +345,10 @@
         const attempt=a.accountId+':'+a.cloudRevision;
         if(autoAttempted===attempt)return;
         p=journal.begin(localStorage,a.accountId,crypto.randomUUID(),a.cloudRevision);
+      }
+      // Resume an interrupted journal creation before sending the first request.
+      if(!p.lineage||!s.googleRewardPending){
+        if(JSON.stringify(s)!==localStorage.getItem(SAVE_KEY))return;
         const local=journal.attachLineage(localStorage,a.accountId);
         s.googleRewardPending=local.googleRewardPending;
         p=journal.read(localStorage);
@@ -372,7 +376,8 @@
         }
         if(response.status==='already_received'){
           // A different operation has consumed the one-time server reward.
-          localStorage.removeItem('wildlife1.google-reward-pending');
+          window.WildRewardJournal.releaseConflict(localStorage,p.account,p.delivery,response);
+          delete s.googleRewardPending;
           autoAttempted=p.account+':'+a.cloudRevision;
         }
         return;
