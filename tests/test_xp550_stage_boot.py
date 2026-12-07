@@ -3,6 +3,7 @@ from pathlib import Path
 from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS, stage_knowledge_answer, KNOWLEDGE_ANSWER_MARKERS
 
 from xp550_stage_knowledge import stage_knowledge
+from xp550_stage_boot import stage_knowledge_penalty
 from xp550_stage_boot import stage_primary_answer, PRIMARY_ANSWER_MARKERS, stage_knowledge_limits, KNOWLEDGE_LIMIT_MARKERS
 
 class BootStageTests(unittest.TestCase):
@@ -123,6 +124,23 @@ class BootStageTests(unittest.TestCase):
                 stage_knowledge_limits(fixture.replace(old, ""))
             with self.assertRaises(ValueError):
                 stage_knowledge_limits(fixture + "\n" + old)
+
+    def test_knowledge_penalty(self):
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        staged = stage_knowledge_limits(stage_knowledge(source))
+        candidate = stage_knowledge_penalty(staged)
+        self.assertEqual(candidate.count("resolveXPAnswer550(s,need(),i+3,-loss508(1))"), 1)
+        self.assertIn("Object.assign(s,penalty.state)", candidate)
+        self.assertIn("(-penalty.applied)", candidate)
+        self.assertIn("k.wrong[i]++;s.stats49.wrong++", candidate)
+        self.assertIn("streakResult550(ok,prior)", candidate)
+        self.assertIn("consumeXp550(r.mode)", candidate)
+        with self.assertRaises(ValueError):
+            stage_knowledge_penalty(candidate)
+        with self.assertRaises(ValueError):
+            stage_knowledge_penalty("")
+        with self.assertRaises(ValueError):
+            stage_knowledge_penalty(staged + staged)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
