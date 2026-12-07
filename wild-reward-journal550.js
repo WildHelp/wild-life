@@ -30,5 +30,15 @@ function apply(storage,account,response){
  storage.removeItem(KEY);
  return {applied:true,recovered:false,save:marked};
 }
-return {begin,apply,read};
+// Release only a server-confirmed pre-transfer conflict, never an uncertain delivery.
+function releaseConflict(storage,account,delivery,response){
+ const p=read(storage);
+ if(!p||p.account!==account||p.delivery!==delivery||!response||
+    response.accountId!==account||response.deliveryId!==delivery||response.status!=='save_conflict')
+   throw Error('unconfirmed conflict');
+ storage.removeItem(KEY);
+ if(read(storage)!==null)throw Error('journal cleanup failed');
+ return true;
+}
+return {begin,apply,read,releaseConflict};
 });
