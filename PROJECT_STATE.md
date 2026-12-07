@@ -312,3 +312,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 6: recovered existing swipe candidate from DEV, added tests/swipe550.test.cjs (1ca8a8ae219ebe7eeea7b0ad4f3b285f49a68a77) covering all adjacent directions/no wrapping, rejected short/vertical/diagonal/slow/invalid and non-main-page gestures. Added syntax check and Node test to DEV CI (8a14249151cc99cfd1608f9ebad323e5fa92e8f5). CI pending; tests cover pure direction classifier, not DOM touch event guards. Next verify CI, audit actual modal/guide/case flags and touch listeners, add event-level tests, then wire assets. Continue mandatory XP help/progress UI. Three milestones remain; swipe and XP runtime not activated, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 6: inspected existing wild-swipe550.js, tests/swipe550.test.cjs and DEV workflow (already includes Node swipe test). Duplicate create was rejected, existing module retained. Found guide520 is a function, so truthiness guard prevented all swipes; replaced it with actual .guide520 overlay detection and added .caseOverlay blocker (f171b8b601a8c8561f11dfb24039c8b38483f370). Next verify CI and add event-level regression for guide/case/vertical/interactive gestures before wiring assets. Swipe module not activated. Three milestones remain; LIVE/main and Supabase unchanged.
