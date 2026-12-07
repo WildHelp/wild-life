@@ -513,3 +513,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: staged default-deny test-account allowlist and public invoker RPC wrapper in supabase/sql/wild_google_reward_pilot_candidate.sql (b190a1a6a8c6f4f87e6610100e70562a161a56c9). Private privileged wrapper checks auth.uid and allowlist; no users enrolled, no direct client table access, native gate remains false. Not deployed or tested. Next isolated tests for allowlist, authenticated/anon grants and successful enrolled-account transfer; do not alter shared hosted database. Two milestones, six substeps remain. LIVE/main unchanged.
+
+
+07.12.2026 — checklist 7.2: added isolated reward pilot tests (ef0dc5ceb73e0eed2b9b4c203789cdf36ada040a) using SET LOCAL ROLE authenticated, checking default denial, enrolled account success/retry, cross-account denial, anon permissions, hidden allowlist and exact resulting balance/save. Added pilot SQL CI trigger. Tests pending; native gate false and hosted database untouched. Next verify CI. Six substeps and two milestones remain; LIVE/main unchanged.
