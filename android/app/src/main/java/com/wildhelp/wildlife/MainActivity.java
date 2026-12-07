@@ -321,9 +321,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         android.widget.FrameLayout startup = new android.widget.FrameLayout(this);
         startup.setBackgroundColor(Color.rgb(16, 11, 17));
         android.widget.ImageView logo = new android.widget.ImageView(this);
-        logo.setImageResource(R.drawable.wild_icon);
+        logo.setImageResource(R.drawable.wild_splash550);
         // Fill the portrait screen without stretching the artwork.
-        logo.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         android.widget.FrameLayout.LayoutParams logoParams =
             new android.widget.FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER);
         startup.addView(logo, logoParams);
