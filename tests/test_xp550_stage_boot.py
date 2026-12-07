@@ -296,6 +296,24 @@ assert.equal(fractions.loss4,0);
             with self.assertRaises(ValueError):
                 stage_knowledge_help(invalid)
 
+    def test_knowledge_stats_ui(self):
+        import subprocess
+        from xp550_stage_knowledge import stage_knowledge_stats_ui
+        root = Path(__file__).resolve().parents[1]
+        source = (root / "knowledge550.js").read_text(encoding="utf-8")
+        staged = stage_all_knowledge(source)
+        candidate = stage_knowledge_stats_ui(staged)
+        self.assertEqual(candidate.count("<h3>Географія та пам’ять</h3>"), 2)
+        self.assertNotIn("<h3>Додаткові дисципліни</h3>", candidate)
+        self.assertNotIn("Три основні шкали — рівень. Додаткові — резерв XP.", candidate)
+        self.assertIn("ліміт XP досягнуто", candidate)
+        self.assertIn("Ліміт XP<small>✓ Завершено</small>", candidate)
+        self.assertIn("bar54(s.catXP[j+3],xpCap550(j))", candidate)
+        subprocess.run(["node", "--check", "-"], input=candidate, text=True, check=True)
+        for invalid in ("", staged+staged, candidate):
+            with self.assertRaises(ValueError):
+                stage_knowledge_stats_ui(invalid)
+
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
         for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
