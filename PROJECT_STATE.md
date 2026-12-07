@@ -615,3 +615,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47835480085 passed reward tests and signed build. B: integrated local lineage attachment, verified recoverProgress selection and live marker cleanup on delivered/confirmed conflict; added integrated gameplay-change regression. CI pending. Remaining check: already_received marker cleanup and restart interruption before lineage attachment, plus server recovery_required handling. Two milestones, six release substeps, two internal tasks remain. Gate false, LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — CI 47836081687 success (reward UI and signed APK/AAB). B: resume pending journal before lineage attachment, cleanup matching lineage on already_received, added two regressions. CI pending. Server recovery_required remains a blocker if cloud revision has changed; feature disabled until rollout tests. Two main milestones, six release substeps, two internal tasks remain. LIVE/main and hosted Supabase unchanged.
