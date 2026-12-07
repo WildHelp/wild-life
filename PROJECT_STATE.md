@@ -636,3 +636,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — D: CI 47838678468 passed player build; prior workflow did not actually build DEV flavor. Added assembleDeveloperRelease, signature verification, separate WILD-LIFE-DEV-AUTH-TEST-APK artifact. New CI pending. Hosted RPC not deployed; player gate remains false. Two milestones, six release substeps, one internal task remains. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — D: CI 47839150825 job 146697904947 completed/success. Reward tests, signed player APK/AAB and developer APK, DEV signature verification all passed. DEV bridge enabled, player gate false. Hosted RPC remains undeployed. Next prepare deployment/rollback checklist with read-only hosted prerequisite validation; no hosted mutations without approval of LIVE boundary. Two main milestones, six release substeps, one internal task remain. LIVE/main and hosted Supabase unchanged.
