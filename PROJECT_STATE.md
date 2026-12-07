@@ -408,3 +408,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: wallet concurrency CI run 47816817936 for commit 15e99c2d25190d6556d234af3fa133e48684e7ce completed/success. Isolated PostgreSQL fixture verifies two queued distinct purchases cannot overspend and simultaneous identical operation IDs debit once; expected balance 40 and one receipt. Android run 47816817809 still in progress when checked. Next implement durable receipt/entitlement reconciliation contract and tests before enabling client purchase paths. No client activation, hosted database deployment or LIVE/main changes. Two milestones remain.
+
+
+07.12.2026 — milestone 7: added private wallet_recovery_snapshot() to staged SQL candidate (3467b30bd051fdbb56121b5f5a8f9b4e48e94db2). Authenticated identity scoped balance and ordered receipts read in one statement; no client execution grant. Purchase history is not current inventory: consumed/sold items and mutable upgrades require separate authoritative entitlement state. Next test empty/history snapshots, cross-account isolation, missing identity and retry invariance, then define entitlement reconciliation. New recovery code not tested or deployed. LIVE/main and hosted Supabase unchanged. Two milestones remain.
