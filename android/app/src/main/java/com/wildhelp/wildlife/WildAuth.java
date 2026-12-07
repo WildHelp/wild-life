@@ -140,12 +140,17 @@ final class WildAuth {
                                     String note = claimGoogleReward(result,true);
                                     readCloudStatus(result);
                                     done(result,note);
-                                } catch (Exception e) { done(null,"Не вдалося підтвердити вхід у Supabase. Спробуйте ще раз."); }
+                                } catch (HttpFailure e) {
+                                    done(null,"Supabase відхилив вхід (HTTP "+e.status+").");
+                                } catch (Exception e) {
+                                    done(null,"Помилка обміну або збереження сесії ("+e.getClass().getSimpleName()+").");
+                                }
                             });
                         } catch (Exception e) { done(null,"Не вдалося отримати обліковий запис Google."); }
                     }
                     @Override public void onError(GetCredentialException e) {
-                        done(null,"Вхід скасовано або Google недоступний.");
+                        String kind=e.getClass().getSimpleName();
+                        done(null,"Google: "+kind+". Перевірте підключення акаунта.");
                     }
                 });
         } catch (Exception e) { done(null,"Не вдалося запустити Google-вхід."); }
