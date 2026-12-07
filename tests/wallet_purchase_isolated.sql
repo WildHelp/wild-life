@@ -332,5 +332,53 @@ begin
  if (select count(*) from wild_internal.google_reward_transfers) <> 1 then raise exception 'Unexpected transfer receipts'; end if;
 end $reward_transfer$;
 
+
+-- Exercise pilot permissions using actual roles and an independent fixture account.
+\ir ../supabase/sql/wild_google_reward_pilot_candidate.sql
+do $pilot_setup$
+begin
+ if has_table_privilege('authenticated','wild_internal.google_reward_test_accounts','INSERT') or has_table_privilege('authenticated','wild_internal.google_reward_test_accounts','SELECT') then raise exception 'Allowlist exposed'; end if;
+ if has_function_privilege('anon','public.wild_transfer_google_reward(bigint)','EXECUTE') or has_function_privilege('anon','wild_internal.transfer_google_reward_test(bigint)','EXECUTE') then raise exception 'Anon pilot exposed'; end if;
+ if not has_function_privilege('authenticated','public.wild_transfer_google_reward(bigint)','EXECUTE') then raise exception 'Authenticated pilot wrapper unavailable'; end if;
+end $pilot_setup$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000002',true);
+insert into auth.identities values('00000000-0000-0000-0000-000000000002','google');
+select wild_internal.claim_google_login_reward();
+select wild_internal.put_game_save(0,'{"coins":40,"level":1}'::jsonb);
+set local role authenticated;
+do $pilot_denied$
+begin
+ begin
+  perform public.wild_transfer_google_reward(1);
+  raise exception 'Unenrolled account accepted';
+ exception when sqlstate '42501' then
+  if sqlerrm <> 'Reward pilot unavailable' then raise; end if;
+ end;
+end $pilot_denied$;
+reset role;
+insert into wild_internal.google_reward_test_accounts values('00000000-0000-0000-0000-000000000002');
+set local role authenticated;
+do $pilot_enabled$
+declare r jsonb;
+begin
+ r:=public.wild_transfer_google_reward(1);
+ if (r->>'transferred')::boolean is distinct from true or (r->>'transfer_revision')::bigint is distinct from 2 then raise exception 'Enrolled transfer failed: %',r; end if;
+ r:=public.wild_transfer_google_reward(1);
+ if (r->>'replayed')::boolean is distinct from true then raise exception 'Pilot retry failed'; end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+ begin
+  perform public.wild_transfer_google_reward(1);
+  raise exception 'Other account accepted';
+ exception when sqlstate '42501' then
+  if sqlerrm <> 'Reward pilot unavailable' then raise; end if;
+ end;
+end $pilot_enabled$;
+reset role;
+do $pilot_verify$
+begin
+ if (select payload->>'coins' from wild_internal.game_saves where user_id='00000000-0000-0000-0000-000000000002') is distinct from '140' then raise exception 'Pilot reward incorrect'; end if;
+ if (select balance from public.wild_wallets where user_id='00000000-0000-0000-0000-000000000002') is distinct from 70::bigint then raise exception 'Pilot wallet incorrect'; end if;
+end $pilot_verify$;
+
 rollback;
 \echo Wallet sequential regression passed
