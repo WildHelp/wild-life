@@ -693,3 +693,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Owner accepted startup artwork, indicators and other tested mechanics on device; DEV Google sign-in still reports GetCredentialCancellationException and reward unverified. Owner requested focus on Google Play release package com.wildhelp.wildlife. Enabled automatic reward bridge in player candidate in integration/google-auth only; server-side rollout remains disabled globally with one approved pilot, no hosted writes or main changes. Next test signed player APK Google login and pilot reward, then verify Play app signing SHA-1 in Google Cloud before Play distribution. Two milestones and six release substeps remain.
+
+
+07.12.2026 — Release-package reward candidate Android CI 47857468658 job 146762221977 completed/success. Next test signed PLAYER APK (com.wildhelp.wildlife), not DEV, for Google sign-in and one-time +100 pilot reward. No authorization or reward success claimed until device test. Google Play App Signing certificate OAuth registration still requires verification. LIVE/main and hosted Supabase unchanged; global reward rollout off. Two milestones and six release substeps remain.
