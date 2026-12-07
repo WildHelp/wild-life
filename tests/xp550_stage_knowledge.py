@@ -16,3 +16,8 @@ from xp550_stage_boot import stage_knowledge_limits, stage_knowledge_penalty, st
 def stage_all_knowledge(source):
     """Compose all five-track knowledge changes exactly once; candidate only."""
     return stage_knowledge_asset_bonus(stage_knowledge_coin_stats(stage_knowledge_penalty(stage_knowledge_limits(stage_knowledge(source)))))
+
+
+# Update the XP help modal to match direct mandatory discipline progress.
+def stage_knowledge_help(source):
+    return once(source, "Додаткові дисципліни поповнюють резерв XP.", "Усі п’ять дисциплін обов’язкові. XP за відповіді зараховується до відповідної шкали.")
