@@ -651,3 +651,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Owner authorized existing Google account pilot enrollment only. Supabase enrolled exactly one existing Google account with global switch false. No payout initiated by assistant. Next owner DEV APK acceptance using CI 47839150825, artifact WILD-LIFE-DEV-AUTH-TEST-APK. Verify +100 local coins, popup, restart and repeated sign-in; inspect receipt after user test. Player gate and global rollout remain off; LIVE/main unchanged. Two milestones, six release substeps, one internal task remain.
+
+
+07.12.2026 — Owner DEV device test: native splash logo too small (requested fullscreen), 100 coins are tutorial reward, Google entry absent everywhere. Hosted transfers count zero. Root cause: MainActivity explicitly excluded DEV from WildAuth initialization/bridge and approved-start UI injection, and reward/restore callbacks only accepted player URL without ?dev=1. Fixed all three, exact flavor-specific trusted URL retained. New Android CI pending. Actual DEV Google OAuth package/certificate acceptance still unverified. Next fullscreen native splash and regression check; preserve tutorial reward, then test +100 Google separately. Global rollout false, pilot one account, LIVE/main and hosted DB unchanged. Two milestones, six release substeps, one internal 7.2 task remain.
