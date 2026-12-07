@@ -714,3 +714,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Owner video 4282.mp4 confirms PLAYER startup, connected Google account, automatic +100 reward popup with balance 200, and main menu balance 200. Read-only hosted verification: pilot wallet 0, cloud revision 2, cloud coins 200, transfer and delivery receipt exist, global rollout false. First actual end-to-end pilot reward succeeded. Remaining acceptance: restart and repeat sign-in without duplicate, then release signing/OAuth and broader rollout only with explicit approval. Main untouched; no hosted writes this turn. Keep milestone count 6/8 until repeat/persistence acceptance.
+
+
+07.12.2026 — Owner explicitly confirmed repeat entry preserves 200 coins and does not award additional coins. PLAYER pilot acceptance for Google sign-in, automatic +100, reward presentation, persistence and no duplicate completed (7.2). Remaining release substeps: 7.3 comprehensive integration acceptance and Play signing/OAuth verification, 7.4 signed candidate, 8.1 Android acceptance, 8.2 fixes if required, 8.3 final APK/AAB. Milestone count remains 6/8 until milestone 7 complete; five release substeps remain. Global rollout still off, main untouched; no hosted changes this turn. Broader reward activation requires explicit approval.
