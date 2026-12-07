@@ -393,3 +393,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: created isolated SQL candidate supabase/sql/wild_wallet_purchase_candidate.sql in DEV commit 60f1e3a0937f343f1375cf918f9fe653b4bb066c. Private catalog (disabled by default), durable purchase ledger, per-wallet row locking, authenticated identity, server price, atomic debit and idempotent operation retry with product conflict rejection. No public RPC or execute grant; not deployed or tested. Next add database regression tests for duplicate/conflicting operations, insufficient balance, concurrent purchases and receipt reconciliation across saves; do not enable catalog or integrate client until validated. Owner reward claim remains unverified. Two milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 7: added tests/wallet_purchase_isolated.sql in DEV commit 0541b75446d287ef69b4b625def476f9af49b772. Disposable PostgreSQL fixture tests first debit, replay, conflicting operation, insufficient funds, disabled/unknown products, unauthenticated request, private execute permissions and cross-account isolation. Test not executed yet; uses mocked auth.uid and wallet schema. Next run in isolated PostgreSQL CI, add concurrent transaction and durable entitlement reconciliation tests. No deployment, LIVE/main and Supabase unchanged. Two milestones remain.
