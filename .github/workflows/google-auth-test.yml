@@ -102,6 +102,7 @@ jobs:
           shutil.copyfile('wild-megan550.js',dest/'wild-megan550.js')
           shutil.copyfile('ElevenLabs_2026-12-07T06_51_05_Megan - Warm & Trusted Training_pvc_s50_sim75_v4.mp3',dest/'megan-intro550.mp3')
           shutil.copyfile('knowledge550.js',dest/'knowledge550.js')
+          shutil.copyfile('wild-xp550.js',dest/'wild-xp550.js')
           for edition, file in [('player','wild-icon.png'),('developer','wild-icon-dev.png')]:
               res=app/'src'/edition/'res/drawable-nodpi'
               res.mkdir(parents=True,exist_ok=True)
