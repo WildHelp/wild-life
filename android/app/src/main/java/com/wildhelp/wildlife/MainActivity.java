@@ -165,6 +165,25 @@ public class MainActivity extends Activity implements SensorEventListener {
             if (!GOOGLE_REWARD_TRANSFER_ENABLED) return;
             runOnUiThread(() -> { if (auth != null) auth.transferGoogleReward(expectedRevision,localRaw); });
         }
+        // Separate gate: automatic delivery remains off until client and server rollout are verified.
+        private static final boolean GOOGLE_REWARD_AUTO_ENABLED = false;
+        @JavascriptInterface public boolean automaticRewardAvailable() {
+            return GOOGLE_REWARD_AUTO_ENABLED;
+        }
+        @JavascriptInterface public void requestAutomaticReward(String accountId, String deliveryId,
+                long expectedRevision, String localRaw) {
+            if (!GOOGLE_REWARD_AUTO_ENABLED) return;
+            runOnUiThread(() -> {
+                if (auth == null || game == null ||
+                    !"file:///android_asset/wild-life.html".equals(game.getUrl())) return;
+                auth.deliverAutomaticReward(accountId, deliveryId, expectedRevision, localRaw, raw -> {
+                    if (game == null || !"file:///android_asset/wild-life.html".equals(game.getUrl())) return;
+                    game.evaluateJavascript(
+                        "if(typeof window.wildReceiveAutomaticReward==='function')window.wildReceiveAutomaticReward("
+                        + org.json.JSONObject.quote(raw) + ");", null);
+                });
+            });
+        }
         @JavascriptInterface public void prepareCloudRestore(long expectedRevision) {
             runOnUiThread(() -> { if (auth != null) auth.prepareCloudRestore(expectedRevision); });
         }
