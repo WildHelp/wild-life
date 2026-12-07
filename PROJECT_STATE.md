@@ -525,3 +525,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — revised 7.2 A: staged private automatic reward delivery candidate (87f5632ad1bc07029c7cccd12669fb0881d638a2). Creates initial cloud copy when none exists, otherwise requires exact existing payload/revision; reuses atomic free-only transfer and paid reserve. Receipt delivery UUID scopes retry, different delivery returns already_received, changed cloud receipt returns recovery_required. No public RPC, no hosted deployment. SQL tests pending; next test fresh account, existing identical/conflicting save, replay and lost response. Client atomic apply, gold notification and rollout remain. Two milestones, six release substeps, four internal tasks (A in progress). LIVE/main unchanged.
+
+
+07.12.2026 — revised 7.2 A: added isolated automatic Google reward regression (9c2a1aeee8612a7cf3a555287a04f62d30cb488a) covering fresh save creation, no-hero rejection, stale revision, exact existing save, conflicting payload, lost-response replay, duplicate delivery ID, changed receipt, cross-account isolation, no double credit and private execution. CI trigger extended to automatic SQL. Tests pending; next verify results then implement atomic local apply/pending delivery. No hosted deployment, no activation or LIVE changes. Two milestones, six release substeps, four internal tasks (A in progress).
