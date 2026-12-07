@@ -681,3 +681,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Portrait splash CI 47852358054 success. Added web boot gold-frame red indeterminate indicator (no fake percentages), stops on boot error, reaches full only after actual WILD_FIX552_READY check, existing double-frame release retained. Native initial overlay still artwork only; next verify CI and add native indeterminate bar if needed. New Android CI pending. LIVE/main and Supabase unchanged. Two milestones, six release substeps remain.
+
+
+07.12.2026 — CI 47853557477 failed asset staging assertion. Removed duplicate wlLoadTrack550 transformation from google-auth-test workflow; retained single existing i-based gold/red indicator, actual readiness/error flags and reduced-motion behavior. New CI pending. Native indicator pending; device validation and Google login still pending. LIVE/main and Supabase unchanged. Two milestones, six release substeps remain.
