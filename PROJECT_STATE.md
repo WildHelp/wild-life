@@ -372,3 +372,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7 owner fixes: DEV workflow commit 6e0c7dd8e711ce7d345fa6ce96b3f1c984599ee0 defers character intro playback while wlBoot552 is active; boot release dispatches wlBootReady550, one pending listener resumes only if hero selection remains visible. CI and device acceptance unverified. Next inspect native Android loading artwork, verify CI and audit Google reward. Two milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 7: confirmed DEV workflow already includes web boot artwork and event-based intro gate. Added native startup logo overlay in MainActivity.java (5cd8238966f2808146afffa3a159bd7918d8a9f6), removed after WebView visual-state callback following page-finished animation frames. Native overlay and audio ordering not yet verified by build/device; next verify drawable resource availability, CI and native/web handoff, then Google reward audit. Two milestones remain; LIVE/main and Supabase unchanged.
