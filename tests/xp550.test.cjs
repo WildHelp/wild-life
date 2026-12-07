@@ -128,3 +128,25 @@ test('approved level coin reward follows completed XP threshold and highest leve
   assert.throws(()=>levelCoins550(-1,2,1),RangeError);
   assert.throws(()=>levelCoins550(100,1,1),RangeError);
 });
+
+test('direct discipline XP is capped, isolated and requires all five for completion',()=>{
+  const {applyDisciplineXP550}=require('../wild-xp550.js');
+  const s={xpSchema550:1,level:1,catXP:[20,20,20,19,0],xp:79,coins:55,caseXP:37};
+  const geo=applyDisciplineXP550(s,100,3,8);
+  assert.equal(geo.applied,1);
+  assert.equal(geo.complete,false);
+  assert.equal(geo.state.xp,80);
+  assert.equal(geo.state.caseXP,37);
+  const memory=applyDisciplineXP550(geo.state,100,4,25);
+  assert.equal(memory.applied,20);
+  assert.equal(memory.complete,true);
+  assert.equal(memory.state.coins,55);
+  assert.equal(memory.state.level,1);
+  assert.equal(applyDisciplineXP550(memory.state,100,4,5).applied,0);
+  const wrong=applyDisciplineXP550(memory.state,100,4,-25);
+  assert.equal(wrong.applied,-20);
+  assert.equal(wrong.complete,false);
+  assert.deepEqual(s.catXP,[20,20,20,19,0]);
+  for(const i of [-1,5,1.5]) assert.throws(()=>applyDisciplineXP550(s,100,i,5),RangeError);
+  assert.throws(()=>applyDisciplineXP550(s,100,4,1.5),RangeError);
+});
