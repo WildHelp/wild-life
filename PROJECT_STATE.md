@@ -255,3 +255,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2: consolidated staged geography/memory progress, answers, labels, cap guards, penalties and coin stats into stage_all_knowledge (3a635f950490575e86138fefde8485b274c8edae); composed regression test (8949e5e89f2c7d86b6f15e7b9f394cc762e03f6c). Prior CI runs 47800525459 and 47800706770 still in progress when queried; new CI unconfirmed. Next verify tests, inspect reserve allocation and stage five-track reserve integration. Seven milestones remain, staged runtime not activated. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — reserve milestone preparation: run 47800706770/job 146565762790 passed integration and XP tests; Android build failed due to Maven Central HTTP 429 (verified logs). Added stage_reserve (ab24d4063c004787e91bdd4ebd99f9d26ac0d132) replacing legacy applyCaseXP with allocateReserve550, preserving result shape, extending claim button and availability calculations to all five tracks. Candidate only, exact markers observed in source, tests pending. Next add composed reserve regression test and audit consumers of parts, confirm full knowledge composition CI before closing milestone 2. Seven milestones remain including pending milestone 2 validation; runtime not activated, LIVE/main and Supabase unchanged.
