@@ -354,6 +354,11 @@
       if(response.status!=='delivered'){
         const messages={already_received:'Бонус Google вже був отриманий цим акаунтом.',save_conflict:'Бонус очікує: хмарна копія відрізняється від локального прогресу. Дані не змінено.',recovery_required:'Бонус очікує безпечного відновлення. Локальний прогрес не змінено.'};
         autoRewardMessage=messages[response.status]||'Не вдалося підтвердити бонус Google.';
+        if(response.status==='save_conflict'){
+          // Server confirmed no transfer; permit a fresh operation only after cloud revision changes.
+          window.WildRewardJournal.releaseConflict(localStorage,p.account,p.delivery,response);
+          autoAttempted=p.account+':'+a.cloudRevision;
+        }
         if(response.status==='already_received'){
           // A different operation has consumed the one-time server reward.
           localStorage.removeItem('wildlife1.google-reward-pending');
