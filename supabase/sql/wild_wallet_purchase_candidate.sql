@@ -13,6 +13,18 @@ create table if not exists wild_internal.wallet_purchases (
   purchased_at timestamptz not null default now(),
   primary key (user_id, operation_id)
 );
+-- Explicit opt-in for permanent, non-consumable, non-transferable items.
+-- Existing catalog rows remain receipt-only until classified by the game.
+alter table wild_internal.wallet_products add column if not exists permanent_item boolean not null default false;
+create table if not exists wild_internal.wallet_entitlements (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  product_id text not null references wild_internal.wallet_products(product_id),
+  operation_id uuid not null,
+  primary key (user_id, product_id),
+  foreign key (user_id, operation_id) references wild_internal.wallet_purchases(user_id, operation_id)
+);
+alter table wild_internal.wallet_entitlements enable row level security;
+revoke all on wild_internal.wallet_entitlements from public, anon, authenticated;
 alter table wild_internal.wallet_products enable row level security;
 alter table wild_internal.wallet_purchases enable row level security;
 revoke all on wild_internal.wallet_products, wild_internal.wallet_purchases from public, anon, authenticated;
@@ -23,6 +35,7 @@ declare
   v_user uuid := auth.uid();
   v_balance bigint;
   v_price bigint;
+  v_permanent boolean;
   v_receipt wild_internal.wallet_purchases%rowtype;
 begin
   if v_user is null or p_operation is null or p_product is null then
@@ -38,13 +51,20 @@ begin
     end if;
     return jsonb_build_object('operation_id',p_operation,'product_id',p_product,'price',v_receipt.price,'balance',v_balance,'replayed',true);
   end if;
-  select price into v_price from wild_internal.wallet_products where product_id = p_product and enabled for share;
+  select price, permanent_item into v_price, v_permanent from wild_internal.wallet_products where product_id = p_product and enabled for share;
   if not found then raise exception 'Unavailable product' using errcode = '22023'; end if;
+  if v_permanent and exists (
+    select 1 from wild_internal.wallet_entitlements where user_id = v_user and product_id = p_product
+  ) then raise exception 'Item already owned' using errcode = '22023'; end if;
   if v_balance < v_price then raise exception 'Insufficient balance' using errcode = '22023'; end if;
   update public.wild_wallets set balance = balance - v_price, updated_at = now()
     where user_id = v_user returning balance into v_balance;
   insert into wild_internal.wallet_purchases(user_id,operation_id,product_id,price)
     values(v_user,p_operation,p_product,v_price);
+  if v_permanent then
+    insert into wild_internal.wallet_entitlements(user_id,product_id,operation_id)
+      values(v_user,p_product,p_operation);
+  end if;
   return jsonb_build_object('operation_id',p_operation,'product_id',p_product,'price',v_price,'balance',v_balance,'replayed',false);
 end;
 $$;
@@ -68,6 +88,10 @@ begin
     'schema_version', 1,
     'user_id', v_user,
     'balance', w.balance,
+    'permanent_items', coalesce((
+      select jsonb_agg(e.product_id order by e.product_id)
+      from wild_internal.wallet_entitlements e where e.user_id = v_user
+    ), '[]'::jsonb),
     'receipts', coalesce((
       select jsonb_agg(jsonb_build_object(
         'operation_id', p.operation_id,
