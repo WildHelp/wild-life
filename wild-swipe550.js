@@ -20,7 +20,7 @@ function blockedTarget(el){
   return false;
 }
 function canSwipe(){
-  return typeof s!=='undefined'&&s.hero!==null&&typeof page!=='undefined'&&pages.includes(page)&&typeof go==='function'&&!!document.querySelector('.bottom54')&&!document.querySelector('dialog[open],[aria-modal="true"],.benefitModal545')&&!(typeof caseBusy!=='undefined'&&caseBusy)&&!(typeof guide520!=='undefined'&&guide520);
+  return typeof s!=='undefined'&&s.hero!==null&&typeof page!=='undefined'&&pages.includes(page)&&typeof go==='function'&&!!document.querySelector('.bottom54')&&!document.querySelector('dialog[open],[aria-modal="true"],.benefitModal545,.guide520,.caseOverlay')&&!(typeof caseBusy!=='undefined'&&caseBusy);
 }
 document.addEventListener('touchstart',e=>{
   gesture=null;
