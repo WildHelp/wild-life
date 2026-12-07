@@ -432,12 +432,15 @@ begin
  perform set_config('request.jwt.claim.sub',v::text,true);
  perform wild_internal.claim_google_login_reward();
  perform wild_internal.put_game_save(0,original);
- r:=wild_internal.auto_google_reward_candidate(op,1,changed);
- if r->>'status' is distinct from 'save_conflict' then raise exception 'Different existing save overwritten'; end if;
  r:=wild_internal.auto_google_reward_candidate(op,0,original);
  if r->>'status' is distinct from 'save_conflict' then raise exception 'Stale existing revision accepted'; end if;
- r:=wild_internal.auto_google_reward_candidate(op,1,original);
- if r->>'status' is distinct from 'delivered' or r->'payload' is distinct from expected or (r->>'replayed')::boolean is distinct from false then raise exception 'Existing identical save delivery failed'; end if;
+ r:=wild_internal.auto_google_reward_candidate(op,1,changed);
+ if r->>'status' is distinct from 'delivered' or r->'payload' is distinct from jsonb_set(changed,'{coins}','351'::jsonb) or (r->>'replayed')::boolean is distinct from false then raise exception 'Divergent local save delivery failed: %',r; end if;
+ if (select payload from wild_internal.game_saves where user_id=v) is distinct from expected or (select balance from public.wild_wallets where user_id=v) is distinct from 0::bigint then raise exception 'Cloud progress or wallet corrupted'; end if;
+ r:=wild_internal.auto_google_reward_candidate(op,1,changed);
+ if r->>'status' is distinct from 'delivered' or (r->>'replayed')::boolean is distinct from true or r->'payload' is distinct from jsonb_set(changed,'{coins}','351'::jsonb) then raise exception 'Divergent save replay failed'; end if;
+ r:=wild_internal.auto_google_reward_candidate(other_op,1,changed);
+ if r->>'status' is distinct from 'already_received' then raise exception 'Divergent save duplicate accepted'; end if;
  if (select payload from wild_internal.game_saves where user_id=u) is distinct from changed then raise exception 'Cross-account mutation'; end if;
 end $auto_reward$;
 
