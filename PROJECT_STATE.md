@@ -396,3 +396,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: added tests/wallet_purchase_isolated.sql in DEV commit 0541b75446d287ef69b4b625def476f9af49b772. Disposable PostgreSQL fixture tests first debit, replay, conflicting operation, insufficient funds, disabled/unknown products, unauthenticated request, private execute permissions and cross-account isolation. Test not executed yet; uses mocked auth.uid and wallet schema. Next run in isolated PostgreSQL CI, add concurrent transaction and durable entitlement reconciliation tests. No deployment, LIVE/main and Supabase unchanged. Two milestones remain.
+
+
+07.12.2026 — milestone 7: added DEV-only .github/workflows/wallet-test.yml (commit 3e6eb072a304c87b8f3f13e3750ec27c8099edc8) using disposable PostgreSQL 16 service, psql ON_ERROR_STOP and isolated SQL fixture. Local runtime has no PostgreSQL executable. On first workflow lookup only Android run 47816521231 was visible/in progress; wallet workflow execution and test result not yet confirmed. Next check commit push workflow runs and wallet job logs; then concurrency and entitlement reconciliation. No hosted database deployment or LIVE/main changes. Two milestones remain.
