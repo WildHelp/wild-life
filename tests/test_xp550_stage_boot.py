@@ -1,6 +1,6 @@
 import unittest
 from pathlib import Path
-from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS
+from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS
 
 class BootStageTests(unittest.TestCase):
     def test_actual_source(self):
@@ -41,6 +41,16 @@ class BootStageTests(unittest.TestCase):
                 stage_resets(fixture.replace(old, ""))
             with self.assertRaises(ValueError):
                 stage_resets(fixture + "\n" + old)
+
+    def test_knowledge_progress(self):
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        candidate = stage_knowledge_progress(source)
+        for old, new in KNOWLEDGE_MARKERS:
+            self.assertNotIn(old, candidate)
+            if new:
+                self.assertIn(new, candidate)
+        with self.assertRaises(ValueError):
+            stage_knowledge_progress(candidate)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
