@@ -474,3 +474,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.1 completed: recovery regression runs 47821163825 and 47821171082 completed/success, including equipment active-state recovery, sold item exclusion, private access and account isolation. Android run 47820870264 completed/success; newest Android builds pending. Actual client restore remains for device acceptance. Remaining checklist: 7.2 usable Google reward integration, 7.3 integration tests, 7.4 candidate build, 8.1 owner device acceptance, 8.2 observed blocker fixes if needed, 8.3 final APK/AAB handoff. Six substeps remaining, two main milestones. Next focus narrowly on reward integration; avoid expanding optional equipment backend. No hosted Supabase, gameplay or LIVE/main changes.
+
+
+07.12.2026 — checklist 7.2: reviewed existing Google reward SQL and account UI; wrote docs/google-reward-release-scope.md (5298d5aa9fa202d8e8270303da97a9c521d0efda). Existing wallet is already credited once, separate from local coins. No existing sellable product can safely use immutable entitlement model. Narrow server-wallet product would require owner approval; exact main balance credit requires trusted save/economy reconciliation, not a local flag. No runtime change; 7.2 remains in progress. Six substeps, two milestones remain. LIVE/main and hosted Supabase unchanged.
