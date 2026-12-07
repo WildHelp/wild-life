@@ -120,3 +120,8 @@ def stage_reserve(source):
     for old, new in RESERVE_MARKERS:
         source = once(source, old, new)
     return source
+
+
+# General life-asset XP bonuses apply to all five disciplines; retain specialist equipment and fractional carry.
+def stage_knowledge_asset_bonus(source):
+    return once(source, "base*(1+lvl508(0)*.02)*(1+eqBonus510(i===0?7:10)/100)*multiplier550(r.mode)", "Math.round(base*(1+(boost4(0)+boost4(4))/100))*(1+lvl508(0)*.02)*(1+eqBonus510(i===0?7:10)/100)*multiplier550(r.mode)")
