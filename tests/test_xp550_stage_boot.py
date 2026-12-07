@@ -269,6 +269,22 @@ assert.equal(fractions.loss4,0);
         with self.assertRaises(ValueError):
             stage_knowledge_penalty_track(extra)
 
+    def test_gameplay_pair(self):
+        from xp550_stage_boot import stage_gameplay_pair
+        root = Path(__file__).resolve().parents[1]
+        main = (root / "wild-life.html").read_text(encoding="utf-8")
+        knowledge = (root / "knowledge550.js").read_text(encoding="utf-8")
+        staged_main, staged_knowledge = stage_gameplay_pair(main, knowledge)
+        self.assertEqual(staged_main.count("function loss508(n,track=mode)"), 1)
+        self.assertIn("allocateReserve550(s,need())", staged_main)
+        self.assertIn("prepareXPBoot550(s,need())", staged_main)
+        self.assertEqual(staged_knowledge.count("resolveXPAnswer550(s,need(),i+3,-loss508(1,i+3))"), 1)
+        self.assertIn("Math.round(base*(1+(boost4(0)+boost4(4))/100))", staged_knowledge)
+        with self.assertRaises(ValueError):
+            stage_gameplay_pair(staged_main, knowledge)
+        with self.assertRaises(ValueError):
+            stage_gameplay_pair(main, staged_knowledge)
+
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
         for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
