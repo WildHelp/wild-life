@@ -27,3 +27,15 @@ def stage_module_loading(source):
     if XP_SCRIPT in source or "wild-xp550.js" in source:
         raise ValueError("XP module already referenced")
     return once(source, MAIN_SCRIPT, XP_SCRIPT + "\n" + MAIN_SCRIPT)
+
+RESET_MARKERS = (
+    ("s.hero=null;s.caseLevel42=1;s.caseUsed42=0;s.level=1;s.xp=0;s.catXP=[0,0,0];", "s.hero=null;s.caseLevel42=1;s.caseUsed42=0;s.level=1;s.xp=0;s.catXP=[0,0,0,0,0];s.xpSchema550=1;"),
+    ("else if(action==='level'){s.level++;s.xp=0;s.catXP=[0,0,0];}", "else if(action==='level'){s.level++;s.xp=0;s.catXP=[0,0,0,0,0];s.xpSchema550=1;s.caseLevel42=s.level;s.caseUsed42=0;}"),
+    ("Object.assign(s,{hero:null,level:1,xp:0,catXP:[0,0,0],", "Object.assign(s,{hero:null,level:1,xp:0,catXP:[0,0,0,0,0],xpSchema550:1,"),
+)
+
+def stage_resets(source):
+    """Stage explicit reset paths; legacy boot and answer transition handled separately."""
+    for old, new in RESET_MARKERS:
+        source = once(source, old, new)
+    return source
