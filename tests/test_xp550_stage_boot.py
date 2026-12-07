@@ -318,6 +318,19 @@ assert.equal(fractions.loss4,0);
             with self.assertRaises(ValueError):
                 stage_knowledge_stats_ui(invalid)
 
+    def test_knowledge_hub_completion(self):
+        import subprocess
+        from xp550_stage_knowledge import stage_knowledge_hub_completion
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        staged = stage_all_knowledge(source)
+        candidate = stage_knowledge_hub_completion(staged)
+        self.assertIn("data-hub-subject=\"${i}\" onclick=\"start550(${i})\" ${remaining(i)?'':'disabled'}", candidate)
+        self.assertIn("${remaining(i)?'Грати ›':'✓ Завершено'}", candidate)
+        subprocess.run(["node", "--check", "-"], input=candidate, text=True, check=True)
+        for invalid in ("", staged+staged, candidate):
+            with self.assertRaises(ValueError):
+                stage_knowledge_hub_completion(invalid)
+
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
         for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
