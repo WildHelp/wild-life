@@ -61,6 +61,10 @@ jobs:
           intro_old = b"introAudio.src='data:audio/mpeg;base64,'+guideAudio522[0]"
           assert source.count(intro_old) == 1, 'Unexpected intro audio source'
           source = source.replace(intro_old, b"introAudio.src='megan-intro550.mp3'", 1)
+          lesson_old = b"a.src='data:audio/mpeg;base64,'+guideAudio522[guideIndex520]"
+          assert source.count(lesson_old) == 1, 'Unexpected lesson audio source'
+          source = source.replace(lesson_old, b"a.src=guideIndex520===0?'megan-development550.mp3':'data:audio/mpeg;base64,'+guideAudio522[guideIndex520]", 1)
+          shutil.copyfile('megan-development550.mp3',dest/'megan-development550.mp3')
           (dest/'wild-life.html').write_bytes(source.replace(marker,assets,1)+b'\n<script src="wild-megan550.js"></script>\n<script src="wild-account550.js"></script>\n')
           shutil.copyfile('wild-account550.js',dest/'wild-account550.js')
           shutil.copyfile('wild-megan550.js',dest/'wild-megan550.js')
