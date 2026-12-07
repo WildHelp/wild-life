@@ -510,3 +510,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: paid reserve regression CI 47824257057 at 1a74e4f48637498b156e11dc9861ced1b4b4bd06 completed/success. Earlier CI 47824249147 at intermediate SQL-only commit failed before corresponding fixture update; latest combined regression passes. Android CI 47824256583 pending. No production deployment; feature gate remains false. Next prepare a DEV rollout with test-only server access and verify end-to-end, keeping paid reserve separate and documenting local rollback limitation. Only the shared hosted project was previously discovered; do not enable unrestricted public RPC or modify production without approval. Two milestones, six substeps remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — checklist 7.2: staged default-deny test-account allowlist and public invoker RPC wrapper in supabase/sql/wild_google_reward_pilot_candidate.sql (b190a1a6a8c6f4f87e6610100e70562a161a56c9). Private privileged wrapper checks auth.uid and allowlist; no users enrolled, no direct client table access, native gate remains false. Not deployed or tested. Next isolated tests for allowlist, authenticated/anon grants and successful enrolled-account transfer; do not alter shared hosted database. Two milestones, six substeps remain. LIVE/main unchanged.
