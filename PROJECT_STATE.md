@@ -546,3 +546,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: staged gated automatic reward orchestration in wild-account550.js (b569a1a9a6e7021f59dd1d63d4772ab318b786ff): waits for hero, stable account and exact saved state, durable journal request, scoped callback, validated local application and live balance update. Gate false; journal asset not packaged yet. Remaining B: package asset, verify actual save/render lifecycle and retry/conflict recovery (current session attempts limited, pending journal retained), run integration tests. No hosted deployment or LIVE/main changes. Two milestones, six release substeps, three internal tasks remain.
+
+
+07.12.2026 — 7.2 B: packaged wild-reward-journal550.js before account UI in DEV Android workflow (531b14b4b8f1e52c42a345d84ff3e63dec2ceeac). Native transport CI 47827094456 passed; journal-enabled CI 47826893244 passed, one subsequent checkpoint build 47826902664 failed (cause not yet inspected), latest bridge/integration builds pending. Next inspect failed job and verify packaged build, test live state/retry lifecycle and conflicts. Gate remains false; no deployment or changes to LIVE/main. Two milestones, six release substeps, three internal tasks remain.
