@@ -486,3 +486,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: CI 47821990777 and 47822000729 still in progress when checked. Documented free-reward release tradeoff: one server transfer can be guaranteed, but offline local rollback cannot be made authoritative without changing the existing economy. Free reward only may use existing local rollback semantics with owner acceptance; paid wallet funds must remain server-side. No runtime change or deployment. Next confirm CI and obtain owner decision on this explicit limitation before activating transfer. Six substeps, two milestones remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — checklist 7.2: Google reward transfer regression runs 47821990777 and 47822000729 completed/success, including atomic transfer, revision conflict, repeat receipt, preserved save fields and account isolation. Android run 47821805822 also success. The server candidate is private and not deployed. Existing local rollback limitation persists; do not treat server tests as client acceptance. Owner said continue; next implement DEV-only client contract for free reward with explicit restore/revision checks, keeping paid coins separate and no hosted deployment. Two milestones, six substeps remain. LIVE/main unchanged.
