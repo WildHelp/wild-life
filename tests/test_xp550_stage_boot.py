@@ -2,7 +2,7 @@ import unittest
 from pathlib import Path
 from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS, stage_knowledge_answer, KNOWLEDGE_ANSWER_MARKERS
 
-from xp550_stage_knowledge import stage_knowledge
+from xp550_stage_knowledge import stage_knowledge, stage_all_knowledge
 from xp550_stage_boot import stage_knowledge_penalty, stage_knowledge_coin_stats
 from xp550_stage_boot import stage_primary_answer, PRIMARY_ANSWER_MARKERS, stage_knowledge_limits, KNOWLEDGE_LIMIT_MARKERS
 
@@ -153,6 +153,17 @@ class BootStageTests(unittest.TestCase):
             stage_knowledge_coin_stats("")
         with self.assertRaises(ValueError):
             stage_knowledge_coin_stats(staged + staged)
+
+    def test_all_knowledge(self):
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        candidate = stage_all_knowledge(source)
+        self.assertEqual(candidate, stage_knowledge_coin_stats(stage_knowledge_penalty(stage_knowledge_limits(stage_knowledge(source)))))
+        self.assertEqual(candidate.count("s.stats49.earned+=transition.coins;"), 1)
+        self.assertIn("resolveXPAnswer550(s,need(),i+3,-loss508(1))", candidate)
+        self.assertIn("round550?.levelAdvanced550", candidate)
+        self.assertNotIn("авто XP", candidate)
+        with self.assertRaises(ValueError):
+            stage_all_knowledge(candidate)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
