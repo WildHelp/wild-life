@@ -366,3 +366,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7 owner device acceptance: screenshot confirms all five XP tracks at 20/100 and unified Megan lesson. Owner reports missing startup artwork, Megan audio starts before loading finishes, redundant mandatory discipline divider, and no visible +100 Google reward after clean reinstall and new hero (previous account use possible). Removed both redundant divider elements in DEV staged knowledge transform (d8b1ce4736220c5c17b66c3e11462a6c185c9aaf), updated regression assertions (b489288758f0b896eb9356a986e68ba5be9bd416). CI pending. Next inspect native and web startup screen/audio lifecycle, reuse existing icon, then audit one-time server reward versus displayed game balance; do not reset server rewards or alter Supabase without verification. Two milestones remain; LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 7 owner fixes: located actual wlBoot552 web loading overlay; DEV workflow now inserts existing wild-icon.png above game title with responsive sizing and copies it into packaged assets (47fa42feae979288b3cdb9b754df5665d70f85b6). Build and device appearance not yet verified. Next gate Megan playback on actual boot overlay release, then audit Google reward. Two milestones remain. LIVE/main and Supabase unchanged.
