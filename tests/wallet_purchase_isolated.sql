@@ -481,5 +481,42 @@ begin
  if (select balance from public.wild_wallets where user_id='00000000-0000-0000-0000-000000000071') is distinct from 0::bigint or (select revision from wild_internal.game_saves where user_id='00000000-0000-0000-0000-000000000071') is distinct from 2::bigint then raise exception 'Endpoint duplicated or lost reward'; end if;
 end $rollout_verify$;
 
+
+-- Pilot must never require the global rollout switch.
+insert into auth.users values('00000000-0000-0000-0000-000000000081'),('00000000-0000-0000-0000-000000000082');
+insert into auth.identities values('00000000-0000-0000-0000-000000000081','google'),('00000000-0000-0000-0000-000000000082','google');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000081',true);
+select wild_internal.claim_google_login_reward();
+insert into wild_internal.google_reward_auto_test_accounts values('00000000-0000-0000-0000-000000000081');
+set local role authenticated;
+do $auto_pilot$
+declare r jsonb;
+begin
+ if has_table_privilege('authenticated','wild_internal.google_reward_auto_test_accounts','INSERT') or has_table_privilege('authenticated','wild_internal.google_reward_auto_test_accounts','UPDATE') or has_table_privilege('authenticated','wild_internal.google_reward_auto_test_accounts','DELETE') or has_table_privilege('authenticated','wild_internal.google_reward_auto_test_accounts','SELECT') then raise exception 'Automatic pilot allowlist exposed'; end if;
+ r:=public.wild_auto_google_reward('00000000-0000-0000-0000-000000000083',0,'{"hero":0,"level":1,"coins":40}'::jsonb);
+ if r->>'status' is distinct from 'delivered' or r->'payload'->>'coins' is distinct from '140' then raise exception 'Pilot award failed: %',r; end if;
+ perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000082',true);
+ begin
+  perform public.wild_auto_google_reward('00000000-0000-0000-0000-000000000084',0,'{"hero":0,"level":1,"coins":40}'::jsonb);
+  raise exception 'Unenrolled automatic pilot accepted';
+ exception when sqlstate '42501' then
+  if sqlerrm <> 'Automatic reward unavailable' then raise; end if;
+ end;
+end $auto_pilot$;
+reset role;
+delete from wild_internal.google_reward_auto_test_accounts where user_id='00000000-0000-0000-0000-000000000081';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000081',true);
+set local role authenticated;
+do $auto_pilot_removed$
+begin
+ begin
+  perform public.wild_auto_google_reward('00000000-0000-0000-0000-000000000083',0,'{"hero":0,"level":1,"coins":40}'::jsonb);
+  raise exception 'Removed pilot still accepted';
+ exception when sqlstate '42501' then
+  if sqlerrm <> 'Automatic reward unavailable' then raise; end if;
+ end;
+end $auto_pilot_removed$;
+reset role;
+
 rollback;
 \echo Wallet sequential regression passed
