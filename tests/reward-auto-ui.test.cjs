@@ -1,0 +1,23 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const journal=require('../wild-reward-journal550.js');
+const ui=fs.readFileSync('wild-account550.js','utf8');
+const start=ui.indexOf('  let autoInFlight='),end=ui.indexOf('  function refresh()',start);
+assert.ok(start>=0&&end>start);
+function fixture(options={}){
+ const save={hero:0,level:1,coins:20,xp:5,...options.save};
+ const map=new Map([['wildlife1',JSON.stringify(save)]]);
+ const storage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const a={connected:true,busy:false,accountId:'account-a',walletAvailable:true,walletBalance:100,cloudAvailable:true,cloudRevision:0,...options.state};
+ const calls=[],notices=[];let renders=0;
+ const bridge={automaticRewardAvailable:()=>options.enabled!==false,requestAutomaticReward:(...args)=>calls.push(args)};
+ const window={WildRewardJournal:journal,wildShowGoogleReward:n=>notices.push(n)};
+ const ctx={bridge,window,s:save,localStorage:storage,SAVE_KEY:'wildlife1',state:()=>a,validRestore:()=>{},crypto:{randomUUID:()=>'00000000-0000-0000-0000-000000000001'},render:()=>renders++};
+ const run=vm.runInNewContext(ui.slice(start,end)+'\ntryAutomaticReward',ctx);
+ function reply(extra={}){const p=journal.read(storage);window.wildReceiveAutomaticReward(JSON.stringify({accountId:p.account,deliveryId:p.delivery,status:'delivered',revision:2,payload:{...JSON.parse(p.raw),coins:120},...extra}));}
+ return {save,storage,a,calls,notices,run,reply,renders:()=>renders};
+}
+test('automatic delivery updates live coins and shows one notification',()=>{const f=fixture();f.run(f.a);assert.equal(f.calls.length,1);f.run(f.a);assert.equal(f.calls.length,1);f.reply();assert.equal(f.save.coins,120);assert.equal(f.save.xp,5);assert.equal(f.renders(),1);assert.deepEqual(f.notices,[100]);f.run(f.a);assert.equal(f.calls.length,1);});
+test('disabled gate, guest, busy, and no hero never request',()=>{for(const opt of [{enabled:false},{state:{connected:false}},{state:{busy:true}},{save:{hero:null}}]){const f=fixture(opt);f.run(f.a);assert.equal(f.calls.length,0);}});
+test('hero creation enables pending first reward',()=>{const f=fixture({save:{hero:null}});f.run(f.a);assert.equal(f.calls.length,0);f.save.hero=0;f.storage.setItem('wildlife1',JSON.stringify(f.save));f.run(f.a);assert.equal(f.calls.length,1);});
+test('account switch or changed live progress blocks response',()=>{for(const mode of ['account','progress']){const f=fixture();f.run(f.a);if(mode==='account')f.a.accountId='account-b';else f.save.xp=6;f.reply();assert.equal(f.save.coins,20);assert.equal(f.notices.length,0);assert.ok(journal.read(f.storage));}});
+test('mismatched operation or conflict never credits coins',()=>{for(const extra of [{deliveryId:'wrong'},{status:'save_conflict'},{payload:{hero:0,level:1,coins:500,xp:5}}]){const f=fixture();f.run(f.a);f.reply(extra);assert.equal(f.save.coins,20);assert.ok(journal.read(f.storage));}});
