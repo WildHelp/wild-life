@@ -342,3 +342,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 6: hub completion regression CI run 47807470274/job 146589012211 passed integration markers, five-track XP, swipe, Megan and asset preparation; signed build in progress. Composed verified stage_knowledge_hub_completion into stage_gameplay_pair (b760fb4ff4516b58fbec3572e3fefd3ef21e1604). Combined CI not yet verified. Next verify combined candidate, close milestone 6, prepare DEV-only activation. Three milestones remain. Phone swipe acceptance pending; XP runtime staged; LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 6 staged-complete: combined hub UI CI run 47807776700/job 146590064550 all steps completed successfully, including XP markers, five-discipline XP, swipe, Megan, signed APK/AAB and artifact upload. Close staged UI milestone 6; actual phone swipe/UI acceptance remains part of milestone 7. Next milestone 7: audit restore and synchronous module loading, activate composed XP candidate in DEV-only Android asset pipeline, test end-to-end before final build. Two of eight main milestones remain. XP runtime not yet activated; LIVE/main and Supabase unchanged.
