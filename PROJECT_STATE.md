@@ -195,3 +195,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7A-8c.2b.5a: added tests/xp550_stage_boot.py (commit 5fdb4707847488975116fc47c34d62e13bc08ca2), staged exact-once transformations preserving legacy caps during v2 normalization, switching caps to five tracks and applying prepareXPBoot550 after normalization. Candidate only; not wired into assets, no script loading added yet. Execution and marker uniqueness of new transformations unverified. Next 7A-8c.2b.5b: test candidate transformation and ensure module loads before boot, then align reset/restore/reserve/answer/UI before activation. LIVE/main and Supabase untouched.
+
+
+07.12.2026 — 7A-8c.2b.5b: added tests/test_xp550_stage_boot.py (cac256b69bd6c350b8acf849fba27d3d94bb3297) verifying staged transformation against actual HTML, legacy ordering, and rejection of missing/duplicate/reapplied markers. DEV CI now runs it after preflight (32416c943f4e1468f96993f1d707c2e5e8b4011f). Test execution not yet confirmed. Next 7A-8c.2b.5c: verify CI and stage early XP module loading before legacy boot; then align remaining consumers. Runtime, LIVE/main and Supabase unchanged.
