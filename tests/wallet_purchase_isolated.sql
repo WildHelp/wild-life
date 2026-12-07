@@ -267,5 +267,59 @@ begin
  if wild_internal.equipment_recovery_snapshot() is distinct from snap then raise exception 'Recovery changed after account switch'; end if;
 end $equipment_recovery$;
 
+
+-- Use actual reward and save definitions with disposable auth identity fixture.
+create table auth.identities(user_id uuid references auth.users(id),provider text not null);
+\ir ../supabase/sql/wild_google_login_reward.sql
+\ir ../supabase/sql/wild_cloud_save.sql
+\ir ../supabase/sql/wild_google_reward_transfer_candidate.sql
+do $reward_transfer$
+declare
+ u uuid := '00000000-0000-0000-0000-000000000001';
+ v uuid := '00000000-0000-0000-0000-000000000002';
+ r jsonb;
+begin
+ if has_function_privilege('authenticated','wild_internal.transfer_google_reward_candidate(bigint)','EXECUTE') or has_function_privilege('anon','wild_internal.transfer_google_reward_candidate(bigint)','EXECUTE') then raise exception 'Transfer exposed prematurely'; end if;
+ perform set_config('request.jwt.claim.sub','',true);
+ begin
+  perform wild_internal.transfer_google_reward_candidate(1);
+  raise exception 'Unauthenticated transfer accepted';
+ exception when sqlstate '42501' then null;
+ end;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform wild_internal.put_game_save(0,'{"coins":250,"level":3}'::jsonb);
+ begin
+  perform wild_internal.transfer_google_reward_candidate(1);
+  raise exception 'Unclaimed reward accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'No Google reward' then raise; end if;
+ end;
+ insert into auth.identities values(u,'google');
+ r:=wild_internal.claim_google_login_reward();
+ if (r->>'balance')::bigint is distinct from 237 then raise exception 'Reward fixture incorrect'; end if;
+ begin
+  perform wild_internal.transfer_google_reward_candidate(2);
+  raise exception 'Stale revision accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Save conflict' then raise; end if;
+ end;
+ if (select balance from public.wild_wallets where user_id=u) is distinct from 237::bigint then raise exception 'Conflict debited wallet'; end if;
+ r:=wild_internal.transfer_google_reward_candidate(1);
+ if (r->>'transferred')::boolean is distinct from true or (r->>'transfer_revision')::bigint is distinct from 2 then raise exception 'Transfer failed: %',r; end if;
+ if (select balance from public.wild_wallets where user_id=u) is distinct from 137::bigint or (select payload from wild_internal.game_saves where user_id=u) is distinct from '{"coins":350,"level":3}'::jsonb then raise exception 'Atomic transfer incorrect'; end if;
+ r:=wild_internal.transfer_google_reward_candidate(1);
+ if (r->>'replayed')::boolean is distinct from true or (r->>'transferred')::boolean is distinct from false then raise exception 'Retry failed'; end if;
+ perform wild_internal.claim_google_login_reward();
+ if (select balance from public.wild_wallets where user_id=u) is distinct from 137::bigint or (select revision from wild_internal.game_saves where user_id=u) is distinct from 2::bigint then raise exception 'Replay changed state'; end if;
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ begin
+  perform wild_internal.transfer_google_reward_candidate(1);
+  raise exception 'Other account transfer accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'No Google reward' then raise; end if;
+ end;
+ if (select count(*) from wild_internal.google_reward_transfers) <> 1 then raise exception 'Unexpected transfer receipts'; end if;
+end $reward_transfer$;
+
 rollback;
 \echo Wallet sequential regression passed
