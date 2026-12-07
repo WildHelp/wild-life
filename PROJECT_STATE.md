@@ -588,3 +588,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 15:28 Kyiv — CI 47830501547 job 146667915896 completed/success including reward journal and UI tests, signed APK/AAB build. Remaining B blocker is server-committed receipt with divergent locally unapplied progress; avoid merging blindly or overwriting progress. Next implement explicit recovery with validated original receipt and preserve current save, accounting for manual restore/rollback paths. C complete at automated level. D rollout pending. Two milestones, six release substeps, two internal tasks remain. Feature gate false; LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — 7.2 B: added verified recovery classification (72fd1fe882125274815e35afb1a4702dcfa289be): original snapshot ready, matching committed marker, divergent conflict, unverified receipt; regression added. No automatic merge of divergent local saves because missing local marker is not proof reward was never applied after rollback. Next connect explicit recovery UX and guard manual cloud restore/rollback while pending. CI pending, gate false. Two milestones, six release substeps, two internal tasks remain. Hosted Supabase and LIVE/main unchanged.
