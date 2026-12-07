@@ -414,3 +414,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: extended tests/wallet_purchase_isolated.sql (520b6b27bbd3ad7bc41a11005ede32dc6d8da28b) with recovery snapshot checks for no execute grants, missing identity, correct receipt fields/balance, retry invariance, account switching, missing wallet and empty history. CI result not yet verified. Tests simulate account switching using fixture identity, not physical reinstall. Next verify wallet CI then design authoritative entitlement state for permanent items and consumption/sale rules before client integration. LIVE/main and hosted Supabase unchanged. Two milestones remain.
+
+
+07.12.2026 — milestone 7: wallet recovery CI 47817746132/job 146624117634 failed at SQL test line 66 due to malformed dollar quoting in appended test block (single dollar delimiters caused by JS replacement-string semantics). Fixed with named $recovery$ delimiters and replacement callbacks in commit d16cf34dfef083284e68abffa68ea98684072564. No purchase implementation changed. Corrected CI not yet verified; next verify sequential and concurrent regression outcomes before entitlement design. LIVE/main and hosted Supabase unchanged. Two milestones remain.
