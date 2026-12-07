@@ -14,7 +14,7 @@ create table public.wild_wallets(user_id uuid primary key references auth.users(
 \ir ../supabase/sql/wild_wallet_purchase_candidate.sql
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
 insert into public.wild_wallets(user_id,balance) select id,100 from auth.users;
-insert into wild_internal.wallet_products values ('test-a',60,true),('test-b',30,true),('disabled',1,false);
+insert into wild_internal.wallet_products(product_id,price,enabled) values ('test-a',60,true),('test-b',30,true),('disabled',1,false);
 do $$
 declare
  u uuid := '00000000-0000-0000-0000-000000000001';
@@ -100,5 +100,40 @@ begin
  restored := wild_internal.wallet_recovery_snapshot();
  if (restored->>'balance')::bigint is distinct from 100 or restored->'receipts' is distinct from '[]'::jsonb then raise exception 'Invalid empty recovery'; end if;
 end $recovery$;
+insert into wild_internal.wallet_products(product_id,price,enabled,permanent_item) values ('test-permanent',10,true,true);
+do $ownership$
+declare
+ u uuid := '00000000-0000-0000-0000-000000000001';
+ v uuid := '00000000-0000-0000-0000-000000000002';
+ op uuid := '00000000-0000-0000-0000-000000000031';
+ op2 uuid := '00000000-0000-0000-0000-000000000032';
+ snapshot jsonb;
+ result jsonb;
+begin
+ if has_table_privilege('authenticated','wild_internal.wallet_entitlements','SELECT') or has_table_privilege('anon','wild_internal.wallet_entitlements','INSERT') then raise exception 'Entitlements exposed'; end if;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ if wild_internal.wallet_recovery_snapshot()->'permanent_items' is distinct from '[]'::jsonb then raise exception 'Receipt-only product granted ownership'; end if;
+ result := wild_internal.purchase_wallet_product(op,'test-permanent');
+ if (result->>'balance')::bigint is distinct from 30 then raise exception 'Wrong permanent debit'; end if;
+ snapshot := wild_internal.wallet_recovery_snapshot();
+ if snapshot->'permanent_items' is distinct from '["test-permanent"]'::jsonb then raise exception 'Ownership missing'; end if;
+ result := wild_internal.purchase_wallet_product(op,'test-permanent');
+ if (result->>'replayed')::boolean is distinct from true or wild_internal.wallet_recovery_snapshot() is distinct from snapshot then raise exception 'Permanent retry mutated state'; end if;
+ begin
+  perform wild_internal.purchase_wallet_product(op2,'test-permanent');
+  raise exception 'Duplicate ownership purchase accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Item already owned' then raise; end if;
+ end;
+ if wild_internal.wallet_recovery_snapshot() is distinct from snapshot then raise exception 'Duplicate changed state'; end if;
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ if wild_internal.wallet_recovery_snapshot()->'permanent_items' is distinct from '[]'::jsonb then raise exception 'Cross-account ownership leak'; end if;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ if wild_internal.wallet_recovery_snapshot() is distinct from snapshot then raise exception 'Ownership lost after account switch'; end if;
+ -- Leave the concurrency fixture compatible: remove test ownership before its receipt.
+ delete from wild_internal.wallet_entitlements where user_id=u and product_id='test-permanent';
+ delete from wild_internal.wallet_purchases where user_id=u and operation_id=op;
+ update public.wild_wallets set balance=40 where user_id=u;
+end $ownership$;
 rollback;
 \echo Wallet sequential regression passed
