@@ -75,3 +75,30 @@ test('reserve budget resets on new level',()=>{
   assert.equal(t.state.caseXP,75);
   assert.equal(t.state.caseLevel42,2);
 });
+
+const fs = require('node:fs');
+const vm = require('node:vm');
+const accountSource = fs.readFileSync(require('node:path').join(__dirname,'../wild-account550.js'),'utf8');
+const start = accountSource.indexOf('  function validRestore(raw,level){');
+const end = accountSource.indexOf('  function restoreMessage(',start);
+assert.ok(start>=0 && end>start,'restore validator must exist');
+const restore = vm.runInNewContext(accountSource.slice(start,end)+'\nvalidRestore;', {TextEncoder});
+const oldSave = {v2:true,hero:1,level:2,catXP:[10,20,30],counts:[1,2,3],specialAt:[0,0,0],coins:55,xp:60,correct:6,caseXP:37};
+const newSave = {...oldSave,xpSchema550:1,catXP:[12,12,12,12,12]};
+test('restore accepts legacy and versioned five-track progress without mutation',()=>{
+  for(const data of [oldSave,{...oldSave,xpSchema550:0},{...oldSave,xpSchema550:null},newSave]){
+    const raw=JSON.stringify(data);
+    assert.equal(JSON.stringify(restore(raw,2)),raw);
+  }
+});
+test('restore rejects mismatched schemas, malformed tracks and unrelated array changes',()=>{
+  for(const data of [{...oldSave,xpSchema550:1},{...newSave,xpSchema550:0},{...newSave,xpSchema550:2},{...newSave,xpSchema550:'1'},{...newSave,catXP:[1,2,3,4,-1]},{...newSave,catXP:[1,2,3,4,0.5]},{...newSave,counts:[1,2,3,4,5]},{...newSave,specialAt:[0,0,0,0,0]}]){
+    assert.throws(()=>restore(JSON.stringify(data),2),/progress|XP schema/);
+  }
+});
+test('restore retains size, level and unsafe content guards',()=>{
+  assert.throws(()=>restore(JSON.stringify(newSave),3),/core/);
+  assert.throws(()=>restore(JSON.stringify({...newSave,name:'<img>'}),2),/text/);
+  assert.throws(()=>restore(JSON.stringify({...newSave,name:'x'.repeat(262144)}),2),/size/);
+  assert.throws(()=>restore(JSON.stringify(newSave).replace(/}$/,',"__proto__":{}}'),2),/key/);
+});
