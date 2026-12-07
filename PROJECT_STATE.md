@@ -678,3 +678,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Android CI 47852358054 completed/success for portrait splash integration. Commit 1ff848f944aa99b6d5c7249870506b3a072265af adds web boot-state indicator: gold frame, red indeterminate moving segment during unknown-duration loading, full fill only when WILD_FIX552_READY verified, stops/hides fill on boot error; reduced-motion supported, no fake numerical percentage. Native startup artwork still has no separate progress bar until WebView renders; actual appearance and auth diagnostics require device acceptance. New Android CI pending. LIVE/main and hosted Supabase unchanged. Two milestones, six release substeps remain.
+
+
+07.12.2026 — Portrait splash CI 47852358054 success. Added web boot gold-frame red indeterminate indicator (no fake percentages), stops on boot error, reaches full only after actual WILD_FIX552_READY check, existing double-frame release retained. Native initial overlay still artwork only; next verify CI and add native indeterminate bar if needed. New Android CI pending. LIVE/main and Supabase unchanged. Two milestones, six release substeps remain.
