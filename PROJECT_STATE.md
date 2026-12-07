@@ -600,3 +600,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — B: staged explicit recoverCurrent journal operation (1ef2d54002d44cf29796ee7a8789f1fdbe036a8f), matching validated receipt, exact user-confirmed current snapshot, same hero, no existing marker, +100 only with atomic save. Added regression. Not exposed in UI; offline rollback can remove markers and remains a limitation, not full anti-cheat. Next connect explicit recovery UI and test; gate false. Two milestones, six release substeps, two internal tasks remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — 7.2 B: staged recoverProgress journal operation (6139b1ffeb8254c095b07ba475c9f99cb2f0824f) and tests: only confirmed original receipt plus matching pending lineage in original/current local save permits adding 100 to later current progress; missing lineage rejected, no repeat credit. Not yet connected to game (must persist lineage before fresh request and preserve through saves; existing cloud conflict remains guarded). Local markers not authoritative anti-tamper. CI pending. Two milestones, six release substeps, two internal tasks remain. Gate false; hosted Supabase and LIVE/main unchanged.
