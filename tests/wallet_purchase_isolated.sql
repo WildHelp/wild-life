@@ -241,5 +241,31 @@ begin
  then raise exception 'Rejected operation mutated state'; end if;
 end $equipment_limits$;
 
+
+do $equipment_recovery$
+declare
+ u uuid := '00000000-0000-0000-0000-000000000001';
+ v uuid := '00000000-0000-0000-0000-000000000002';
+ item uuid := '00000000-0000-0000-0000-000000000051';
+ snap jsonb;
+begin
+ if has_function_privilege('authenticated','wild_internal.equipment_recovery_snapshot()','EXECUTE') or has_function_privilege('anon','wild_internal.equipment_recovery_snapshot()','EXECUTE') then raise exception 'Recovery exposed'; end if;
+ perform set_config('request.jwt.claim.sub','',true);
+ begin
+  perform wild_internal.equipment_recovery_snapshot();
+  raise exception 'Unauthenticated recovery accepted';
+ exception when sqlstate '42501' then null;
+ end;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ update wild_internal.equipment_instances set equipped=true where user_id=u and instance_id=item;
+ snap := wild_internal.equipment_recovery_snapshot();
+ if snap->>'user_id' is distinct from u::text or (snap->>'balance')::bigint is distinct from 137 or jsonb_array_length(snap->'equipment') is distinct from 2 or (snap->>'schema_version')::int is distinct from 1 then raise exception 'Invalid equipment snapshot: %',snap; end if;
+ if snap#>>'{equipment,0,instance_id}' is distinct from item::text or (snap#>>'{equipment,0,rarity}')::int is distinct from 3 or (snap#>>'{equipment,0,level}')::int is distinct from 1 or (snap#>>'{equipment,0,equipped}')::boolean is distinct from true or (snap#>>'{equipment,0,revision}')::bigint is distinct from 0 or snap#>>'{equipment,0,product_id}' is distinct from 'test-equipment' or (snap#>>'{equipment,1,level}')::int is distinct from 5 then raise exception 'Equipment fields lost: %',snap; end if;
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ if wild_internal.equipment_recovery_snapshot()->'equipment' is distinct from '[]'::jsonb then raise exception 'Cross-account recovery leak'; end if;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ if wild_internal.equipment_recovery_snapshot() is distinct from snap then raise exception 'Recovery changed after account switch'; end if;
+end $equipment_recovery$;
+
 rollback;
 \echo Wallet sequential regression passed
