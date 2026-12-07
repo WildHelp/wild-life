@@ -657,3 +657,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Android CI 47843306896 success after DEV Google bridge fix. Changed native startup image from fixed 180dp FIT_CENTER to match-parent CENTER_CROP, preserving aspect ratio with edge crop. New Android CI pending. Web loading overlay still needs matching full-screen treatment; then device retest of Google sign-in and separate +100 bonus. Tutorial +100 unchanged. LIVE/main and hosted Supabase unchanged; global switch false, one pilot. Two milestones, six release substeps remain.
+
+
+07.12.2026 — Native fullscreen startup CI 47843941690 success. Updated packaged web loading overlay to cover entire screen proportionally, loading/error status retained at bottom, duplicate title hidden. New Android CI pending. Both startup stages now fullscreen in code; square artwork crops at sides in portrait, actual device appearance unverified. Tutorial +100 unchanged; Google DEV auth fix included. Next install new DEV APK after CI and verify Google login and bonus. LIVE/main and Supabase unchanged, global off, one pilot. Two milestones, six release substeps remain.
