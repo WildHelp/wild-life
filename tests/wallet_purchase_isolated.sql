@@ -441,5 +441,45 @@ begin
  if (select payload from wild_internal.game_saves where user_id=u) is distinct from changed then raise exception 'Cross-account mutation'; end if;
 end $auto_reward$;
 
+
+-- Verify the rollout through the public endpoint under actual database roles.
+do $rollout_permissions$
+begin
+ if has_function_privilege('anon','public.wild_auto_google_reward(uuid,bigint,jsonb)','EXECUTE') or has_function_privilege('anon','wild_internal.auto_google_reward_rollout(uuid,bigint,jsonb)','EXECUTE') then raise exception 'Anonymous rollout exposed'; end if;
+ if not has_function_privilege('authenticated','public.wild_auto_google_reward(uuid,bigint,jsonb)','EXECUTE') then raise exception 'Missing authenticated endpoint'; end if;
+ if has_table_privilege('authenticated','wild_internal.google_reward_auto_rollout','UPDATE') or has_table_privilege('authenticated','wild_internal.google_reward_auto_rollout','INSERT') then raise exception 'User can enable rollout'; end if;
+end $rollout_permissions$;
+insert into auth.users values('00000000-0000-0000-0000-000000000071');
+insert into auth.identities values('00000000-0000-0000-0000-000000000071','google');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000071',true);
+select wild_internal.claim_google_login_reward();
+set local role authenticated;
+do $rollout_off$
+begin
+ begin
+  perform public.wild_auto_google_reward('00000000-0000-0000-0000-000000000072',0,'{"hero":0,"level":1,"coins":20}'::jsonb);
+  raise exception 'Disabled rollout accepted';
+ exception when sqlstate '42501' then
+  if sqlerrm <> 'Automatic reward unavailable' then raise; end if;
+ end;
+end $rollout_off$;
+reset role;
+update wild_internal.google_reward_auto_rollout set enabled=true where singleton;
+set local role authenticated;
+do $rollout_on$
+declare r jsonb;
+begin
+ r:=public.wild_auto_google_reward('00000000-0000-0000-0000-000000000072',0,'{"hero":0,"level":1,"coins":20}'::jsonb);
+ if r->>'status' is distinct from 'delivered' or r->'payload'->>'coins' is distinct from '120' then raise exception 'Enabled endpoint failed: %',r; end if;
+ r:=public.wild_auto_google_reward('00000000-0000-0000-0000-000000000072',0,'{"hero":0,"level":1,"coins":20}'::jsonb);
+ if (r->>'replayed')::boolean is distinct from true then raise exception 'Endpoint retry failed'; end if;
+end $rollout_on$;
+reset role;
+update wild_internal.google_reward_auto_rollout set enabled=false where singleton;
+do $rollout_verify$
+begin
+ if (select balance from public.wild_wallets where user_id='00000000-0000-0000-0000-000000000071') is distinct from 0::bigint or (select revision from wild_internal.game_saves where user_id='00000000-0000-0000-0000-000000000071') is distinct from 2::bigint then raise exception 'Endpoint duplicated or lost reward'; end if;
+end $rollout_verify$;
+
 rollback;
 \echo Wallet sequential regression passed
