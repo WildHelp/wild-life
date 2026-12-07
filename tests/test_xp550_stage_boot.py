@@ -185,6 +185,20 @@ class BootStageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stage_reserve(fixture + "\n" + old)
 
+    def test_reserve_consumers(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "wild-life.html").read_text(encoding="utf-8")
+        knowledge = (root / "knowledge550.js").read_text(encoding="utf-8")
+        main = stage_reserve(stage_primary_answer(stage_resets(stage_boot(html))))
+        extra = stage_all_knowledge(knowledge)
+        self.assertIn("sync41();applyCaseXP();", main)
+        self.assertIn("s.caseXP+=stepXP508(g[1]);applyCaseXP()", main)
+        self.assertIn("applyCaseXP();s.pending511=null", main)
+        self.assertIn("function claim42(){let result=applyCaseXP();save();render()}", main)
+        self.assertIn("let r=applyCaseXP();if(r.total)save()", extra)
+        self.assertNotIn("s.caseXP+=gain;let applied=applyCaseXP().total", extra)
+        self.assertEqual(main.count("function applyCaseXP(){"), 1)
+
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
         for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
