@@ -186,7 +186,7 @@
           try {
             if(!rewardTransferReady(a)||a.email!==p.email||a.cloudRevision!==p.revision||
                localStorage.getItem(SAVE_KEY)!==p.raw||JSON.stringify(s)!==p.live) throw new Error('changed');
-            bridge.transferGoogleReward(p.revision);
+            bridge.transferGoogleReward(p.revision,p.raw);
           } catch (_) {restoreMessage(dialog,'Перенесення скасовано: стан гри або акаунта змінився.');}
           return;
         }
