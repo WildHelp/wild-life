@@ -612,3 +612,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47834994014 job 146683429850 success, reward tests and signed APK/AAB passed. B: added matching local lineage cleanup on confirmed pre-transfer save_conflict, preserving later gameplay; regression added. UI integration remains (attach local marker, sync live object on cleanup, use verified recovery). Gate false. Two main milestones, six release substeps, two internal tasks remain. No hosted Supabase or LIVE/main changes.
+
+
+07.12.2026 — CI 47835480085 passed reward tests and signed build. B: integrated local lineage attachment, verified recoverProgress selection and live marker cleanup on delivered/confirmed conflict; added integrated gameplay-change regression. CI pending. Remaining check: already_received marker cleanup and restart interruption before lineage attachment, plus server recovery_required handling. Two milestones, six release substeps, two internal tasks remain. Gate false, LIVE/main and hosted Supabase unchanged.
