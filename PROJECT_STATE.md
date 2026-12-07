@@ -276,3 +276,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 4 staged-complete: run 47802310190 completed/success including signed APK/AAB. Reviewed staged primary and knowledge answer transformations: both call resolveXPAnswer550 with boost4(5), legacy duplicate payout wrappers guarded by schema, knowledge earnings recorded from transition.coins. Runtime activation and full end-to-end reward/statistics verification deferred to milestone 7. Next milestone 5: audit and integrate hero, clothing, item and ability bonuses with five-track XP without changing approved balance. Four of eight main milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 5 started: audited primary answer4 and knowledge extraAnswer550 bonus paths. General life asset XP bonuses boost4(0)+boost4(4) were absent in geography/memory; specialist equipment, ability, streak, temporary effect and fractional carry already exist. Added isolated stage_knowledge_asset_bonus in tests/xp550_stage_boot.py (8d57c2f27df0c18ad5d927e2c3645fe9bff1da0b), using same base rounding as primary answer4, preserving specialist multipliers and carry. Candidate not composed, tested or activated. Next add regression tests, verify rounding and hero/financial bonus parity, then compose candidate. Four milestones remain; LIVE/main and Supabase unchanged.
