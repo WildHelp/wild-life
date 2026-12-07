@@ -46,7 +46,8 @@ KNOWLEDGE_MARKERS = (
     ("bar54(knowledge550().xp[m],xpCap550())", "bar54(s.catXP[m+3],xpCap550(m))"),
     ("bar54(knowledge550().xp[i],xpCap550())", "bar54(s.catXP[i+3],xpCap550(i))"),
     ("bar54(knowledge550().xp[j],xpCap550())", "bar54(s.catXP[j+3],xpCap550(j))"),
-    (" · авто XP", ""),
+    ("${xpText550(i)} · авто XP</b>", "${xpText550(i)}</b>"),
+    ("<b>+5 XP</b> · авто XP · серія", "<b>+5 XP</b> · серія"),
 )
 
 def stage_knowledge_progress(source):
