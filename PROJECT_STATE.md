@@ -429,3 +429,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: permanent ownership regression CI run 47818529837 for commit 52eb7de02216d731830affb5804dca0585cc5037 completed/success. Isolated SQL fixture covers debit/ownership, duplicate rejection, retry invariance, recovery and account isolation. Android run 47818529559 still in progress. Next inspect actual shop permanent item identifiers, prices, sale and upgrade behavior before mapping; no real catalog products enabled, client integration or deployment. LIVE/main and hosted Supabase unchanged. Two milestones remain.
+
+
+07.12.2026 — milestone 7: inspected actual wild-life.html lines 193, 203, 215, 266, 401, 404, 414, 424. Shop helper catalog: sneakers 600, textbook 350, calculator 150, notebook 250, headphones 450, watch 800. Base sell(i) clears bag and credits floor(price*0.7); sell41 decrements rarity stock and credits local coins; equipment and case purchases also use local state. Existing permanent non-transferable entitlement candidate cannot directly represent these sellable items. Next audit final active shop/stock handlers and implement authoritative resale/inventory lifecycle before enabling actual products, preserving existing mechanics and prices. No runtime or hosted database changes. LIVE/main untouched. Two milestones remain.
