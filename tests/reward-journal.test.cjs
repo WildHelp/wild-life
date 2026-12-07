@@ -24,3 +24,21 @@ test('divergent save without matching lineage is never credited',()=>{const s=fi
 test('local lineage leaves original server snapshot unchanged and recovers gameplay',()=>{const s=fixture();const p=j.begin(s,account,id,0);const local=j.attachLineage(s,account);assert.equal(j.read(s).raw,p.raw);assert.deepEqual(local.googleRewardPending,{account,delivery:id});s.setItem(SAVE,JSON.stringify({...local,coins:280,xp:19}));const r=j.recoverProgress(s,account,{...response(),accountId:account,deliveryId:id});assert.equal(r.save.coins,380);assert.equal(r.save.xp,19);assert.equal(r.save.googleRewardPending,undefined);assert.equal(j.read(s),null);});
 
 test('confirmed pre-transfer conflict removes only its lineage and preserves gameplay',()=>{const s=fixture();j.begin(s,account,id,0);const local=j.attachLineage(s,account);s.setItem(SAVE,JSON.stringify({...local,coins:280,xp:19}));const r={status:'save_conflict',accountId:account,deliveryId:id};assert.throws(()=>j.releaseConflict(s,account,id,{...r,deliveryId:'wrong'}));assert.ok(j.read(s));assert.equal(j.releaseConflict(s,account,id,r),true);assert.deepEqual(JSON.parse(s.getItem(SAVE)),{...base,coins:280,xp:19});assert.equal(j.read(s),null);});
+
+test('restoring an old save after completed delivery does not replay a receipt without a journal',()=>{
+ const s=fixture();j.begin(s,account,id,1);
+ const receipt={...response(2),accountId:account,deliveryId:id};
+ assert.equal(j.apply(s,account,receipt).save.coins,350);
+ s.setItem(SAVE,JSON.stringify(base));
+ assert.throws(()=>j.apply(s,account,receipt));
+ assert.equal(j.recoveryState(s,account,receipt),'unverified');
+ assert.equal(JSON.parse(s.getItem(SAVE)).coins,250);
+});
+test('restoring a save without pending lineage cannot apply an outstanding receipt',()=>{
+ const s=fixture();j.begin(s,account,id,1);j.attachLineage(s,account);
+ s.setItem(SAVE,JSON.stringify({...base,coins:300,xp:25}));
+ const receipt={...response(2),accountId:account,deliveryId:id};
+ assert.throws(()=>j.recoverProgress(s,account,receipt));
+ assert.equal(JSON.parse(s.getItem(SAVE)).coins,300);
+ assert.ok(j.read(s));
+});
