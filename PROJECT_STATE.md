@@ -192,3 +192,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7A-8c.2b.4c: verified run 47795456807/job 146547971624 for commit c05355a96b95e8ca8706875a7d865c5ac1a59d45: seven-marker preflight, Node XP tests, unified lesson preparation, Megan test, Android assets preparation and key restore all completed/success. Signed Android build still in_progress; artifacts not confirmed. https://github.com/WildHelp/wild-life/actions/runs/47795456807 . Next 7A-8c.2b.5: implement guarded boot/legacy caps transformations in a separate staged patch, without runtime activation until reset/restore/reserve/UI and answer paths align. Only checkpoint updated; LIVE/main and Supabase untouched.
+
+
+07.12.2026 — 7A-8c.2b.5a: added tests/xp550_stage_boot.py (commit 5fdb4707847488975116fc47c34d62e13bc08ca2), staged exact-once transformations preserving legacy caps during v2 normalization, switching caps to five tracks and applying prepareXPBoot550 after normalization. Candidate only; not wired into assets, no script loading added yet. Execution and marker uniqueness of new transformations unverified. Next 7A-8c.2b.5b: test candidate transformation and ensure module loads before boot, then align reset/restore/reserve/answer/UI before activation. LIVE/main and Supabase untouched.
