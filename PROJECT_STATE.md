@@ -417,3 +417,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: wallet recovery CI 47817746132/job 146624117634 failed at SQL test line 66 due to malformed dollar quoting in appended test block (single dollar delimiters caused by JS replacement-string semantics). Fixed with named $recovery$ delimiters and replacement callbacks in commit d16cf34dfef083284e68abffa68ea98684072564. No purchase implementation changed. Corrected CI not yet verified; next verify sequential and concurrent regression outcomes before entitlement design. LIVE/main and hosted Supabase unchanged. Two milestones remain.
+
+
+07.12.2026 — milestone 7: corrected wallet recovery CI run 47817935184 for commit d16cf34dfef083284e68abffa68ea98684072564 completed/success, including sequential debit/replay, recovery snapshot and concurrent purchase regressions. Android run 47817935115 still in progress. Next define authoritative inventory entitlement reconciliation, initially limited to permanent items with no automatic restoration of consumed or sold goods. No client activation, LIVE/main or hosted Supabase changes. Two milestones remain.
