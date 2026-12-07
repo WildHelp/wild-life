@@ -1,0 +1,38 @@
+name: WILD LIFE - Wallet Regression
+on:
+  push:
+    branches: [integration/google-auth]
+    paths:
+      - 'supabase/sql/wild_wallet_purchase_candidate.sql'
+      - 'tests/wallet_purchase_isolated.sql'
+      - '.github/workflows/wallet-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wallet:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+          POSTGRES_DB: wallet_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wallet_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated wallet SQL tests
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: isolated_test_only
+          PGDATABASE: wallet_test
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/wallet_purchase_isolated.sql
