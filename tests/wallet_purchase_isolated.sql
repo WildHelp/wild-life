@@ -195,5 +195,51 @@ begin
  if (select balance from public.wild_wallets where user_id=u) is distinct from 137::bigint then raise exception 'Unexpected wallet mutation'; end if;
 end $equipment$;
 
+
+do $equipment_limits$
+declare
+ u uuid := '00000000-0000-0000-0000-000000000001';
+ sold uuid := '00000000-0000-0000-0000-000000000041';
+ costly uuid := '00000000-0000-0000-0000-000000000051';
+ maxed uuid := '00000000-0000-0000-0000-000000000052';
+ op uuid := '00000000-0000-0000-0000-000000000053';
+ before_items jsonb;
+ before_ops bigint;
+begin
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ insert into wild_internal.equipment_instances(user_id,instance_id,product_id,rarity,item_level)
+ values(u,costly,'test-equipment',3,1),(u,maxed,'test-equipment',0,5);
+ select jsonb_agg(to_jsonb(e) order by instance_id) into before_items from wild_internal.equipment_instances e where user_id=u;
+ select count(*) into before_ops from wild_internal.equipment_operations where user_id=u;
+ begin
+  perform wild_internal.mutate_equipment(op,costly,'upgrade',0);
+  raise exception 'Unaffordable upgrade accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Unavailable operation or insufficient balance' then raise; end if;
+ end;
+ begin
+  perform wild_internal.mutate_equipment(op,maxed,'upgrade',0);
+  raise exception 'Max level upgrade accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Unavailable operation or insufficient balance' then raise; end if;
+ end;
+ begin
+  perform wild_internal.mutate_equipment(op,sold,'sell',2);
+  raise exception 'Sold item resale accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Stale or sold item' then raise; end if;
+ end;
+ begin
+  perform wild_internal.mutate_equipment(op,sold,'upgrade',2);
+  raise exception 'Sold item upgrade accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Stale or sold item' then raise; end if;
+ end;
+ if (select balance from public.wild_wallets where user_id=u) is distinct from 137::bigint
+ or (select count(*) from wild_internal.equipment_operations where user_id=u) is distinct from before_ops
+ or (select jsonb_agg(to_jsonb(e) order by instance_id) from wild_internal.equipment_instances e where user_id=u) is distinct from before_items
+ then raise exception 'Rejected operation mutated state'; end if;
+end $equipment_limits$;
+
 rollback;
 \echo Wallet sequential regression passed
