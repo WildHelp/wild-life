@@ -135,5 +135,65 @@ begin
  delete from wild_internal.wallet_purchases where user_id=u and operation_id=op;
  update public.wild_wallets set balance=40 where user_id=u;
 end $ownership$;
+
+\ir ../supabase/sql/wild_equipment_state_candidate.sql
+insert into wild_internal.wallet_products(product_id,price,enabled,equipment_slot) values ('test-equipment',350,false,0);
+do $equipment$
+declare
+ u uuid := '00000000-0000-0000-0000-000000000001';
+ v uuid := '00000000-0000-0000-0000-000000000002';
+ item uuid := '00000000-0000-0000-0000-000000000041';
+ upgrade_op uuid := '00000000-0000-0000-0000-000000000042';
+ sale_op uuid := '00000000-0000-0000-0000-000000000043';
+ purchase_op uuid := '00000000-0000-0000-0000-000000000010';
+ r jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ insert into wild_internal.equipment_instances(user_id,instance_id,product_id,rarity,item_level) values(u,item,'test-equipment',0,1);
+ if has_function_privilege('authenticated','wild_internal.mutate_equipment(uuid,uuid,text,bigint)','EXECUTE') then raise exception 'Mutation exposed'; end if;
+ begin
+  perform wild_internal.mutate_equipment(purchase_op,item,'upgrade',0);
+  raise exception 'Purchase ID accepted by equipment';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Operation conflict' then raise; end if;
+ end;
+ r := wild_internal.mutate_equipment(upgrade_op,item,'upgrade',0);
+ if (r->>'balance')::bigint is distinct from 15 or (r->>'level')::int is distinct from 2 or (r->>'revision')::int is distinct from 1 then raise exception 'Wrong upgrade: %',r; end if;
+ r := wild_internal.mutate_equipment(upgrade_op,item,'upgrade',0);
+ if (r->>'replayed')::boolean is distinct from true or (r->>'balance')::bigint is distinct from 15 then raise exception 'Upgrade replay failed'; end if;
+ begin
+  perform wild_internal.purchase_wallet_product(upgrade_op,'test-b');
+  raise exception 'Equipment ID accepted by purchase';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Operation conflict' then raise; end if;
+ end;
+ begin
+  perform wild_internal.mutate_equipment(sale_op,item,'sell',0);
+  raise exception 'Stale revision accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Stale or sold item' then raise; end if;
+ end;
+ update wild_internal.equipment_instances set equipped=true where user_id=u and instance_id=item;
+ begin
+  perform wild_internal.mutate_equipment(sale_op,item,'sell',1);
+  raise exception 'Equipped sale accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Equipped item' then raise; end if;
+ end;
+ update wild_internal.equipment_instances set equipped=false where user_id=u and instance_id=item;
+ r := wild_internal.mutate_equipment(sale_op,item,'sell',1);
+ if (r->>'balance')::bigint is distinct from 137 or (r->>'revision')::int is distinct from 2 then raise exception 'Wrong sale: %',r; end if;
+ r := wild_internal.mutate_equipment(sale_op,item,'sell',1);
+ if (r->>'replayed')::boolean is distinct from true or (r->>'balance')::bigint is distinct from 137 then raise exception 'Sale replay failed'; end if;
+ if (select sold_at from wild_internal.equipment_instances where user_id=u and instance_id=item) is null then raise exception 'Missing sale tombstone'; end if;
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ begin
+  perform wild_internal.mutate_equipment(sale_op,item,'sell',2);
+  raise exception 'Cross-account mutation accepted';
+ exception when no_data_found then null;
+ end;
+ if (select balance from public.wild_wallets where user_id=u) is distinct from 137::bigint then raise exception 'Unexpected wallet mutation'; end if;
+end $equipment$;
+
 rollback;
 \echo Wallet sequential regression passed
