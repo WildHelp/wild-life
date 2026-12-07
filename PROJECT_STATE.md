@@ -420,3 +420,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: corrected wallet recovery CI run 47817935184 for commit d16cf34dfef083284e68abffa68ea98684072564 completed/success, including sequential debit/replay, recovery snapshot and concurrent purchase regressions. Android run 47817935115 still in progress. Next define authoritative inventory entitlement reconciliation, initially limited to permanent items with no automatic restoration of consumed or sold goods. No client activation, LIVE/main or hosted Supabase changes. Two milestones remain.
+
+
+07.12.2026 — milestone 7: staged permanent-item ownership in wallet SQL candidate (402149d63843d575d2f41d598817a0136b27e31b). Catalog permanent_item opt-in defaults false; private RLS-protected entitlement table keyed by user/product with receipt FK; wallet lock serializes ownership check and atomic debit/receipt/entitlement insert; recovery snapshot includes permanent_items. Limited to explicitly classified non-consumable/non-transferable permanent items; no actual products enabled, no sale/consumption/upgrade semantics yet. Next add regression tests for ownership, duplicate purchase rejection, replay, account isolation and recovery; verify CI. Not deployed or activated. LIVE/main and hosted Supabase unchanged. Two milestones remain.
