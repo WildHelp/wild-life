@@ -125,3 +125,12 @@ def stage_reserve(source):
 # General life-asset XP bonuses apply to all five disciplines; retain specialist equipment and fractional carry.
 def stage_knowledge_asset_bonus(source):
     return once(source, "base*(1+lvl508(0)*.02)*(1+eqBonus510(i===0?7:10)/100)*multiplier550(r.mode)", "Math.round(base*(1+(boost4(0)+boost4(4))/100))*(1+lvl508(0)*.02)*(1+eqBonus510(i===0?7:10)/100)*multiplier550(r.mode)")
+
+
+# Use an explicit track for fractional penalty reductions; preserve default primary behavior.
+def stage_penalty_track(source):
+    return once(source, "function loss508(n){return n-Math.min(n,carry508(n*lvl508(1)*.05,'loss'+mode))}", "function loss508(n,track=mode){return n-Math.min(n,carry508(n*lvl508(1)*.05,'loss'+track))}")
+
+
+def stage_knowledge_penalty_track(source):
+    return once(source, "resolveXPAnswer550(s,need(),i+3,-loss508(1))", "resolveXPAnswer550(s,need(),i+3,-loss508(1,i+3))")
