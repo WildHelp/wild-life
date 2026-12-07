@@ -351,3 +351,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: DEV activation CI run 47808674950/job 146593127800 was executing XP integration tests when checked; build not confirmed. Added test_activated_gameplay_scripts to existing Python CI suite (5192bedd8d3dcba6e4f0ca533a7d5dc3665a959a), checking unique synchronous XP module loading before boot and Node syntax of each extracted inline script plus composed knowledge JS. This tests transformed source, not full runtime or physical device. New CI pending. Next verify both runs and packaged assets, then runtime integration checks. Two milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 7 started: audited actual HTML boot normalization and wild-xp550.js prepareXPBoot550 validation. Added test_activation_candidate to existing Python CI suite (d4373a332c1be20c4913633ff055397dd2b26a00), composing gameplay and synchronous module loading, asserting script order and answer integration, Node syntax checking inline scripts and transformed knowledge script. CI pending; restore audit not completed, runtime not activated. Next verify test and inspect account restore path before DEV-only asset wiring. Two milestones remain; LIVE/main and Supabase unchanged.
