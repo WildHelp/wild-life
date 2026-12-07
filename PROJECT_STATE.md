@@ -624,3 +624,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47837620225 job 146692602180 isolated wallet SQL tests success, including immutable receipt replay after later cloud revision. B completed at isolated server/client regression level; D rollout and real end-to-end acceptance remain. Three of four 7.2 internal tasks completed. Two main milestones, six release substeps, one 7.2 internal task remains. Feature gate false; no hosted Supabase migration or LIVE/main change. Next prepare controlled deployment manifest and authenticated public wrapper with default-deny rollout, verify full combined build before activation. Offline save rollback is not fully tamper-proof; paid purchases remain separate.
+
+
+07.12.2026 — 7.2 D started: prepared public security-invoker wild_auto_google_reward RPC with private authenticated rollout wrapper and administrator-only default-off switch in DEV SQL candidate. No actual hosted activation; native gate false. Next test anon/authenticated role permissions and enabled/disabled behavior in isolation. Two main milestones, six release substeps, one 7.2 internal task remain. LIVE/main and hosted Supabase unchanged.
