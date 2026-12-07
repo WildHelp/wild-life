@@ -187,7 +187,30 @@ final class WildAuth {
     // DEV candidate only: no WebView bridge or automatic invocation yet.
     // The server RPC must be deployed and explicitly enabled before use.
     // Never add coins locally from the response; restore through existing checks.
-    void transferGoogleReward(long expectedRevision) {
+    private static boolean sameSaveValue(Object a, Object b) throws Exception {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        if (a instanceof JSONObject && b instanceof JSONObject) {
+            JSONObject x=(JSONObject)a, y=(JSONObject)b;
+            if (x.length()!=y.length()) return false;
+            java.util.Iterator<String> keys=x.keys();
+            while(keys.hasNext()) {
+                String key=keys.next();
+                if(!y.has(key)||!sameSaveValue(x.get(key),y.get(key))) return false;
+            }
+            return true;
+        }
+        if (a instanceof org.json.JSONArray && b instanceof org.json.JSONArray) {
+            org.json.JSONArray x=(org.json.JSONArray)a, y=(org.json.JSONArray)b;
+            if(x.length()!=y.length()) return false;
+            for(int i=0;i<x.length();i++) if(!sameSaveValue(x.get(i),y.get(i))) return false;
+            return true;
+        }
+        if(a instanceof Number && b instanceof Number)
+            return new java.math.BigDecimal(a.toString()).compareTo(new java.math.BigDecimal(b.toString()))==0;
+        return a.equals(b);
+    }
+    void transferGoogleReward(long expectedRevision, String localRaw) {
         if (closed || busy || session == null) return;
         final JSONObject current = session;
         if (expectedRevision <= 0
@@ -200,6 +223,18 @@ final class WildAuth {
         busy = true; message = ""; label();
         worker.execute(() -> {
             try {
+                if (localRaw == null || localRaw.getBytes(StandardCharsets.UTF_8).length > 262144) throw new Exception();
+                JSONObject local = new JSONObject(localRaw);
+                JSONObject remote = sessionRpc(current,"rpc/wild_get_game_save",new JSONObject());
+                JSONObject cloud = remote.optJSONObject("payload");
+                // Compare recursively; PostgreSQL JSONB may reorder object keys.
+                if (remote.getLong("revision") != expectedRevision || cloud == null
+                        || !sameSaveValue(local,cloud)) {
+                    current.remove("wild_cloud_preview_revision");
+                    current.remove("wild_cloud_preview_level");
+                    readCloudStatus(current);
+                    done(current,"Локальний прогрес відрізняється від хмарної копії. Перенесення скасовано."); return;
+                }
                 JSONObject result = sessionRpc(current,"rpc/wild_transfer_google_reward",
                     new JSONObject().put("p_expected_revision",expectedRevision));
                 boolean transferred = result.getBoolean("transferred");
