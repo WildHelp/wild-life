@@ -18,3 +18,12 @@ def stage_boot(source):
     source = once(source, BOOT_END, BOOT_END +
         "Object.assign(s,prepareXPBoot550(s,need()));")
     return source
+
+# Load synchronously immediately before the main gameplay script, not after boot.
+MAIN_SCRIPT = "<script>\nconst heroes="
+XP_SCRIPT = '<script src="wild-xp550.js"></script>'
+
+def stage_module_loading(source):
+    if XP_SCRIPT in source or "wild-xp550.js" in source:
+        raise ValueError("XP module already referenced")
+    return once(source, MAIN_SCRIPT, XP_SCRIPT + "\n" + MAIN_SCRIPT)
