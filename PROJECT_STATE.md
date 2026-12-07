@@ -579,3 +579,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 C completed at automated presentation-test level: CI 47829647659 job 146665000316 reward UI contract step success; signed build failed due Maven Central HTTP 429 Kotlin dependency resolution, confirmed from logs. No visual acceptance on Android yet; included in D/owner acceptance. Remaining internal tasks B conflict recovery and D deployment/end-to-end; two main milestones, six release substeps, two internal tasks. Gate false. LIVE/main and hosted Supabase unchanged. Next implement bounded conflict recovery without overwriting progress, then rerun final integrated build.
+
+
+07.12.2026 — 7.2 B: implemented release of a pending operation only after matching account/delivery and explicit server save_conflict (pre-transfer), suppresses retry until cloud revision changes; added regression. Does not overwrite local/cloud progress or release uncertain committed receipts. Post-transfer recovery still outstanding. CI pending. Two main milestones, six release substeps, two internal tasks remain (B,D). Gate false; hosted Supabase and LIVE/main unchanged.
