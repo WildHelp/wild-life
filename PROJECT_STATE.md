@@ -450,3 +450,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: audited final eqSale510 override (wild-life.html line 418), eqCosts510 and active UI. Corrected staged rarity to 0..3 and level to 1..5; added private pure sale/upgrade pricing helpers in supabase/sql/wild_equipment_state_candidate.sql (9f47b30df94f56055891d2ef523e7a0454e92310). Ordinary resale min(200,floor(base*0.35)); rare 350, gold 600, legendary 1400; upgrade costs match game. No pricing changes to gameplay. Helpers not yet executed; next add isolated SQL tests and atomic sale/upgrade operations using trusted slot mapping and revision checks. Hosted Supabase and LIVE untouched; two milestones remain.
+
+
+07.12.2026 — milestone 7: staged private atomic sale/upgrade function and operation ledger in equipment SQL candidate (210d61eba94b49af545a11c3e4932395b0510d1f). Trusted slot mapping, wallet row lock, ownership/revision checks, sale tombstone, equipped-sale rejection, server-side pricing, idempotent retry and atomic wallet/item mutation. No grants or catalog activation. Untested. Purchase function still needs reciprocal cross-ledger operation-ID conflict guard; equip/purchase/restore integration and SQL regression tests remain. LIVE/main, hosted database and gameplay unchanged. Two milestones remain.
