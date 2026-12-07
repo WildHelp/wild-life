@@ -83,10 +83,19 @@ create table if not exists wild_internal.google_reward_auto_rollout (
 alter table wild_internal.google_reward_auto_rollout enable row level security;
 revoke all on wild_internal.google_reward_auto_rollout from public,anon,authenticated;
 insert into wild_internal.google_reward_auto_rollout(singleton,enabled) values(true,false) on conflict(singleton) do nothing;
+-- Optional account-scoped DEV acceptance; empty by default.
+create table if not exists wild_internal.google_reward_auto_test_accounts (
+ user_id uuid primary key references auth.users(id) on delete cascade
+);
+alter table wild_internal.google_reward_auto_test_accounts enable row level security;
+revoke all on wild_internal.google_reward_auto_test_accounts from public,anon,authenticated;
 create or replace function wild_internal.auto_google_reward_rollout(p_delivery uuid,p_expected_revision bigint,p_payload jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $rollout$
 begin
- if auth.uid() is null or not exists(select 1 from wild_internal.google_reward_auto_rollout where singleton and enabled) then
+ if auth.uid() is null or not (
+   exists(select 1 from wild_internal.google_reward_auto_rollout where singleton and enabled)
+   or exists(select 1 from wild_internal.google_reward_auto_test_accounts where user_id=auth.uid())
+ ) then
    raise exception 'Automatic reward unavailable' using errcode='42501';
  end if;
  return wild_internal.auto_google_reward_candidate(p_delivery,p_expected_revision,p_payload);
