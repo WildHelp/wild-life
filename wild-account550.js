@@ -285,13 +285,20 @@
     if (!dialog.open) dialog.showModal();
   }
   // Automatic free reward candidate. Gate stays disabled until rollout.
-  let autoInFlight=null,autoAttempted='';
+  let autoInFlight=null,autoAttempted='',autoRetryAt=0,autoRetryCount=0;
+  function scheduleAutomaticRetry(){
+    autoInFlight=null;
+    if(autoRetryCount>=3)return;
+    autoRetryAt=Date.now()+Math.min(30000,2000*Math.pow(2,autoRetryCount++));
+    autoAttempted='';
+    setTimeout(()=>{try{tryAutomaticReward(state());}catch(_){}},Math.max(0,autoRetryAt-Date.now()));
+  }
   function autoEnabled(){
     return typeof bridge.automaticRewardAvailable==='function'&&bridge.automaticRewardAvailable()===true&&
       typeof bridge.requestAutomaticReward==='function'&&!!window.WildRewardJournal;
   }
   function tryAutomaticReward(a){
-    if(!autoEnabled()||!a.connected||a.busy||!a.accountId||autoInFlight)return;
+    if(!autoEnabled()||!a.connected||a.busy||!a.accountId||autoInFlight||Date.now()<autoRetryAt)return;
     try{
       const journal=window.WildRewardJournal;
       let p=journal.read(localStorage);
@@ -326,13 +333,14 @@
       // Update the live object before any subsequent game save/render.
       s.coins=result.save.coins;
       s.googleRewardDelivery=result.save.googleRewardDelivery;
+      autoRetryAt=0;autoRetryCount=0;
       render();
       if(result.applied&&typeof window.wildShowGoogleReward==='function')window.wildShowGoogleReward(100);
     }catch(_){/* retain pending journal; never overwrite changed gameplay */}
   };
   function refresh() {
     const a=state();
-    if(autoInFlight&&!a.busy&&a.message)autoInFlight=null;
+    if(autoInFlight&&!a.busy&&a.message)scheduleAutomaticRetry();
     const status=a.busy?'З’єднання…':a.connected?'Google підключено':'Гостьовий режим';
     document.querySelectorAll('[data-wl-status]').forEach(el=>el.textContent=status);
     document.querySelectorAll('[data-wl-email]').forEach(el=>{el.textContent=a.connected?(a.email||''):'';el.hidden=!el.textContent;});
