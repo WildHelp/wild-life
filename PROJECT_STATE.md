@@ -198,3 +198,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7A-8c.2b.5b: added tests/test_xp550_stage_boot.py (cac256b69bd6c350b8acf849fba27d3d94bb3297) verifying staged transformation against actual HTML, legacy ordering, and rejection of missing/duplicate/reapplied markers. DEV CI now runs it after preflight (32416c943f4e1468f96993f1d707c2e5e8b4011f). Test execution not yet confirmed. Next 7A-8c.2b.5c: verify CI and stage early XP module loading before legacy boot; then align remaining consumers. Runtime, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — 7A-8c.2b.5c: run 47796016955/job 146549827703 confirmed preflight + staged boot tests, Node XP tests, Megan tests and asset preparation success; signed build in progress. Added stage_module_loading to tests/xp550_stage_boot.py (e46b8b3d6f8f766a85ea98cc5f1cbf549026bcd9), synchronous external script immediately before main heroes/gameplay script; tests extended (6043d10c788ffc3caf4c8bcf529e852afe338807) for order and missing/duplicate references. New loading tests pending CI. Candidate only, no runtime activation. Next verify CI then stage reset and restore compatibility. LIVE/main and Supabase untouched.
