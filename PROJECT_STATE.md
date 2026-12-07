@@ -261,3 +261,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2 staged-complete: consolidated knowledge CI run 47800847344 completed/success including Android build. Runtime activation and functional validation deferred to comprehensive milestone. Milestone 3: added composed reserve integration regression test (aad1ca1a82ae7d8ff262f0a7f59a0370fe440403), checking shared allocation, five-track claim/availability, preserved result shape and fail-closed markers against actual HTML. CI pending. Next verify tests and audit all reserve result consumers. Six of eight major milestones remain; LIVE/main and Supabase unchanged; staged runtime not activated.
+
+
+07.12.2026 — milestone 3: reserve integration CI run 47801255163/job 146567614879 completed/success including Android build. Audited actual HTML and knowledge source: case rewards, step claims, manual claim and automatic render use applyCaseXP; knowledge answer reserve credit is removed by staged transformation. Added regression test of these consumers (1f302e32307813220926eb85b3cc232ec25e3857). New test CI pending. Next verify consumer test, review legacy boot reserve normalization and close staged milestone 3, then level coin integration audit. Six major milestones remain. Runtime not activated; LIVE/main and Supabase unchanged.
