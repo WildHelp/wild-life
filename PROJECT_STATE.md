@@ -660,3 +660,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Native fullscreen startup CI 47843941690 success. Updated packaged web loading overlay to cover entire screen proportionally, loading/error status retained at bottom, duplicate title hidden. New Android CI pending. Both startup stages now fullscreen in code; square artwork crops at sides in portrait, actual device appearance unverified. Tutorial +100 unchanged; Google DEV auth fix included. Next install new DEV APK after CI and verify Google login and bonus. LIVE/main and Supabase unchanged, global off, one pilot. Two milestones, six release substeps remain.
+
+
+07.12.2026 — Android CI 47844615965 completed successfully; verified unexpired signed DEV APK artifact 16071048269. Both fullscreen startup fixes and DEV Google bridge fixes included. Ready for owner device retest: install over previous DEV without clearing data, check loading art, Google entry and +100 reward separately from tutorial, restart and repeat sign-in. No further runtime edits before device feedback. LIVE/main and hosted Supabase unchanged. Global rollout off, one pilot. Two milestones, six release substeps remain.
