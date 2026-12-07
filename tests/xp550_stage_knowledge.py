@@ -16,6 +16,11 @@ def stage_knowledge(source):
         ("r.gain=gain;r.feedback='✓ +'+gain+' XP · автоматично в прогрес: '+applied+' · резерв: '+s.caseXP;",
          "r.gain=transition.applied;r.feedback='✓ +'+transition.applied+' XP'+(transition.advanced?' • Новий рівень '+s.level+'! +'+transition.coins+' монет':'');"),
     )
+    changes += (
+        ("ДОДАТКОВИЙ РОЗВИТОК", "ОБОВ’ЯЗКОВІ ДИСЦИПЛІНИ"),
+        ("Три основні шкали — рівень. Додатковий XP застосовується автоматично.", "Заповни всі п’ять шкал, щоб підвищити рівень."),
+        ("${xpText550(i)} · авто XP", "${xpText550(i)}"),
+    )
     for old, new in changes:
         source = once(source, old, new)
     return source
