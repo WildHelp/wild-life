@@ -238,6 +238,37 @@ assert.equal(count,288);
 """
         subprocess.run(["node", "-e", script, expression], check=True)
 
+    def test_independent_penalty_tracks(self):
+        import subprocess
+        from xp550_stage_boot import stage_penalty_track, stage_knowledge_penalty_track
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "wild-life.html").read_text(encoding="utf-8")
+        candidate = stage_penalty_track(html)
+        helper = "function loss508" + candidate.split("function loss508", 1)[1].split("\n", 1)[0]
+        extra = stage_knowledge_penalty_track(stage_all_knowledge((root / "knowledge550.js").read_text(encoding="utf-8")))
+        self.assertIn("resolveXPAnswer550(s,need(),i+3,-loss508(1,i+3))", extra)
+        self.assertNotIn("resolveXPAnswer550(s,need(),i+3,-loss508(1))", extra)
+        script = """
+const assert=require('node:assert/strict');
+let mode=1;
+const fractions={};
+const lvl508=()=>10;
+function carry508(n,key){const v=n+(fractions[key]||0), whole=Math.floor(v+1e-8);fractions[key]=Math.max(0,v-whole);return whole}
+const loss=eval('('+process.argv[1]+')');
+for(const track of [0,1,2,3,4]) assert.equal(loss(1,track),1);
+for(const track of [4,3,2,1,0]) assert.equal(loss(1,track),0);
+assert.equal(loss(3),2);
+assert.equal(loss(3),1);
+assert.equal(fractions.loss3,0);
+assert.equal(fractions.loss4,0);
+"""
+        subprocess.run(["node", "-e", script, helper], check=True)
+        for invalid in ("", candidate, html+html):
+            with self.assertRaises(ValueError):
+                stage_penalty_track(invalid)
+        with self.assertRaises(ValueError):
+            stage_knowledge_penalty_track(extra)
+
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
         for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
