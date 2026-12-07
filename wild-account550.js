@@ -8,7 +8,7 @@
 #app.new54 .wlAccountStart { display:flex;align-items:center;justify-content:center;gap:6px;margin:2px auto 0;max-width:100%; }
 #app.new54 .wlAccountStart .g54 { min-height:26px;padding:3px 10px;font-size:11px;width:auto; }
 #app.new54 .wlAccountStart small {font-size:9px;color:#e4cfad;line-height:1.15;}
-#app.new54 .wlAccountPanel {display:grid;gap:4px;}
+#app.new54 .wlCompactAccount551 {width:100%;min-height:32px;text-align:left;}\n#app.new54 .wlCompactAccount551.wlConnected551 {color:#a7e7a1;}\n#app.new54 .wlAccountPanel {display:grid;gap:4px;}
 #app.new54 .wlAccountPanel .wlAccountRow {display:flex;justify-content:space-between;align-items:center;gap:6px;min-width:0;}
 #app.new54 .wlAccountPanel small {overflow-wrap:anywhere;color:#d9c5a7;}
 #wlAccountDialog {box-sizing:border-box;width:min(91vw,390px);max-height:85dvh;overflow:auto;padding:17px;border:1px solid #bf9558;border-radius:15px;color:#ffe6b8;background:radial-gradient(ellipse at top right,#4a2b20,#140e15 70%);box-shadow:0 15px 50px #000b;}
@@ -265,16 +265,17 @@
     document.querySelectorAll('[data-wl-preview-info]').forEach(el=>{const ok=a.connected&&!a.busy&&a.cloudAvailable&&Number(a.cloudPreviewRevision)>0&&a.cloudPreviewRevision===a.cloudRevision&&Number(a.cloudPreviewLevel)>0;el.hidden=!ok;el.textContent=ok?'Копія: рівень '+a.cloudPreviewLevel+' · версія '+a.cloudPreviewRevision:'';});
     document.querySelectorAll('[data-wl-backup]').forEach(el=>{el.hidden=!a.connected||typeof bridge.backupLocalGame!=='function';el.disabled=!!a.busy||!a.cloudAvailable;});
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
-    document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):'Акаунт ›';el.onclick=open;});
+    document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):(a.connected?'● Акаунт ›':'Акаунт ›');el.classList.toggle('wlConnected551',!!a.connected);el.onclick=open;});
   }
   window.wildOpenAccount550=open;
   window.wildAccountChanged=refresh;
   const settings = views54.settings520;
   views54.settings520 = function() {
-    const account = panel54('<div class="wlAccountPanel"><div class="wlAccountRow"><h3>Акаунт</h3><button class="g54" type="button" data-wl-open="settings">Акаунт ›</button></div><small data-wl-status></small><small data-wl-email hidden></small><small data-wl-wallet hidden></small><small data-wl-cloud hidden></small></div>');
+    const account = panel54('<button class="g54 wlCompactAccount551" type="button" data-wl-open="settings">Акаунт ›</button>');
     const html=settings();
-    const index=html.indexOf('<section');
-    return index<0?account+html:html.slice(0,index)+account+html.slice(index);
+    const banner=/<(?:div|section)\b[^>]*class="[^"]*\bbanner54\b[^"]*"[^>]*>[\s\S]*?<\/(?:div|section)>/.exec(html);
+    const end=banner?banner.index+banner[0].length:html.length;
+    return html.slice(0,end)+account+html.slice(end);
   };
   const base=render;
   render=function(){
