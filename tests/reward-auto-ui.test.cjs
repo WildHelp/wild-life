@@ -24,3 +24,6 @@ test('mismatched operation or conflict never credits coins',()=>{for(const extra
 
 test('transport retry reuses exact durable operation with bounded backoff',()=>{const f=fixture();f.run(f.a);const first=f.calls[0];for(const delay of [2000,4000,8000]){f.retry();assert.equal(f.timers[0].delay,delay);const count=f.calls.length;f.run(f.a);assert.equal(f.calls.length,count);f.advance();assert.deepEqual(f.calls.at(-1),first);}f.retry();assert.equal(f.timers.length,0);assert.equal(f.calls.length,4);assert.equal(f.save.coins,20);assert.ok(journal.read(f.storage));});
 test('retry after temporary failure applies bonus once',()=>{const f=fixture();f.run(f.a);f.retry();f.advance();assert.deepEqual(f.calls[0],f.calls[1]);f.reply();assert.equal(f.save.coins,120);assert.deepEqual(f.notices,[100]);assert.equal(journal.read(f.storage),null);});
+
+test('already received clears only matching pending operation',()=>{const f=fixture();f.run(f.a);f.reply({status:'already_received'});assert.equal(journal.read(f.storage),null);assert.equal(f.save.coins,20);f.run(f.a);assert.equal(f.calls.length,1);});
+test('recovery required retains pending operation and progress',()=>{const f=fixture();f.run(f.a);f.reply({status:'recovery_required'});assert.ok(journal.read(f.storage));assert.equal(f.save.coins,20);assert.equal(f.notices.length,0);});
