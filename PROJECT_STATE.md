@@ -252,3 +252,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2: audited knowledge item/streak calls and main answer statistics wrappers. Found missing knowledge level coin earnings accounting; staged stage_knowledge_coin_stats (f6a260ba307653fd2af9522c709bdd89d025efcf) and composed regression test (3b53087acf4d74f6326ae8c12e576f4ba8b6b4ce). Retains existing item consumption and streak ordering, increments stats49.earned by actual transition coins. Penalty CI run 47800525459 was still in progress before test step; new tests not confirmed. Next verify CI and consolidate discipline transformations, then stage reserve integration. Seven milestones remain; runtime not activated, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2: consolidated staged geography/memory progress, answers, labels, cap guards, penalties and coin stats into stage_all_knowledge (3a635f950490575e86138fefde8485b274c8edae); composed regression test (8949e5e89f2c7d86b6f15e7b9f394cc762e03f6c). Prior CI runs 47800525459 and 47800706770 still in progress when queried; new CI unconfirmed. Next verify tests, inspect reserve allocation and stage five-track reserve integration. Seven milestones remain, staged runtime not activated. LIVE/main and Supabase unchanged.
