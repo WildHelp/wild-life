@@ -189,3 +189,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7A-8c.2b.4b: DEV workflow now executes python3 tests/xp550_preflight.py before Node XP tests (commit c05355a96b95e8ca8706875a7d865c5ac1a59d45). GitHub Actions lookup for this commit returned no runs yet; preflight and latest XP test results unconfirmed. Next 7A-8c.2b.4c: verify run, correct marker mismatches if needed, then prepare guarded runtime transformations without activation until all consumers are aligned. Runtime, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — 7A-8c.2b.4c: verified run 47795456807/job 146547971624 for commit c05355a96b95e8ca8706875a7d865c5ac1a59d45: seven-marker preflight, Node XP tests, unified lesson preparation, Megan test, Android assets preparation and key restore all completed/success. Signed Android build still in_progress; artifacts not confirmed. https://github.com/WildHelp/wild-life/actions/runs/47795456807 . Next 7A-8c.2b.5: implement guarded boot/legacy caps transformations in a separate staged patch, without runtime activation until reset/restore/reserve/UI and answer paths align. Only checkpoint updated; LIVE/main and Supabase untouched.
