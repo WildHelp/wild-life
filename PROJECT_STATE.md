@@ -270,3 +270,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 3 staged-complete: cumulative reserve test run 47801767886/job 146569355716 passed integration markers, XP tests and signed APK/AAB build; artifact upload was still running when checked. Milestone 4 started: audited existing level coin formula and legacy hero/financial asset bonus (boost4(5)), both legacy payout guards and primary stats49.earned wrapper. Added 120-combination level reward regression test (8999ccc4bf8d44e9a2d2f03e357519387f9c628c) to tests/xp550.test.cjs for rounding, hero/asset bonus, reserve preservation and highest-level replay protection. New CI pending. Next verify test and audit staged level reward wrapper composition before closing milestone 4. Five major milestones remain. Runtime not activated; LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 4: run 47802310190/job 146571240886 confirmed successful integration markers, five-discipline XP suite including 120-combination reward regression, Megan and asset preparation. Signed APK/AAB build still in progress. Next audit staged level reward wrapper composition and close milestone 4 only after verification. Five milestones remain. Runtime not activated; LIVE/main and Supabase unchanged.
