@@ -645,3 +645,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — D: CI 47840318648 job 146701942267 isolated SQL tests success, automatic pilot enrollment/denial/removal passed. Added docs/google-reward-rollout.md with deployment order, security preflight, device acceptance and disable procedure. Hosted deployment is the next boundary: owner authorization required because existing LIVE/main and hosted data protection instruction remains in force. No hosted mutations, global switch not deployed, player gate false. Two milestones, six release substeps, one internal task remain.
+
+
+07.12.2026 — Owner explicitly authorized hosted reward module deployment WITHOUT global activation; LIVE/main forbidden. Applied tested transfer and automatic rollout SQL together via migration wild_google_reward_controlled_rollout to project jhtwsvutqglksgjkloiv, success. RLS enabled on all 3 new private tables. Security advisors returned intentional no-policy info and unrelated public.rls_auto_enable / leaked-password warnings; no unrelated changes made. Global activation and pilot enrollment were not performed. Next owner-approved fresh test account enrollment and DEV device acceptance. Two main milestones, six release substeps, one internal 7.2 task remain. LIVE/main unchanged.
