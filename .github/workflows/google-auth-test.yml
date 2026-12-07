@@ -89,6 +89,13 @@ jobs:
           boot_marker = b'<div id="wlBoot552" role="status"><b>WILD LIFE</b>'
           assert source.count(boot_marker) == 1, 'Unexpected boot screen markup'
           source = source.replace(boot_marker, b'<div id="wlBoot552" role="status"><img src="wild-icon.png" alt="" style="display:block;margin:auto;width:min(48vw,180px);max-height:28vh;object-fit:contain;border-radius:22px"><b>WILD LIFE</b>', 1)
+          # Defer character greeting until the actual web loading overlay is gone.
+          intro_gate = b'function playIntro(){if(!v520.settings.voice)return;'
+          assert source.count(intro_gate) == 1, 'Unexpected intro playback function'
+          source = source.replace(intro_gate, b"function playIntro(){if(document.documentElement.classList.contains('wlBoot552')){if(!window.wlIntroPending550){window.wlIntroPending550=true;document.addEventListener('wlBootReady550',()=>{window.wlIntroPending550=false;requestAnimationFrame(()=>{if(s.hero===null&&document.getElementById('introVoice525'))playIntro()})},{once:true})}return}if(!v520.settings.voice)return;", 1)
+          ready_marker = b'window.wlBootEnd552=performance.now()'
+          assert source.count(ready_marker) == 1, 'Unexpected boot release'
+          source = source.replace(ready_marker, ready_marker+b";document.dispatchEvent(new Event('wlBootReady550'))", 1)
           marker = b'/* WILD_ASSETS_527 */ null'
           assert source.count(marker)==1, 'Asset marker missing or duplicated'
           assets = b''.join(Path(f'wild-assets-{i:02}.part').read_bytes() for i in range(1,5))
