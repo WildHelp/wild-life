@@ -159,3 +159,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7A-8c.1a: DEV commit 1951c66aea6efa125ba70da5bc785f3b84b2f5ae updates wild-account550.js validRestore: legacy schema absent/null/0 requires three catXP entries; schema 1 requires five; unknown schemas rejected. counts/specialAt remain three; knowledge statistics retain two. Existing security checks preserved. Read-back verified; automated tests, native/backend validation and CI pending. XP runtime not activated. Next 7A-8c.1b: inspect native/cloud validators and add regression tests before activation. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — 7A-8c.1b: inspected DEV WildAuth.java lines 206–209, 238–248, 279–281, 299–305: native backup/restore validates object, hero, level, revision and 262144-byte limit, not catXP length. Inspected supabase/sql/wild_cloud_save.sql lines 7, 42–55: repository SQL accepts JSON object within size limit with revision checks, no three-track restriction. No native or SQL changes necessary for this schema based on inspected code; deployed DB and Android runtime not tested. Next 7A-8c.1c: automated regression tests of validRestore for legacy/new/malformed schemas, then guarded runtime integration. XP runtime, LIVE/main and Supabase unchanged.
