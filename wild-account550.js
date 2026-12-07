@@ -285,7 +285,7 @@
     if (!dialog.open) dialog.showModal();
   }
   // Automatic free reward candidate. Gate stays disabled until rollout.
-  let autoInFlight=null,autoAttempted='',autoRetryAt=0,autoRetryCount=0;
+  let autoInFlight=null,autoAttempted='',autoRetryAt=0,autoRetryCount=0,autoRewardMessage='';
   function scheduleAutomaticRetry(){
     autoInFlight=null;
     if(autoRetryCount>=3)return;
@@ -325,15 +325,24 @@
     try{
       const a=state(),response=JSON.parse(raw);
       if(!a.connected||a.accountId!==p.account||response.accountId!==p.account||response.deliveryId!==p.delivery)return;
-      if(response.status!=='delivered')return;
+      if(response.status!=='delivered'){
+        const messages={already_received:'Бонус Google вже був отриманий цим акаунтом.',save_conflict:'Бонус очікує: хмарна копія відрізняється від локального прогресу. Дані не змінено.',recovery_required:'Бонус очікує безпечного відновлення. Локальний прогрес не змінено.'};
+        autoRewardMessage=messages[response.status]||'Не вдалося підтвердити бонус Google.';
+        if(response.status==='already_received'){
+          // A different operation has consumed the one-time server reward.
+          localStorage.removeItem('wildlife1.google-reward-pending');
+          autoAttempted=p.account+':'+a.cloudRevision;
+        }
+        return;
+      }
       const current=localStorage.getItem(SAVE_KEY);
-      if(JSON.stringify(s)!==current)return;
+      if(JSON.stringify(s)!==current){autoRewardMessage='Бонус очікує: локальний прогрес змінився. Дані не перезаписано.';return;}
       validRestore(JSON.stringify(response.payload),s.level);
       const result=window.WildRewardJournal.apply(localStorage,p.account,response);
       // Update the live object before any subsequent game save/render.
       s.coins=result.save.coins;
       s.googleRewardDelivery=result.save.googleRewardDelivery;
-      autoRetryAt=0;autoRetryCount=0;
+      autoRetryAt=0;autoRetryCount=0;autoRewardMessage='';
       render();
       if(result.applied&&typeof window.wildShowGoogleReward==='function')window.wildShowGoogleReward(100);
     }catch(_){/* retain pending journal; never overwrite changed gameplay */}
@@ -346,7 +355,7 @@
     document.querySelectorAll('[data-wl-email]').forEach(el=>{el.textContent=a.connected?(a.email||''):'';el.hidden=!el.textContent;});
     document.querySelectorAll('[data-wl-wallet]').forEach(el=>{el.hidden=!a.connected||a.busy;el.textContent=a.walletAvailable?'Серверний гаманець: '+Number(a.walletBalance).toLocaleString('uk-UA')+' монет':'Серверний гаманець недоступний';});
     document.querySelectorAll('[data-wl-cloud]').forEach(el=>{el.hidden=!a.connected||a.busy;el.textContent=!a.cloudAvailable?'Хмарна копія недоступна':a.cloudRevision>0?'Хмарна копія існує · версія '+a.cloudRevision:'Хмарної копії ще немає';});
-    document.querySelectorAll('[data-wl-message]').forEach(el=>{el.textContent=a.message||'';el.hidden=!el.textContent;});
+    document.querySelectorAll('[data-wl-message]').forEach(el=>{el.textContent=a.message||autoRewardMessage||'';el.hidden=!el.textContent;});
     document.querySelectorAll('[data-wl-reward-transfer]').forEach(el=>{const ready=rewardTransferReady(a);el.hidden=!ready;el.disabled=!ready;});
     document.querySelectorAll('[data-wl-preview]').forEach(el=>{el.hidden=!a.connected||typeof bridge.previewCloudSave!=='function';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-undo]').forEach(el=>{let ok=false;try{const copy=readInsurance();ok=!!copy&&copy.previous!==localStorage.getItem(SAVE_KEY);}catch(_){}el.hidden=!ok;el.disabled=!!a.busy;});
