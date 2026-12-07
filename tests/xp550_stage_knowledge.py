@@ -25,7 +25,9 @@ def stage_knowledge_help(source):
 
 # Keep statistics wording and completion controls consistent with mandatory tracks.
 def stage_knowledge_stats_ui(source):
-    source = once(source, "<h3>Додаткові дисципліни</h3>", "<h3>Географія та пам’ять</h3>")
+    for prefix in ("const oldStats550=views54.stats;views54.stats=function()", "views54.stats=function()"):
+        marker = "\n" + prefix + "{let html=oldStats550();if(statsDetail543)return html+panel54(`<h3>Додаткові дисципліни</h3>"
+        source = once(source, marker, marker.replace("Додаткові дисципліни", "Географія та пам’ять"))
     source = once(source, "Три основні шкали — рівень. Додаткові — резерв XP.", "Заповни всі п’ять шкал, щоб підвищити рівень.")
     source = once(source, 'onclick="start550(${i})" aria-label="${additionalNames550[j]}: розпочати завдання"', 'onclick="start550(${i})" ${remaining(i)?\'\':\'disabled\'} aria-label="${additionalNames550[j]}: ${remaining(i)?\'розпочати завдання\':\'ліміт XP досягнуто\'}"')
     return once(source, '<span class="quizAction543">Грати ›<small>До +5 XP</small></span>', '<span class="quizAction543">${remaining(i)?\'Грати ›<small>До +5 XP</small>\':\'Ліміт XP<small>✓ Завершено</small>\'}</span>')
