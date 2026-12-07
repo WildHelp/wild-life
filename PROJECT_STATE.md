@@ -591,3 +591,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: added verified recovery classification (72fd1fe882125274815e35afb1a4702dcfa289be): original snapshot ready, matching committed marker, divergent conflict, unverified receipt; regression added. No automatic merge of divergent local saves because missing local marker is not proof reward was never applied after rollback. Next connect explicit recovery UX and guard manual cloud restore/rollback while pending. CI pending, gate false. Two milestones, six release substeps, two internal tasks remain. Hosted Supabase and LIVE/main unchanged.
+
+
+07.12.2026 — 7.2 B: connected verified recovery classification to receipt callback and blocked manual backup/restore/rollback confirmation while reward journal pending (4bb02b1616f5c9f1afd86ca911cf14579f98d069). Committed marker recovery validates original payload level, not later hero level. Divergent progress remains protected, unresolved recovery needs explicit resolution; do not activate yet. CI pending. Two milestones, six release substeps, two internal tasks remain. LIVE/main and hosted Supabase unchanged.
