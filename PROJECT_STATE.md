@@ -357,3 +357,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: activation run 47808674950/job 146593127800 passed XP markers, XP, swipe, Megan and transformed asset preparation but Android Gradle dependency resolution failed with Maven Central HTTP 429. Separate syntax regression run 47808859085/job 146593760910 failed its extraction assertion due to double-escaped whitespace in Python regex; corrected test in 26e8dd8a9200bdff603d383e19b1b8e17f92edd6. New CI pending. No gameplay code changed during fix. Next verify corrected syntax test and signed build; avoid repeated builds if Maven rate limiting persists. Two milestones remain; LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 7: corrected syntax test run 47809069396/job 146594492280 passed XP integration markers (including activated inline script syntax/order), five-track XP, swipe, Megan, transformed Android asset preparation and key restore. Signed Android build again failed resolving Kotlin dependencies from Maven Central with HTTP 429, not an identified gameplay-code failure. No APK/AAB produced by this run. Next avoid unnecessary parallel CI, investigate safe dependency-resolution mitigation or retry after limit clears, then verify runtime/device. Two milestones remain. LIVE/main and Supabase unchanged.
