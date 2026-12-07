@@ -690,3 +690,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Android CI 47854853909 job 146752963311 completed/success with native and web splash loading indicators. Device acceptance required: portrait artwork, loading handoff, Megan timing, Google account diagnostics and one-time pilot +100 coin reward. No further runtime changes pending device feedback. LIVE/main and hosted Supabase unchanged. Two milestones and six release substeps remain.
+
+
+07.12.2026 — Owner accepted startup artwork, indicators and other tested mechanics on device; DEV Google sign-in still reports GetCredentialCancellationException and reward unverified. Owner requested focus on Google Play release package com.wildhelp.wildlife. Enabled automatic reward bridge in player candidate in integration/google-auth only; server-side rollout remains disabled globally with one approved pilot, no hosted writes or main changes. Next test signed player APK Google login and pilot reward, then verify Play app signing SHA-1 in Google Cloud before Play distribution. Two milestones and six release substeps remain.
