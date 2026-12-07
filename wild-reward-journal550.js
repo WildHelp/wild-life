@@ -1,0 +1,34 @@
+/* DEV candidate: durable automatic free-reward journal. No network or UI side effects. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.WildRewardJournal=api;})(typeof globalThis==='object'?globalThis:this,function(){
+'use strict';
+const SAVE='wildlife1', KEY='wildlife1.google-reward-pending', MARK='googleRewardDelivery';
+function parse(raw){const x=JSON.parse(raw);if(!x||typeof x!=='object'||Array.isArray(x))throw Error('invalid save');return x;}
+function valid(x){return Number.isSafeInteger(x.coins)&&x.coins>=0&&x.coins<=Number.MAX_SAFE_INTEGER-100&&Number.isInteger(x.hero)&&x.hero>=0&&x.hero<=5&&Number.isSafeInteger(x.level)&&x.level>=1;}
+function equal(a,b){if(a===b)return true;if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;const k=Object.keys(a);return k.length===Object.keys(b).length&&k.every(x=>Object.prototype.hasOwnProperty.call(b,x)&&equal(a[x],b[x]));}
+function read(storage){const raw=storage.getItem(KEY);return raw===null?null:parse(raw);}
+function begin(storage,account,delivery,revision){
+ if(typeof account!=='string'||!account||typeof delivery!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(delivery)||!Number.isSafeInteger(revision)||revision<0)throw Error('invalid delivery');
+ const old=read(storage);if(old){if(old.account!==account)throw Error('pending other account');return old;}
+ const raw=storage.getItem(SAVE),data=parse(raw);if(!valid(data))throw Error('hero or balance not ready');
+ const p={account,delivery,revision,raw};const encoded=JSON.stringify(p);storage.setItem(KEY,encoded);if(storage.getItem(KEY)!==encoded)throw Error('journal write failed');return p;
+}
+function apply(storage,account,response){
+ const p=read(storage);if(!p||p.account!==account)throw Error('account changed');
+ if(!response||response.status!=='delivered'||!Number.isSafeInteger(response.revision)||response.revision!==(p.revision===0?2:p.revision+1))throw Error('invalid receipt');
+ const before=parse(p.raw);if(!valid(before))throw Error('invalid original');
+ const expected={...before,coins:before.coins+100};
+ if(!equal(expected,response.payload))throw Error('unexpected reward payload');
+ const currentRaw=storage.getItem(SAVE),current=parse(currentRaw);
+ const marked={...expected,[MARK]:{account,delivery:p.delivery}};
+ if(currentRaw!==p.raw){
+   if(equal(current,marked)){storage.removeItem(KEY);return {applied:false,recovered:true,save:current};}
+   throw Error('local progress changed');
+ }
+ const encoded=JSON.stringify(marked);
+ storage.setItem(SAVE,encoded);
+ if(storage.getItem(SAVE)!==encoded)throw Error('save write failed');
+ storage.removeItem(KEY);
+ return {applied:true,recovered:false,save:marked};
+}
+return {begin,apply,read};
+});
