@@ -165,3 +165,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7A-8c.1c: added three automated regression tests to existing tests/xp550.test.cjs (commit 825ad3268278749985b0d57bb5c6182a78ae40f1). Tests extract actual validRestore from wild-account550.js using VM: legacy and versioned five-track saves unchanged; mismatched/unknown schema, malformed XP and unrelated array shapes rejected; size, level, markup and prototype-key guards retained. Existing DEV workflow already runs this suite. CI execution/result pending. Next: verify CI for this commit, then prepare guarded runtime integration. No runtime activation; LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — 7A-8c.1d: run 47792914190/job 146539383105 for commit 825ad3268278749985b0d57bb5c6182a78ae40f1: XP tests 11 passed, 0 failed; Megan and asset preparation successful. Android build failed at :app:mapPlayerReleaseSourceSetPaths due to Maven Central HTTP 429 downloading Kotlin/Coroutines dependencies, not an observed XP test failure. No gameplay changes. Next 7A-8c.2a: prepare guarded boot/legacy caps integration and preserve existing answer wrappers; retest build when dependency service permits. LIVE/main and Supabase unchanged.
