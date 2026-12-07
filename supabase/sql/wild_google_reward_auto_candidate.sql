@@ -1,0 +1,74 @@
+-- DEV candidate: automatic free Google reward delivery.
+-- Depends on existing reward/cloud-save/transfer candidates. Not deployed.
+-- One transfer per account; retry is scoped to the original operation and save.
+-- Local offline saves remain untrusted; paid funds never enter this path.
+alter table wild_internal.google_reward_transfers add column if not exists delivery_id uuid;
+create or replace function wild_internal.auto_google_reward_candidate(p_delivery uuid,p_expected_revision bigint,p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $auto$
+declare
+ v_user uuid := auth.uid();
+ v_receipt wild_internal.google_reward_transfers%rowtype;
+ v_save wild_internal.game_saves%rowtype;
+ v_result jsonb;
+ v_coins numeric;
+ v_revision bigint;
+begin
+ if v_user is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if p_delivery is null or p_expected_revision is null or p_expected_revision < 0
+   or p_payload is null or jsonb_typeof(p_payload) <> 'object'
+   or octet_length(p_payload::text)>262000
+   or jsonb_typeof(p_payload->'coins') is distinct from 'number'
+   or jsonb_typeof(p_payload->'hero') is distinct from 'number'
+   or jsonb_typeof(p_payload->'level') is distinct from 'number' then
+   raise exception 'Invalid reward save' using errcode='22023';
+ end if;
+ v_coins := (p_payload->>'coins')::numeric;
+ if v_coins<0 or v_coins<>trunc(v_coins) or v_coins>9007199254740891
+   or (p_payload->>'hero')::numeric not between 0 and 5
+   or (p_payload->>'hero')::numeric<>trunc((p_payload->>'hero')::numeric)
+   or (p_payload->>'level')::numeric<1
+   or (p_payload->>'level')::numeric<>trunc((p_payload->>'level')::numeric) then
+   raise exception 'Invalid reward save' using errcode='22023';
+ end if;
+ if not exists(select 1 from wild_internal.google_login_rewards where user_id=v_user) then
+   raise exception 'No Google reward' using errcode='22023';
+ end if;
+ -- Same wallet lock order as the existing transfer.
+ perform 1 from public.wild_wallets where user_id=v_user for update;
+ if not found then raise exception 'Missing wallet' using errcode='22023'; end if;
+ select * into v_receipt from wild_internal.google_reward_transfers where user_id=v_user;
+ if found then
+   if v_receipt.delivery_id is distinct from p_delivery then
+     return jsonb_build_object('status','already_received');
+   end if;
+   select * into v_save from wild_internal.game_saves where user_id=v_user for update;
+   if not found or v_save.revision<>v_receipt.save_revision
+      or v_save.payload is distinct from jsonb_set(p_payload,'{coins}',to_jsonb(v_coins+100)) then
+     return jsonb_build_object('status','recovery_required');
+   end if;
+   return jsonb_build_object('status','delivered','replayed',true,'revision',v_save.revision,'payload',v_save.payload);
+ end if;
+ -- Never replace a different existing cloud save automatically.
+ select * into v_save from wild_internal.game_saves where user_id=v_user for update;
+ if found then
+   if v_save.revision<>p_expected_revision or v_save.payload is distinct from p_payload then
+     return jsonb_build_object('status','save_conflict');
+   end if;
+   v_revision:=v_save.revision;
+ else
+   if p_expected_revision<>0 then return jsonb_build_object('status','save_conflict'); end if;
+   insert into wild_internal.game_saves(user_id,revision,payload)
+     values(v_user,1,p_payload) on conflict(user_id) do nothing returning revision into v_revision;
+   if v_revision is null then return jsonb_build_object('status','save_conflict'); end if;
+ end if;
+ v_result:=wild_internal.transfer_google_reward_candidate(v_revision);
+ if (v_result->>'transferred')::boolean is distinct from true then
+   raise exception 'Transfer conflict' using errcode='22023';
+ end if;
+ update wild_internal.google_reward_transfers set delivery_id=p_delivery where user_id=v_user;
+ select * into strict v_save from wild_internal.game_saves where user_id=v_user;
+ return jsonb_build_object('status','delivered','replayed',false,'revision',v_save.revision,'payload',v_save.payload);
+end;
+$auto$;
+revoke all on function wild_internal.auto_google_reward_candidate(uuid,bigint,jsonb) from public,anon,authenticated;
+-- No public RPC until automatic client delivery and recovery are tested.
