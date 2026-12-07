@@ -101,7 +101,7 @@ jobs:
           source = stage_module_loading(main).encode('utf-8')
           boot_marker = b'<div id="wlBoot552" role="status"><b>WILD LIFE</b>'
           assert source.count(boot_marker) == 1, 'Unexpected boot screen markup'
-          source = source.replace(boot_marker, b'<div id="wlBoot552" role="status"><img src="wild-icon.png" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;z-index:-1"><b>WILD LIFE</b>', 1)
+          source = source.replace(boot_marker, b'<div id="wlBoot552" role="status"><img src="wild-splash550.png" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;z-index:-1"><b>WILD LIFE</b>', 1)
           # Keep the artwork full-screen while preserving readable loading/error text.
           boot_css = b'<style>#wlBoot552{isolation:isolate;overflow:hidden;place-content:end center;padding:0 16px max(28px,env(safe-area-inset-bottom));box-sizing:border-box}#wlBoot552 b{display:none}#wlBoot552 small{background:#100b11d9;padding:8px 14px;border-radius:8px;color:#ffe6b8}#wlBoot552 i{box-shadow:0 0 10px #000}</style>'
           source = source.replace(b'</head>', boot_css+b'</head>', 1) if b'</head>' in source else boot_css+source
@@ -121,6 +121,9 @@ jobs:
           dest = app/'src/main/assets'
           dest.mkdir(parents=True,exist_ok=True)
           shutil.copyfile('wild-icon.png',dest/'wild-icon.png')
+          splash = Path('file_00000000d5f881f497147e9e379e4da6.png')
+          assert splash.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'), 'Invalid splash PNG'
+          shutil.copyfile(splash,dest/'wild-splash550.png')
           account = Path('wild-account550.js').read_bytes()
           assert b'window.wildAccountChanged' in account
           assert b'wild-account550.js' not in source
@@ -146,6 +149,7 @@ jobs:
               res=app/'src'/edition/'res/drawable-nodpi'
               res.mkdir(parents=True,exist_ok=True)
               shutil.copyfile(file,res/'wild_icon.png')
+              shutil.copyfile(splash,res/'wild_splash550.png')
           PY
       - name: Restore existing upload key
         env:
