@@ -648,3 +648,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Owner explicitly authorized hosted reward module deployment WITHOUT global activation; LIVE/main forbidden. Applied tested transfer and automatic rollout SQL together via migration wild_google_reward_controlled_rollout to project jhtwsvutqglksgjkloiv, success. RLS enabled on all 3 new private tables. Security advisors returned intentional no-policy info and unrelated public.rls_auto_enable / leaked-password warnings; no unrelated changes made. Global activation and pilot enrollment were not performed. Next owner-approved fresh test account enrollment and DEV device acceptance. Two main milestones, six release substeps, one internal 7.2 task remain. LIVE/main unchanged.
+
+
+07.12.2026 — Owner authorized existing Google account pilot enrollment only. Supabase enrolled exactly one existing Google account with global switch false. No payout initiated by assistant. Next owner DEV APK acceptance using CI 47839150825, artifact WILD-LIFE-DEV-AUTH-TEST-APK. Verify +100 local coins, popup, restart and repeated sign-in; inspect receipt after user test. Player gate and global rollout remain off; LIVE/main unchanged. Two milestones, six release substeps, one internal task remain.
