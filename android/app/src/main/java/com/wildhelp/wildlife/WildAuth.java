@@ -72,6 +72,7 @@ final class WildAuth {
         try {
             displayState = new JSONObject().put("busy",busy).put("connected",session != null)
                 .put("email",user == null ? "" : user.optString("email", ""))
+                .put("accountId",user == null ? "" : user.optString("id", ""))
                 .put("walletAvailable",session != null && session.has("wild_wallet_balance"))
                 .put("walletBalance",session == null ? 0L : session.optLong("wild_wallet_balance",0L))
                 .put("rewardGranted",session != null && session.optBoolean("wild_reward_granted",false))
@@ -258,6 +259,58 @@ final class WildAuth {
                 current.remove("wild_cloud_preview_level");
                 current.remove("wild_wallet_balance");
                 done(current,"Не вдалося підтвердити перенесення бонусу. Локальний прогрес не змінено. Перевірте хмарну копію.");
+            }
+        });
+    }
+    // Automatic reward transport candidate. No bridge or public RPC enabled yet.
+    void deliverAutomaticReward(String accountId, String deliveryId, long expectedRevision, String raw,
+            java.util.function.Consumer<String> delivery) {
+        if (closed || busy || session == null || delivery == null) return;
+        final JSONObject current = session;
+        final JSONObject user = current.optJSONObject("user");
+        if (accountId == null || accountId.isEmpty() || user == null
+                || !accountId.equals(user.optString("id")) || expectedRevision < 0) return;
+        final JSONObject payload;
+        try {
+            if (deliveryId == null || !java.util.UUID.fromString(deliveryId).toString().equalsIgnoreCase(deliveryId)
+                    || raw == null || raw.getBytes(StandardCharsets.UTF_8).length > 262000) throw new Exception();
+            payload = new JSONObject(raw);
+        } catch (Exception e) { return; }
+        clearPreparedRestore(current);
+        busy = true; message = ""; label();
+        worker.execute(() -> {
+            try {
+                JSONObject result = sessionRpc(current,"rpc/wild_auto_google_reward",
+                    new JSONObject().put("p_delivery",deliveryId)
+                    .put("p_expected_revision",expectedRevision).put("p_payload",payload));
+                String status = result.getString("status");
+                if (!java.util.Arrays.asList("delivered","already_received","save_conflict","recovery_required").contains(status))
+                    throw new Exception();
+                if ("delivered".equals(status)) {
+                    JSONObject updated = result.getJSONObject("payload");
+                    long revision = result.getLong("revision");
+                    if (revision != (expectedRevision == 0 ? 2 : expectedRevision + 1)
+                            || updated.toString().getBytes(StandardCharsets.UTF_8).length > 262144) throw new Exception();
+                }
+                result.put("accountId",accountId).put("deliveryId",deliveryId);
+                final String response = result.toString();
+                current.remove("wild_cloud_preview_revision");
+                current.remove("wild_cloud_preview_level");
+                current.remove("wild_wallet_balance");
+                readCloudStatus(current);
+                activity.runOnUiThread(() -> {
+                    if (closed || session != current || !busy) return;
+                    JSONObject activeUser = current.optJSONObject("user");
+                    if (activeUser == null || !accountId.equals(activeUser.optString("id"))) {
+                        busy = false; label(); return;
+                    }
+                    busy = false; message = "";
+                    delivery.accept(response);
+                    label();
+                });
+            } catch (Exception e) {
+                current.remove("wild_cloud_revision");
+                done(current,"Не вдалося підтвердити бонус. Незавершену операцію можна повторити.");
             }
         });
     }
