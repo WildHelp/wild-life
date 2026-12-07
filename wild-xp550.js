@@ -59,4 +59,10 @@ function prepareXPBoot550(state,total) {
   if(next.xp!==xp) throw new RangeError('Inconsistent XP total');
   return next;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550,levelComplete550,allocateReserve550,prepareXPBoot550};
+// Approved base reward: 25 coins plus 5% of the completed level XP threshold.
+// Bonus percentages remain applied by the existing gameplay reward wrapper.
+function levelCoins550(completedXP,newLevel,highestLevel) {
+  if (!Number.isSafeInteger(completedXP)||completedXP<=0||!Number.isSafeInteger(newLevel)||newLevel<2||!Number.isSafeInteger(highestLevel)||highestLevel<1) throw new RangeError('Invalid level reward');
+  return newLevel>highestLevel ? 25+Math.round(completedXP/20) : 0;
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550,levelComplete550,allocateReserve550,prepareXPBoot550,levelCoins550};
