@@ -564,3 +564,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: added explicit automatic reward conflict/recovery messages, clears pending journal only on verified already_received status scoped to active account and delivery; blocks same revision repeat (4f1dc68d953b641e97ffeee70053c109c6261dc0). Conflicting local/cloud saves remain untouched. Actual conflict reconciliation remains unresolved and needs tests; feature gate false. Latest retry CI 47828348899 was in progress, earlier superseded runs cancelled. No hosted deployment or LIVE/main changes. Two milestones, six release substeps, three internal tasks remain.
+
+
+07.12.2026 — 7.2 B: added tests for already_received terminal response and recovery_required pending retention (1dd0acd3a606daceadaacfc44a47bf6ba0718dfa). CI status query failed with remote disconnect; latest results unverified. Next verify CI and address unresolved conflict recovery before rollout; gate false. Two milestones, six release substeps, three internal tasks remain. LIVE/main and hosted Supabase unchanged.
