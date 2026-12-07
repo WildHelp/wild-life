@@ -158,7 +158,8 @@ class BootStageTests(unittest.TestCase):
     def test_all_knowledge(self):
         source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
         candidate = stage_all_knowledge(source)
-        self.assertEqual(candidate, stage_knowledge_coin_stats(stage_knowledge_penalty(stage_knowledge_limits(stage_knowledge(source)))))
+        from xp550_stage_boot import stage_knowledge_asset_bonus
+        self.assertEqual(candidate, stage_knowledge_asset_bonus(stage_knowledge_coin_stats(stage_knowledge_penalty(stage_knowledge_limits(stage_knowledge(source))))))
         self.assertEqual(candidate.count("s.stats49.earned+=transition.coins;"), 1)
         self.assertIn("resolveXPAnswer550(s,need(),i+3,-loss508(1))", candidate)
         self.assertIn("round550?.levelAdvanced550", candidate)
@@ -202,8 +203,9 @@ class BootStageTests(unittest.TestCase):
     def test_knowledge_asset_bonus(self):
         from xp550_stage_boot import stage_knowledge_asset_bonus
         source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
-        staged = stage_all_knowledge(source)
+        staged = stage_knowledge_coin_stats(stage_knowledge_penalty(stage_knowledge_limits(stage_knowledge(source))))
         candidate = stage_knowledge_asset_bonus(staged)
+        self.assertEqual(candidate, stage_all_knowledge(source))
         formula = "Math.round(base*(1+(boost4(0)+boost4(4))/100))*(1+lvl508(0)*.02)*(1+eqBonus510(i===0?7:10)/100)*multiplier550(r.mode)"
         self.assertEqual(candidate.count(formula), 1)
         self.assertIn("let total=v+k.frac[i],gain=Math.floor(total+1e-8);k.frac[i]=total-gain", candidate)
