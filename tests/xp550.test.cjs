@@ -201,3 +201,15 @@ test('atomic answer transition credits level reward only once across all five di
     assert.equal(resolveXPAnswer550({...s,highestLevel:2},100,i,5,10).coins,0);
   }
 });
+
+test('cloud restore followed by XP boot preserves legacy and new saves across repeated reloads',()=>{
+  const {prepareXPBoot550}=require('../wild-xp550.js');
+  for(const saved of [oldSave,newSave]){
+    const restored=restore(JSON.stringify(saved),2);
+    const migrated=prepareXPBoot550(JSON.parse(JSON.stringify(restored)),250);
+    assert.deepEqual(migrated.catXP,[12,12,12,12,12]);
+    for(const field of ['level','hero','coins','xp','caseXP','correct']) assert.equal(migrated[field],saved[field]);
+    const reloaded=restore(JSON.stringify(migrated),2);
+    assert.equal(JSON.stringify(prepareXPBoot550(JSON.parse(JSON.stringify(reloaded)),250)),JSON.stringify(migrated));
+  }
+});
