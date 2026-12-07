@@ -152,11 +152,11 @@ jobs:
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/wild-life.jks
           test -s android/app/wild-life.jks
-      - name: Build signed player AAB and APK
+      - name: Build signed player AAB, APK and DEV APK
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: gradle bundlePlayerRelease assemblePlayerRelease
+        run: gradle bundlePlayerRelease assemblePlayerRelease assembleDeveloperRelease
       - name: Verify and stage
         run: |
           mkdir -p play-output
@@ -173,6 +173,15 @@ jobs:
         with:
           name: WILD-LIFE-AUTH-TEST-APK
           path: play-output/WILD-LIFE.apk
+          if-no-files-found: error
+      - name: Verify and stage DEV APK
+        run: |
+          cp android/app/build/outputs/apk/developer/release/app-developer-release.apk play-output/WILD-LIFE-DEV.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs play-output/WILD-LIFE-DEV.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WILD-LIFE-DEV-AUTH-TEST-APK
+          path: play-output/WILD-LIFE-DEV.apk
           if-no-files-found: error
       - name: Clean key
         if: always()
