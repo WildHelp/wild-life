@@ -234,3 +234,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2: staged primary answer transformation in tests/xp550_stage_boot.py (45cac9eccc9f275755085b5cbcddebb969434dfe). Shared resolveXPAnswer550 for correct/wrong answers; preserves reward multipliers, carry, loss, counts and outer wrappers; guards both legacy coin payouts for schema 1. Exact markers taken from actual HTML lines 189,202,258; uniqueness and execution not yet tested. Next add composed regression tests and completed-track guards for knowledge; check transition side effects before activation. Seven milestones remain. Runtime, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2: added primary answer integration regression test to existing CI suite (724d3a3b4d8e7d29f8da592e24dcec897082ac4f). Composes boot/reset/primary transforms against real HTML; checks shared correct/wrong XP, retained counters/double reward multiplier, both legacy payout guards and fail-closed missing/duplicate markers. CI result pending. Next check CI and stage geography/memory completed-track entry/next-round guards. Seven milestones remain; runtime, LIVE/main and Supabase unchanged.
