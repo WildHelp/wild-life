@@ -55,7 +55,7 @@ function apply(storage,account,response){
 function releaseConflict(storage,account,delivery,response){
  const p=read(storage);
  if(!p||p.account!==account||p.delivery!==delivery||!response||
-    response.accountId!==account||response.deliveryId!==delivery||response.status!=='save_conflict')
+    response.accountId!==account||response.deliveryId!==delivery||!['save_conflict','already_received'].includes(response.status))
    throw Error('unconfirmed conflict');
  const raw=storage.getItem(SAVE),current=parse(raw);
  const marker=current.googleRewardPending;
