@@ -654,3 +654,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Owner DEV device test: native splash logo too small (requested fullscreen), 100 coins are tutorial reward, Google entry absent everywhere. Hosted transfers count zero. Root cause: MainActivity explicitly excluded DEV from WildAuth initialization/bridge and approved-start UI injection, and reward/restore callbacks only accepted player URL without ?dev=1. Fixed all three, exact flavor-specific trusted URL retained. New Android CI pending. Actual DEV Google OAuth package/certificate acceptance still unverified. Next fullscreen native splash and regression check; preserve tutorial reward, then test +100 Google separately. Global rollout false, pilot one account, LIVE/main and hosted DB unchanged. Two milestones, six release substeps, one internal 7.2 task remain.
+
+
+07.12.2026 — Android CI 47843306896 success after DEV Google bridge fix. Changed native startup image from fixed 180dp FIT_CENTER to match-parent CENTER_CROP, preserving aspect ratio with edge crop. New Android CI pending. Web loading overlay still needs matching full-screen treatment; then device retest of Google sign-in and separate +100 bonus. Tutorial +100 unchanged. LIVE/main and hosted Supabase unchanged; global switch false, one pilot. Two milestones, six release substeps remain.
