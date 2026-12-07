@@ -1,3 +1,4 @@
+from xp550_stage_boot import stage_reserve, RESERVE_MARKERS
 import unittest
 from pathlib import Path
 from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS, stage_knowledge_answer, KNOWLEDGE_ANSWER_MARKERS
@@ -164,6 +165,25 @@ class BootStageTests(unittest.TestCase):
         self.assertNotIn("авто XP", candidate)
         with self.assertRaises(ValueError):
             stage_all_knowledge(candidate)
+
+    def test_reserve_integration(self):
+        source = (Path(__file__).resolve().parents[1] / "wild-life.html").read_text(encoding="utf-8")
+        staged = stage_primary_answer(stage_resets(stage_boot(source)))
+        candidate = stage_reserve(staged)
+        for old, new in RESERVE_MARKERS:
+            self.assertEqual(candidate.count(new), 1)
+        self.assertIn("allocateReserve550(s,need())", candidate)
+        self.assertIn("Object.assign(s,result.state);return {parts:result.parts,total:result.total}", candidate)
+        self.assertIn("![0,1,2,3,4].some(i=>remaining(i)>1)", candidate)
+        self.assertIn("[0,1,2,3,4].reduce((v,i)=>v+Math.max(0,remaining(i)-1),0)", candidate)
+        with self.assertRaises(ValueError):
+            stage_reserve(candidate)
+        fixture = "\n".join(old for old, new in RESERVE_MARKERS)
+        for old, new in RESERVE_MARKERS:
+            with self.assertRaises(ValueError):
+                stage_reserve(fixture.replace(old, ""))
+            with self.assertRaises(ValueError):
+                stage_reserve(fixture + "\n" + old)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
