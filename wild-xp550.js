@@ -74,4 +74,16 @@ function applyDisciplineXP550(state,total,index,delta) {
   catXP[index]=Math.max(0,Math.min(caps[index],before+delta));
   return {state:{...state,catXP,xp:catXP.reduce((a,b)=>a+b,0)},applied:catXP[index]-before,complete:levelComplete550(catXP,total)};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550,levelComplete550,allocateReserve550,prepareXPBoot550,levelCoins550,applyDisciplineXP550};
+// Shared level transition. Caller supplies the completed level threshold and
+// existing additive ability bonus; do not apply the legacy bonus wrapper again.
+function finishLevel550(state,total,abilityBonus=0) {
+  if(state.xpSchema550!==1||!Number.isSafeInteger(state.level)||state.level<1||!Number.isSafeInteger(state.coins)||state.coins<0||!Number.isFinite(abilityBonus)||abilityBonus<0) throw new RangeError('Invalid level state');
+  if(!levelComplete550(state.catXP,total)) return {state,advanced:false,base:0,bonus:0,coins:0};
+  const level=state.level+1, highest=state.highestLevel??state.level;
+  const base=levelCoins550(total,level,highest);
+  const bonus=Math.round(base*((state.hero===1?15:0)+abilityBonus)/100);
+  const coins=base+bonus;
+  if(!Number.isSafeInteger(state.coins+coins)) throw new RangeError('Invalid coin balance');
+  return {state:{...state,level,highestLevel:Math.max(highest,level),coins:state.coins+coins,catXP:Array(5).fill(0),xp:0,usedLevel:Array(6).fill(0),itemUses:[0,0,0],skipUses:[0,0,0],caseLevel42:level,caseUsed42:0},advanced:true,base,bonus,coins};
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550,levelComplete550,allocateReserve550,prepareXPBoot550,levelCoins550,applyDisciplineXP550,finishLevel550};
