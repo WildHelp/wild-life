@@ -480,3 +480,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: staged private Google reward cloud-save transfer SQL (fcf8f2e274891295322e9eaf47b6932aa7649ada). Fixed 100 debit, wallet/save locks, expected save revision, one transfer receipt per user, retry without second debit, validated integer coins. This only guarantees one server transfer; existing untrusted local saves and manual rollback can still replay/erase local gameplay value. Do not expose/deploy or claim full protection. Next add isolated SQL tests for atomicity, revision conflict and retry, then decide client rollback handling. Six substeps and two milestones remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — checklist 7.2: added isolated SQL transfer regression using actual reward and cloud-save definitions (c2656374db2712a2b0beb640315db9cf10123f1b), testing auth/private access, missing claim, revision conflict, preservation of existing coins/level, atomic debit, retry and cross-account isolation. CI trigger extended to reward/save SQL. Tests pending; server transfer does not solve arbitrary local backup replay. No deployment or client activation. Two milestones, six substeps remain. Next verify CI and address rollback limitation. LIVE/main and hosted Supabase unchanged.
