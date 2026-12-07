@@ -618,3 +618,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47836081687 success (reward UI and signed APK/AAB). B: resume pending journal before lineage attachment, cleanup matching lineage on already_received, added two regressions. CI pending. Server recovery_required remains a blocker if cloud revision has changed; feature disabled until rollout tests. Two main milestones, six release substeps, two internal tasks remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — CI 47836814422 passed reward UI and signed build. B: private SQL candidate now persists original request revision and delivered payload on transfer receipt, replays only matching operation/payload/revision without touching current cloud or wallet; legacy receipts without snapshots fail closed. Regression updated for later cloud revision and wrong original revision. Isolated SQL CI pending. No hosted migration or LIVE/main changes. Two milestones, six release substeps, two internal tasks remain; B may close after integrated checks, D rollout pending.
