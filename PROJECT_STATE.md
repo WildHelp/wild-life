@@ -543,3 +543,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — revised 7.2 B: connected native automatic reward transport to a separate disabled WebView bridge (95823830c2d980aa091461daaf90e2e590557443), automaticRewardAvailable/requestAutomaticReward, exact local game URL checks before request and callback, quoted JSON response. Manual transfer gate unchanged. Next integrate journal into live game state and package scripts, guard pending request and account change; verify CI. Native and journal test CI pending. Two milestones, six substeps, three internal tasks remain. No activation, hosted Supabase or LIVE/main changes.
+
+
+07.12.2026 — 7.2 B: staged gated automatic reward orchestration in wild-account550.js (b569a1a9a6e7021f59dd1d63d4772ab318b786ff): waits for hero, stable account and exact saved state, durable journal request, scoped callback, validated local application and live balance update. Gate false; journal asset not packaged yet. Remaining B: package asset, verify actual save/render lifecycle and retry/conflict recovery (current session attempts limited, pending journal retained), run integration tests. No hosted deployment or LIVE/main changes. Two milestones, six release substeps, three internal tasks remain.
