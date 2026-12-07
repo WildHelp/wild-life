@@ -285,6 +285,17 @@ assert.equal(fractions.loss4,0);
         with self.assertRaises(ValueError):
             stage_gameplay_pair(main, staged_knowledge)
 
+    def test_knowledge_help(self):
+        from xp550_stage_knowledge import stage_knowledge_help
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        staged = stage_all_knowledge(source)
+        candidate = stage_knowledge_help(staged)
+        self.assertNotIn("Додаткові дисципліни поповнюють резерв XP.", candidate)
+        self.assertEqual(candidate.count("Усі п’ять дисциплін обов’язкові. XP за відповіді зараховується до відповідної шкали."), 1)
+        for invalid in ("", staged+staged, candidate):
+            with self.assertRaises(ValueError):
+                stage_knowledge_help(invalid)
+
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
         for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
