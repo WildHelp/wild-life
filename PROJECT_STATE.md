@@ -231,3 +231,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2: run 47798574250/job 146558471351 verified: integration preflight passed, 7 staged Python tests passed, 17 Node XP tests passed (0 failures), Megan 3 scenarios passed. Signed Android build blocked at mapPlayerReleaseSourceSetPaths by Maven Central HTTP 429 for Kotlin/coroutines dependencies. Auto-XP marker fix verified; no runtime activation. Next align primary answers and completed-track guards; defer full Android rebuild until integration ready. Seven milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2: staged primary answer transformation in tests/xp550_stage_boot.py (45cac9eccc9f275755085b5cbcddebb969434dfe). Shared resolveXPAnswer550 for correct/wrong answers; preserves reward multipliers, carry, loss, counts and outer wrappers; guards both legacy coin payouts for schema 1. Exact markers taken from actual HTML lines 189,202,258; uniqueness and execution not yet tested. Next add composed regression tests and completed-track guards for knowledge; check transition side effects before activation. Seven milestones remain. Runtime, LIVE/main and Supabase unchanged.
