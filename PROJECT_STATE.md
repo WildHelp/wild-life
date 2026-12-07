@@ -279,3 +279,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 5 started: audited primary answer4 and knowledge extraAnswer550 bonus paths. General life asset XP bonuses boost4(0)+boost4(4) were absent in geography/memory; specialist equipment, ability, streak, temporary effect and fractional carry already exist. Added isolated stage_knowledge_asset_bonus in tests/xp550_stage_boot.py (8d57c2f27df0c18ad5d927e2c3645fe9bff1da0b), using same base rounding as primary answer4, preserving specialist multipliers and carry. Candidate not composed, tested or activated. Next add regression tests, verify rounding and hero/financial bonus parity, then compose candidate. Four milestones remain; LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 5: added composed marker regression test test_knowledge_asset_bonus to existing CI suite tests/test_xp550_stage_boot.py (0907b69b4e6e021c6db9affedded7fc5dd67e51c). Checks actual knowledge source formula, fractional carry, consumption/streak calls, level reward and penalty transition, rejects missing/duplicate/already transformed markers. This is structural coverage, not numeric/runtime validation. CI pending. Next verify CI, test numeric rounding and audit hero/financial bonus parity before composing candidate. Four milestones remain. Runtime, LIVE/main and Supabase unchanged.
