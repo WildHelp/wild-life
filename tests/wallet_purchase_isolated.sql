@@ -425,7 +425,10 @@ begin
  if (select balance from public.wild_wallets where user_id=u) is distinct from 0::bigint or (select revision from wild_internal.game_saves where user_id=u) is distinct from 2::bigint then raise exception 'Retry mutated reward state'; end if;
  perform wild_internal.put_game_save(2,changed);
  r:=wild_internal.auto_google_reward_candidate(op,0,original);
- if r->>'status' is distinct from 'recovery_required' then raise exception 'Outdated receipt replay accepted'; end if;
+ if r->>'status' is distinct from 'delivered' or (r->>'replayed')::boolean is distinct from true or (r->>'revision')::bigint is distinct from 2 or r->'payload' is distinct from expected then raise exception 'Immutable receipt replay failed: %',r; end if;
+ if (select revision from wild_internal.game_saves where user_id=u) is distinct from 3::bigint or (select payload from wild_internal.game_saves where user_id=u) is distinct from changed or (select balance from public.wild_wallets where user_id=u) is distinct from 0::bigint then raise exception 'Receipt replay mutated current cloud or wallet'; end if;
+ r:=wild_internal.auto_google_reward_candidate(op,1,original);
+ if r->>'status' is distinct from 'recovery_required' then raise exception 'Wrong original revision accepted'; end if;
  perform set_config('request.jwt.claim.sub',v::text,true);
  perform wild_internal.claim_google_login_reward();
  perform wild_internal.put_game_save(0,original);
