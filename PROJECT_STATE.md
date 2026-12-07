@@ -573,3 +573,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 C: added visual balance count-up from confirmed balance minus 100 to confirmed balance over 900 ms (e9264ebd459982e8918fadb30f6d1c2da4995915), reduced-motion fallback and cancellation on dialog close. Animation never writes coins; caller passes validated saved balance. Gold dialog CI 47829281202 was pending at check; new animation needs presentation tests. B conflict recovery still outstanding; C started; D rollout pending. Two milestones, six release substeps, three internal tasks remain. Gate false, LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — 7.2 C: added four presentation tests (56fdf3c358c2a017c88e844a4ff621d953cf76da) for exact balance count-up, invalid/duplicate popup guard, reduced motion and dismissal/cancellation, included in Android CI. Latest animation build was pending before new commits; presentation tests not yet confirmed. B conflict reconciliation and D rollout remain outstanding. Two milestones, six release substeps, three internal tasks remain. Native gate false, LIVE/main and hosted Supabase unchanged.
