@@ -561,3 +561,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: added deterministic retry tests (e01b24920cf8045e3101a04252e4b63abfb69566): exact same durable operation, delays 2/4/8 seconds, max three retries, no premature balance change, successful retry credits once. CI pending. Next inspect conflict/recovery and actual game save lifecycle. Feature gate false, hosted Supabase and LIVE/main unchanged. Two milestones, six release substeps, three internal tasks remain.
+
+
+07.12.2026 — 7.2 B: added explicit automatic reward conflict/recovery messages, clears pending journal only on verified already_received status scoped to active account and delivery; blocks same revision repeat (4f1dc68d953b641e97ffeee70053c109c6261dc0). Conflicting local/cloud saves remain untouched. Actual conflict reconciliation remains unresolved and needs tests; feature gate false. Latest retry CI 47828348899 was in progress, earlier superseded runs cancelled. No hosted deployment or LIVE/main changes. Two milestones, six release substeps, three internal tasks remain.
