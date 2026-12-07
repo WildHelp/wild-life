@@ -88,9 +88,12 @@
     const integer=n=>Number.isSafeInteger(n)&&n>=0;
     if(!data||typeof data!=='object'||Array.isArray(data)||!integer(data.hero)||data.hero>5||
        !integer(data.level)||data.level<1||data.level!==level) throw new Error('core');
-    if(data.v2!==true||!['catXP','counts','specialAt'].every(k=>Array.isArray(data[k])&&data[k].length===3&&data[k].every(integer))) throw new Error('progress');
+    const schema=data.xpSchema550;
+    if(schema!==undefined&&schema!==null&&schema!==0&&schema!==1) throw new Error('XP schema');
+    const xpTracks=schema===1?5:3;
+    if(data.v2!==true||!Array.isArray(data.catXP)||data.catXP.length!==xpTracks||!data.catXP.every(integer)||!['counts','specialAt'].every(k=>Array.isArray(data[k])&&data[k].length===3&&data[k].every(integer))) throw new Error('progress');
     if(!integer(data.coins)||!integer(data.xp)||!integer(data.correct)) throw new Error('numbers');
-    // Additional disciplines are separate from the three required XP tracks.
+    // Knowledge statistics retain their separate two-discipline structure.
     if(data.knowledge550!==undefined){
       const k=data.knowledge550;
       if(!k||typeof k!=='object'||Array.isArray(k))throw new Error('knowledge');
