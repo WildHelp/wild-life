@@ -684,3 +684,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47853557477 failed asset staging assertion. Removed duplicate wlLoadTrack550 transformation from google-auth-test workflow; retained single existing i-based gold/red indicator, actual readiness/error flags and reduced-motion behavior. New CI pending. Native indicator pending; device validation and Google login still pending. LIVE/main and Supabase unchanged. Two milestones, six release substeps remain.
+
+
+07.12.2026 — CI 47854219454 success after removing duplicate web boot transformations. Added native Android indeterminate horizontal progress indicator with gold frame and red tint, accessible loading description; native overlay still removed by existing trusted web painted handshake. No fake percent. Native bar layout/animation and transition require Android device test; new CI pending. LIVE/main and hosted Supabase unchanged. Two milestones, six release substeps remain.
