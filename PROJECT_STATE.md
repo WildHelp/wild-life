@@ -552,3 +552,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: diagnosed failed CI 47826902664 from job logs: Maven Central HTTP 429 on Kotlin dependencies during Gradle resolution, not a reported game compile error. Bridge CI 47827229181 and 47827237197 passed. Reduced redundant DEV builds using paths-ignore for docs/checkpoints and isolated SQL-only changes, plus latest-build concurrency cancellation (001ee260617254b4783d014d1c3499a8edfbe7bd). Latest integrated APK still needs verification; next address reward orchestration lifecycle/retry tests. No feature activation or hosted changes. Two milestones, six substeps, three internal tasks remain; LIVE/main unchanged.
+
+
+07.12.2026 — 7.2 B: added VM integration tests for automatic reward orchestration (afcea186511ba4bbbd3d274ec57d87fea85c8e8b): live coin update, one notification, disabled/guest/busy/no hero, creation of hero, account switch, progress changes and invalid/conflicting responses. Included in DEV CI. Tests pending; next verify actual save lifecycle and pending retry/conflict handling before closing B. Native gate remains false. LIVE/main and hosted Supabase unchanged. Two milestones, six release substeps, three internal tasks remain.
