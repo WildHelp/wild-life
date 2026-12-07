@@ -12,6 +12,22 @@ function begin(storage,account,delivery,revision){
  const raw=storage.getItem(SAVE),data=parse(raw);if(!valid(data))throw Error('hero or balance not ready');
  const p={account,delivery,revision,raw};const encoded=JSON.stringify(p);storage.setItem(KEY,encoded);if(storage.getItem(KEY)!==encoded)throw Error('journal write failed');return p;
 }
+// A lineage marker is created by the game before a fresh automatic request.
+function recoverProgress(storage,account,response){
+ const p=read(storage);
+ if(recoveryState(storage,account,response)!=='conflict')throw Error('not a verified conflict');
+ const current=parse(storage.getItem(SAVE)),original=parse(p.raw);
+ const lineage=current.googleRewardPending,prior=original.googleRewardPending;
+ if(!lineage||!prior||lineage.account!==account||lineage.delivery!==p.delivery||
+    !equal(lineage,prior)||!valid(current)||current[MARK]&&current[MARK].account===account)
+   throw Error('unverified local lineage');
+ const next={...current,coins:current.coins+100,[MARK]:{account,delivery:p.delivery}};
+ const encoded=JSON.stringify(next);
+ storage.setItem(SAVE,encoded);
+ if(storage.getItem(SAVE)!==encoded)throw Error('save write failed');
+ storage.removeItem(KEY);
+ return {applied:true,recovered:true,save:next};
+}
 function apply(storage,account,response){
  const p=read(storage);if(!p||p.account!==account)throw Error('account changed');
  if(!response||response.status!=='delivered'||!Number.isSafeInteger(response.revision)||response.revision!==(p.revision===0?2:p.revision+1))throw Error('invalid receipt');
