@@ -582,3 +582,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: implemented release of a pending operation only after matching account/delivery and explicit server save_conflict (pre-transfer), suppresses retry until cloud revision changes; added regression. Does not overwrite local/cloud progress or release uncertain committed receipts. Post-transfer recovery still outstanding. CI pending. Two main milestones, six release substeps, two internal tasks remain (B,D). Gate false; hosted Supabase and LIVE/main unchanged.
+
+
+07.12.2026 — 7.2 B: local journal recognizes matching committed receipt even after later gameplay following interrupted journal cleanup (a1d39a02c92ddd9ac04f32cc71d1b8203c97c807). Retains current coins/XP and never recredits. Added regression. Does not resolve server-committed but locally unapplied receipt with divergent progress; requires separate safe recovery or explicit conflict UX. CI pending, gate false. Two milestones, six release substeps, two internal tasks remain. No hosted deployment or LIVE/main changes.
