@@ -44,5 +44,19 @@ function releaseConflict(storage,account,delivery,response){
  if(read(storage)!==null)throw Error('journal cleanup failed');
  return true;
 }
-return {begin,apply,read,releaseConflict};
+// Recover a confirmed receipt only against the unchanged original save or a
+// save already carrying its marker. Never infer nonpayment from missing markers.
+function recoveryState(storage,account,response){
+ const p=read(storage);
+ if(!p||p.account!==account||!response||response.accountId!==account||
+    response.deliveryId!==p.delivery||response.status!=='delivered'||
+    response.revision!==(p.revision===0?2:p.revision+1))return 'unverified';
+ const before=parse(p.raw);
+ if(!valid(before)||!equal({...before,coins:before.coins+100},response.payload))return 'unverified';
+ const raw=storage.getItem(SAVE),current=parse(raw),mark=current[MARK];
+ if(mark&&mark.account===account&&mark.delivery===p.delivery)return 'committed';
+ if(raw===p.raw)return 'ready';
+ return 'conflict';
+}
+return {begin,apply,read,releaseConflict,recoveryState};
 });
