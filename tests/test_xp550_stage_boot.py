@@ -215,6 +215,27 @@ class BootStageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 stage_knowledge_asset_bonus(invalid)
 
+    def test_knowledge_asset_bonus_numeric(self):
+        import subprocess
+        import json
+        from xp550_stage_boot import stage_knowledge_asset_bonus
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        candidate = stage_knowledge_asset_bonus(source)
+        expression = candidate.split("if(ok){let v=", 1)[1].split(";r.base=base", 1)[0]
+        script = """
+const assert=require('node:assert/strict');
+const calc=new Function('base','boost4','lvl508','eqBonus510','i','multiplier550','r','return '+process.argv[1]);
+let count=0;
+for(const i of [0,1]) for(const a of [0,5,10,20]) for(const b of [0,10,25]) for(const ability of [0,5]) for(const equip of [0,20]) for(const mult of [1,2,3]){
+ const actual=calc(5,j=>j===0?a:b,()=>ability,j=>{assert.equal(j,i===0?7:10);return equip},i,m=>{assert.equal(m,i+3);return mult},{mode:i+3});
+ const expected=Math.floor(5*(100+a+b)/100+0.5)*(1+ability/50)*(1+equip/100)*mult;
+ assert.ok(Math.abs(actual-expected)<1e-9);
+ count++;
+}
+assert.equal(count,288);
+"""
+        subprocess.run(["node", "-e", script, expression], check=True)
+
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
         for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
