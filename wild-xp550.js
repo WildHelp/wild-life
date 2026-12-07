@@ -65,4 +65,13 @@ function levelCoins550(completedXP,newLevel,highestLevel) {
   if (!Number.isSafeInteger(completedXP)||completedXP<=0||!Number.isSafeInteger(newLevel)||newLevel<2||!Number.isSafeInteger(highestLevel)||highestLevel<1) throw new RangeError('Invalid level reward');
   return newLevel>highestLevel ? 25+Math.round(completedXP/20) : 0;
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550,levelComplete550,allocateReserve550,prepareXPBoot550,levelCoins550};
+// Apply a signed discipline XP change without side effects or premature level-up.
+// Existing gameplay wrappers remain responsible for bonuses, statistics and rewards.
+function applyDisciplineXP550(state,total,index,delta) {
+  const caps=validProgress550(state.catXP,total);
+  if(state.xpSchema550!==1||!Number.isInteger(index)||index<0||index>=5||!Number.isSafeInteger(delta)) throw new RangeError('Invalid discipline change');
+  const catXP=state.catXP.slice(),before=catXP[index];
+  catXP[index]=Math.max(0,Math.min(caps[index],before+delta));
+  return {state:{...state,catXP,xp:catXP.reduce((a,b)=>a+b,0)},applied:catXP[index]-before,complete:levelComplete550(catXP,total)};
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550,levelComplete550,allocateReserve550,prepareXPBoot550,levelCoins550,applyDisciplineXP550};
