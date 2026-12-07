@@ -73,4 +73,30 @@ begin
 end;
 $auto$;
 revoke all on function wild_internal.auto_google_reward_candidate(uuid,bigint,jsonb) from public,anon,authenticated;
--- No public RPC until automatic client delivery and recovery are tested.
+-- RPC remains disabled by default.
+
+-- Controlled rollout: default deny, administrator may enable all accounts after acceptance.
+create table if not exists wild_internal.google_reward_auto_rollout (
+ singleton boolean primary key default true check(singleton),
+ enabled boolean not null default false
+);
+alter table wild_internal.google_reward_auto_rollout enable row level security;
+revoke all on wild_internal.google_reward_auto_rollout from public,anon,authenticated;
+insert into wild_internal.google_reward_auto_rollout(singleton,enabled) values(true,false) on conflict(singleton) do nothing;
+create or replace function wild_internal.auto_google_reward_rollout(p_delivery uuid,p_expected_revision bigint,p_payload jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $rollout$
+begin
+ if auth.uid() is null or not exists(select 1 from wild_internal.google_reward_auto_rollout where singleton and enabled) then
+   raise exception 'Automatic reward unavailable' using errcode='42501';
+ end if;
+ return wild_internal.auto_google_reward_candidate(p_delivery,p_expected_revision,p_payload);
+end;
+$rollout$;
+revoke all on function wild_internal.auto_google_reward_rollout(uuid,bigint,jsonb) from public,anon,authenticated;
+grant execute on function wild_internal.auto_google_reward_rollout(uuid,bigint,jsonb) to authenticated;
+create or replace function public.wild_auto_google_reward(p_delivery uuid,p_expected_revision bigint,p_payload jsonb)
+returns jsonb language sql security invoker set search_path = '' as $rollout$
+ select wild_internal.auto_google_reward_rollout(p_delivery,p_expected_revision,p_payload);
+$rollout$;
+revoke all on function public.wild_auto_google_reward(uuid,bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.wild_auto_google_reward(uuid,bigint,jsonb) to authenticated;
