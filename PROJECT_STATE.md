@@ -426,3 +426,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: extended isolated SQL regression (52eb7de02216d731830affb5804dca0585cc5037) for atomic permanent item debit/ownership, duplicate purchase rejection, idempotent retry, recovery, cross-account isolation and no ownership from receipt-only products. Fixture explicitly names catalog columns and cleans test entitlement before concurrency fixture reset. CI pending; no actual items enabled, no client integration or deployment. Next verify CI and inspect actual permanent item catalog and sale restrictions before mapping. LIVE/main and hosted Supabase unchanged. Two milestones remain.
+
+
+07.12.2026 — milestone 7: permanent ownership regression CI run 47818529837 for commit 52eb7de02216d731830affb5804dca0585cc5037 completed/success. Isolated SQL fixture covers debit/ownership, duplicate rejection, retry invariance, recovery and account isolation. Android run 47818529559 still in progress. Next inspect actual shop permanent item identifiers, prices, sale and upgrade behavior before mapping; no real catalog products enabled, client integration or deployment. LIVE/main and hosted Supabase unchanged. Two milestones remain.
