@@ -666,3 +666,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Owner retest: Google account chooser opens but sign-in fails; reward unverified, portrait splash crops title. Added safe diagnostic categories: Google credential exception class, Supabase HTTP status, session exchange/storage exception class. No token/raw exception messages exposed. Root cause not yet established. New Android CI pending. Need portrait-specific artwork and verify DEV OAuth registration or use player-package controlled pilot. LIVE/main and Supabase unchanged; two milestones, six release substeps remain.
+
+
+07.12.2026 — Diagnostic Android CI 47846584774 failed at dependency resolution (Maven Central HTTP 429 for Kotlin and coroutines). No source compilation failure established. Requested retry of failed job; no gameplay edits, no new APK yet. Auth root cause still unconfirmed; portrait splash pending. LIVE/main and Supabase unchanged. Two milestones, six release substeps remain.
