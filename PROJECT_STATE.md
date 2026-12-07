@@ -456,3 +456,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: added reciprocal cross-ledger operation-ID guard to wallet purchase candidate (995c959081191381befc8cff02167ca60387cfa1). Both operation types lock the same wallet row; optional equipment table check preserves standalone wallet fixture. Not tested yet. Next add isolated equipment SQL regression covering both conflict directions, sale/upgrade/retry and stale revisions. No hosted Supabase deployment, client activation or LIVE/main changes. Two milestones remain.
+
+
+07.12.2026 — milestone 7: extended disposable wallet SQL fixture with equipment candidate and regression checks for cross-ledger conflicts in both directions, upgrade and sale amounts, retries, stale revision, equipped-sale rejection, sale tombstone, private execution and cross-account mutation (891965adf38f6608136d7980e85ceecab0759584). CI pending; next verify result and add remaining recovery/insufficient-funds coverage. No deployment or runtime activation; LIVE/main and hosted Supabase unchanged. Two milestones remain.
