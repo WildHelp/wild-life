@@ -273,3 +273,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 4: run 47802310190/job 146571240886 confirmed successful integration markers, five-discipline XP suite including 120-combination reward regression, Megan and asset preparation. Signed APK/AAB build still in progress. Next audit staged level reward wrapper composition and close milestone 4 only after verification. Five milestones remain. Runtime not activated; LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 4 staged-complete: run 47802310190 completed/success including signed APK/AAB. Reviewed staged primary and knowledge answer transformations: both call resolveXPAnswer550 with boost4(5), legacy duplicate payout wrappers guarded by schema, knowledge earnings recorded from transition.coins. Runtime activation and full end-to-end reward/statistics verification deferred to milestone 7. Next milestone 5: audit and integrate hero, clothing, item and ability bonuses with five-track XP without changing approved balance. Four of eight main milestones remain. LIVE/main and Supabase unchanged.
