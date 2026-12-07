@@ -621,3 +621,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47836814422 passed reward UI and signed build. B: private SQL candidate now persists original request revision and delivered payload on transfer receipt, replays only matching operation/payload/revision without touching current cloud or wallet; legacy receipts without snapshots fail closed. Regression updated for later cloud revision and wrong original revision. Isolated SQL CI pending. No hosted migration or LIVE/main changes. Two milestones, six release substeps, two internal tasks remain; B may close after integrated checks, D rollout pending.
+
+
+07.12.2026 — CI 47837620225 job 146692602180 isolated wallet SQL tests success, including immutable receipt replay after later cloud revision. B completed at isolated server/client regression level; D rollout and real end-to-end acceptance remain. Three of four 7.2 internal tasks completed. Two main milestones, six release substeps, one 7.2 internal task remains. Feature gate false; no hosted Supabase migration or LIVE/main change. Next prepare controlled deployment manifest and authenticated public wrapper with default-deny rollout, verify full combined build before activation. Offline save rollback is not fully tamper-proof; paid purchases remain separate.
