@@ -516,3 +516,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: added isolated reward pilot tests (ef0dc5ceb73e0eed2b9b4c203789cdf36ada040a) using SET LOCAL ROLE authenticated, checking default denial, enrolled account success/retry, cross-account denial, anon permissions, hidden allowlist and exact resulting balance/save. Added pilot SQL CI trigger. Tests pending; native gate false and hosted database untouched. Next verify CI. Six substeps and two milestones remain; LIVE/main unchanged.
+
+
+07.12.2026 — checklist 7.2: pilot role regression CI 47824889420 and 47824897744 completed/success; default denial, authenticated allowlist, successful transfer/retry, cross-account denial and resulting wallet/save verified in disposable PostgreSQL. Prior Android CI 47824687793 and 47824293909 succeeded. Latest Android CI pending. Implementation and isolated tests complete, but 7.2 is blocked on deployment to an isolated DEV backend or explicit authorization to stage the gated RPC on the sole shared hosted project and enroll a verified test account. Native feature gate remains false. Do not continue adding redundant SQL tests or claim real activation. Next resolve deployment boundary and build a testable client; local rollback limitation still applies. Six substeps and two main milestones remain. LIVE/main and hosted Supabase unchanged.
