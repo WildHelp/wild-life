@@ -23,6 +23,76 @@ import android.graphics.Color;
 public class MainActivity extends Activity implements SensorEventListener {
 
     private WebView game;
+    private android.speech.tts.TextToSpeech meganSpeech;
+    private volatile boolean meganSpeechReady;
+    private String meganRequest;
+    private boolean meganPaused;
+
+    private void initMeganSpeech() {
+        try {
+            meganSpeech = new android.speech.tts.TextToSpeech(this, status -> runOnUiThread(() -> {
+                if (meganSpeech == null || status != android.speech.tts.TextToSpeech.SUCCESS) return;
+                try {
+                    java.util.Set<android.speech.tts.Voice> voices = meganSpeech.getVoices();
+                    if (voices == null) return;
+                    for (android.speech.tts.Voice voice : voices) {
+                        if ("uk".equals(voice.getLocale().getLanguage()) && !voice.isNetworkConnectionRequired()
+                            && !voice.getFeatures().contains(android.speech.tts.TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+                            && meganSpeech.setVoice(voice) == android.speech.tts.TextToSpeech.SUCCESS) {
+                            meganSpeechReady = true;
+                            break;
+                        }
+                    }
+                    meganSpeech.setOnUtteranceProgressListener(new android.speech.tts.UtteranceProgressListener() {
+                        @Override public void onStart(String id) {}
+                        @Override public void onDone(String id) { runOnUiThread(() -> finishMeganSpeech(id)); }
+                        @Override public void onError(String id) { runOnUiThread(() -> finishMeganSpeech(id)); }
+                        @Override public void onStop(String id, boolean interrupted) { runOnUiThread(() -> finishMeganSpeech(id)); }
+                    });
+                } catch (RuntimeException ignored) { meganSpeechReady = false; }
+            }));
+        } catch (RuntimeException ignored) { meganSpeechReady = false; }
+    }
+
+    private void finishMeganSpeech(String id) {
+        if (!id.equals(meganRequest)) return;
+        meganRequest = null;
+        if (game != null && game.getUrl() != null &&
+            (game.getUrl().equals("file:///android_asset/wild-life.html") ||
+             game.getUrl().equals("file:///android_asset/wild-life.html?dev=1"))) {
+            game.evaluateJavascript("if(window.wildMeganSpeechDone550)window.wildMeganSpeechDone550("
+                + org.json.JSONObject.quote(id) + ");", null);
+        }
+    }
+
+    private void stopMeganSpeech() {
+        meganRequest = null;
+        if (meganSpeech != null) meganSpeech.stop();
+    }
+
+    public class MeganBridge {
+        @JavascriptInterface public boolean available() { return meganSpeechReady; }
+        @JavascriptInterface public void greet(String id, String name, float volume) {
+            if (id == null || !id.matches("[0-9]{1,12}") || name == null || name.trim().isEmpty()
+                || name.length() > 100) return;
+            runOnUiThread(() -> {
+                stopMeganSpeech();
+                meganRequest = id;
+                if (!meganSpeechReady || meganPaused || meganSpeech == null) {
+                    finishMeganSpeech(id); return;
+                }
+                Bundle params = new Bundle();
+                params.putFloat(android.speech.tts.TextToSpeech.Engine.KEY_PARAM_VOLUME,
+                    Math.max(0f, Math.min(1f, volume)));
+                try {
+                    int result = meganSpeech.speak("Вітаю, " + name.trim() + "!",
+                        android.speech.tts.TextToSpeech.QUEUE_FLUSH, params, id);
+                    if (result != android.speech.tts.TextToSpeech.SUCCESS) finishMeganSpeech(id);
+                } catch (RuntimeException ignored) { finishMeganSpeech(id); }
+            });
+        }
+        @JavascriptInterface public void stop() { runOnUiThread(() -> stopMeganSpeech()); }
+    }
     private WildAuth auth;
     private SensorManager sensors;
     private Sensor counter;
@@ -119,7 +189,16 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     @Override protected void onResume() {
         super.onResume();
+        meganPaused = false;
         if (sensors != null) startCounter();
+    }
+
+    @Override protected void onPause() {
+        meganPaused = true;
+        String id = meganRequest;
+        stopMeganSpeech();
+        if (id != null) { meganRequest = id; finishMeganSpeech(id); }
+        super.onPause();
     }
 
     @Override
@@ -197,6 +276,8 @@ public class MainActivity extends Activity implements SensorEventListener {
             }
         });
         game.addJavascriptInterface(new StepBridge(), "WildSteps");
+        game.addJavascriptInterface(new MeganBridge(), "WildMeganSpeech");
+        initMeganSpeech();
 
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(game, new android.widget.FrameLayout.LayoutParams(-1, -1));
@@ -221,8 +302,12 @@ public class MainActivity extends Activity implements SensorEventListener {
             registered = false;
         }
         if (auth != null) auth.close();
+        meganSpeechReady = false;
+        stopMeganSpeech();
+        if (meganSpeech != null) { meganSpeech.shutdown(); meganSpeech = null; }
         if (game != null) {
             game.removeJavascriptInterface("WildSteps");
+            game.removeJavascriptInterface("WildMeganSpeech");
             game.removeJavascriptInterface("WildAccount");
             game.destroy();
             game = null;
