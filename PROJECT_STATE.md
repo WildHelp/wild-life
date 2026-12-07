@@ -603,3 +603,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: staged recoverProgress journal operation (6139b1ffeb8254c095b07ba475c9f99cb2f0824f) and tests: only confirmed original receipt plus matching pending lineage in original/current local save permits adding 100 to later current progress; missing lineage rejected, no repeat credit. Not yet connected to game (must persist lineage before fresh request and preserve through saves; existing cloud conflict remains guarded). Local markers not authoritative anti-tamper. CI pending. Two milestones, six release substeps, two internal tasks remain. Gate false; hosted Supabase and LIVE/main unchanged.
+
+
+07.12.2026 — CI 47832473463 failed at reward tests, job 146674660613: recoverProgress existed but was missing from public journal exports. Added export; retest required. Lineage UI integration not yet confirmed. Two milestones, six release substeps, two internal tasks remain. No LIVE/main or hosted Supabase changes.
