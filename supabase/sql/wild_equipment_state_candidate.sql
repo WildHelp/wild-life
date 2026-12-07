@@ -34,3 +34,76 @@ returns bigint language sql immutable strict set search_path = '' as $price$
  end;
 $price$;
 revoke all on function wild_internal.equipment_sale_price(integer,integer), wild_internal.equipment_upgrade_price(integer,integer) from public, anon, authenticated;
+
+-- Trusted catalog slot mapping; NULL means not yet classified as equipment.
+alter table wild_internal.wallet_products add column if not exists equipment_slot integer check (equipment_slot between 0 and 6);
+create table if not exists wild_internal.equipment_operations (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ operation_id uuid not null,
+ instance_id uuid not null,
+ action text not null check (action in ('sell','upgrade')),
+ expected_revision bigint not null check (expected_revision >= 0),
+ coin_delta bigint not null,
+ result_revision bigint not null,
+ result_level integer not null,
+ primary key(user_id,operation_id),
+ foreign key(user_id,instance_id) references wild_internal.equipment_instances(user_id,instance_id)
+);
+alter table wild_internal.equipment_operations enable row level security;
+revoke all on wild_internal.equipment_operations from public, anon, authenticated;
+create or replace function wild_internal.mutate_equipment(p_operation uuid,p_instance uuid,p_action text,p_revision bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $mutate$
+declare
+ v_user uuid := auth.uid();
+ v_balance bigint;
+ v_item wild_internal.equipment_instances%rowtype;
+ v_op wild_internal.equipment_operations%rowtype;
+ v_slot integer;
+ v_delta bigint;
+begin
+ if v_user is null or p_operation is null or p_instance is null or p_action is null
+    or p_action not in ('sell','upgrade') or p_revision is null or p_revision < 0 then
+   raise exception 'Invalid equipment operation' using errcode='22023';
+ end if;
+ select balance into strict v_balance from public.wild_wallets where user_id=v_user for update;
+ select * into v_op from wild_internal.equipment_operations where user_id=v_user and operation_id=p_operation;
+ if found then
+   if v_op.instance_id <> p_instance or v_op.action <> p_action or v_op.expected_revision <> p_revision then
+     raise exception 'Operation conflict' using errcode='22023';
+   end if;
+   return jsonb_build_object('operation_id',p_operation,'instance_id',p_instance,'coin_delta',v_op.coin_delta,
+     'revision',v_op.result_revision,'level',v_op.result_level,'balance',v_balance,'replayed',true);
+ end if;
+ -- Prevent reuse across purchase and equipment operation namespaces in this direction.
+ if exists(select 1 from wild_internal.wallet_purchases where user_id=v_user and operation_id=p_operation) then
+   raise exception 'Operation conflict' using errcode='22023';
+ end if;
+ select * into strict v_item from wild_internal.equipment_instances
+   where user_id=v_user and instance_id=p_instance for update;
+ if v_item.sold_at is not null or v_item.revision <> p_revision then
+   raise exception 'Stale or sold item' using errcode='22023';
+ end if;
+ select equipment_slot into v_slot from wild_internal.wallet_products where product_id=v_item.product_id for share;
+ if v_slot is null then raise exception 'Unclassified equipment' using errcode='22023'; end if;
+ if p_action='sell' then
+   if v_item.equipped then raise exception 'Equipped item' using errcode='22023'; end if;
+   v_delta:=wild_internal.equipment_sale_price(v_slot,v_item.rarity);
+ else
+   v_delta:=-wild_internal.equipment_upgrade_price(v_item.rarity,v_item.item_level);
+ end if;
+ if v_delta is null or v_balance + v_delta < 0 then
+   raise exception 'Unavailable operation or insufficient balance' using errcode='22023';
+ end if;
+ update public.wild_wallets set balance=balance+v_delta, updated_at=now()
+   where user_id=v_user returning balance into v_balance;
+ update wild_internal.equipment_instances set revision=revision+1,
+   item_level=item_level+case when p_action='upgrade' then 1 else 0 end,
+   sold_at=case when p_action='sell' then now() else sold_at end
+   where user_id=v_user and instance_id=p_instance returning * into v_item;
+ insert into wild_internal.equipment_operations(user_id,operation_id,instance_id,action,expected_revision,coin_delta,result_revision,result_level)
+   values(v_user,p_operation,p_instance,p_action,p_revision,v_delta,v_item.revision,v_item.item_level);
+ return jsonb_build_object('operation_id',p_operation,'instance_id',p_instance,'coin_delta',v_delta,
+   'revision',v_item.revision,'level',v_item.item_level,'balance',v_balance,'replayed',false);
+end;
+$mutate$;
+revoke all on function wild_internal.mutate_equipment(uuid,uuid,text,bigint) from public,anon,authenticated;
