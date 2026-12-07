@@ -11,8 +11,8 @@ def stage_knowledge(source):
     return source
 
 
-from xp550_stage_boot import stage_knowledge_limits, stage_knowledge_penalty, stage_knowledge_coin_stats
+from xp550_stage_boot import stage_knowledge_limits, stage_knowledge_penalty, stage_knowledge_coin_stats, stage_knowledge_asset_bonus
 
 def stage_all_knowledge(source):
     """Compose all five-track knowledge changes exactly once; candidate only."""
-    return stage_knowledge_coin_stats(stage_knowledge_penalty(stage_knowledge_limits(stage_knowledge(source))))
+    return stage_knowledge_asset_bonus(stage_knowledge_coin_stats(stage_knowledge_penalty(stage_knowledge_limits(stage_knowledge(source)))))
