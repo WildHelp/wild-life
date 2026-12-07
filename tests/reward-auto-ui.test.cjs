@@ -8,16 +8,19 @@ function fixture(options={}){
  const map=new Map([['wildlife1',JSON.stringify(save)]]);
  const storage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
  const a={connected:true,busy:false,accountId:'account-a',walletAvailable:true,walletBalance:100,cloudAvailable:true,cloudRevision:0,...options.state};
- const calls=[],notices=[];let renders=0;
+ const calls=[],notices=[],timers=[];let renders=0,now=1000;
  const bridge={automaticRewardAvailable:()=>options.enabled!==false,requestAutomaticReward:(...args)=>calls.push(args)};
  const window={WildRewardJournal:journal,wildShowGoogleReward:n=>notices.push(n)};
- const ctx={bridge,window,s:save,localStorage:storage,SAVE_KEY:'wildlife1',state:()=>a,validRestore:()=>{},crypto:{randomUUID:()=>'00000000-0000-0000-0000-000000000001'},render:()=>renders++};
- const run=vm.runInNewContext(ui.slice(start,end)+'\ntryAutomaticReward',ctx);
+ const ctx={bridge,window,s:save,localStorage:storage,SAVE_KEY:'wildlife1',state:()=>a,validRestore:()=>{},crypto:{randomUUID:()=>'00000000-0000-0000-0000-000000000001'},render:()=>renders++,Date:{now:()=>now},setTimeout:(fn,delay)=>timers.push({fn,delay})};
+ const api=vm.runInNewContext(ui.slice(start,end)+'\n({tryAutomaticReward,scheduleAutomaticRetry})',ctx);
  function reply(extra={}){const p=journal.read(storage);window.wildReceiveAutomaticReward(JSON.stringify({accountId:p.account,deliveryId:p.delivery,status:'delivered',revision:2,payload:{...JSON.parse(p.raw),coins:120},...extra}));}
- return {save,storage,a,calls,notices,run,reply,renders:()=>renders};
+ return {save,storage,a,calls,notices,run:api.tryAutomaticReward,retry:api.scheduleAutomaticRetry,timers,advance:()=>{const t=timers.shift();now+=t.delay;t.fn();},reply,renders:()=>renders};
 }
 test('automatic delivery updates live coins and shows one notification',()=>{const f=fixture();f.run(f.a);assert.equal(f.calls.length,1);f.run(f.a);assert.equal(f.calls.length,1);f.reply();assert.equal(f.save.coins,120);assert.equal(f.save.xp,5);assert.equal(f.renders(),1);assert.deepEqual(f.notices,[100]);f.run(f.a);assert.equal(f.calls.length,1);});
 test('disabled gate, guest, busy, and no hero never request',()=>{for(const opt of [{enabled:false},{state:{connected:false}},{state:{busy:true}},{save:{hero:null}}]){const f=fixture(opt);f.run(f.a);assert.equal(f.calls.length,0);}});
 test('hero creation enables pending first reward',()=>{const f=fixture({save:{hero:null}});f.run(f.a);assert.equal(f.calls.length,0);f.save.hero=0;f.storage.setItem('wildlife1',JSON.stringify(f.save));f.run(f.a);assert.equal(f.calls.length,1);});
 test('account switch or changed live progress blocks response',()=>{for(const mode of ['account','progress']){const f=fixture();f.run(f.a);if(mode==='account')f.a.accountId='account-b';else f.save.xp=6;f.reply();assert.equal(f.save.coins,20);assert.equal(f.notices.length,0);assert.ok(journal.read(f.storage));}});
 test('mismatched operation or conflict never credits coins',()=>{for(const extra of [{deliveryId:'wrong'},{status:'save_conflict'},{payload:{hero:0,level:1,coins:500,xp:5}}]){const f=fixture();f.run(f.a);f.reply(extra);assert.equal(f.save.coins,20);assert.ok(journal.read(f.storage));}});
+
+test('transport retry reuses exact durable operation with bounded backoff',()=>{const f=fixture();f.run(f.a);const first=f.calls[0];for(const delay of [2000,4000,8000]){f.retry();assert.equal(f.timers[0].delay,delay);const count=f.calls.length;f.run(f.a);assert.equal(f.calls.length,count);f.advance();assert.deepEqual(f.calls.at(-1),first);}f.retry();assert.equal(f.timers.length,0);assert.equal(f.calls.length,4);assert.equal(f.save.coins,20);assert.ok(journal.read(f.storage));});
+test('retry after temporary failure applies bonus once',()=>{const f=fixture();f.run(f.a);f.retry();f.advance();assert.deepEqual(f.calls[0],f.calls[1]);f.reply();assert.equal(f.save.coins,120);assert.deepEqual(f.notices,[100]);assert.equal(journal.read(f.storage),null);});
