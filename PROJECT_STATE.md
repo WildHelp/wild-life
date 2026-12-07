@@ -249,3 +249,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2: run 47800249197/job 146564133926 completed/success including Android build. Added composed knowledge penalty regression test (6d3b26027427ba99e322d00ee81d5706c51b3d6f) verifying shared -1 XP base penalty, actual clamped loss feedback, wrong-answer stats, retained streak and item consumption calls, missing/duplicate marker rejection. New CI pending. Next verify test and audit level-up item side effects, then reserve integration. Seven milestones remain; staged runtime not activated, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2: audited knowledge item/streak calls and main answer statistics wrappers. Found missing knowledge level coin earnings accounting; staged stage_knowledge_coin_stats (f6a260ba307653fd2af9522c709bdd89d025efcf) and composed regression test (3b53087acf4d74f6326ae8c12e576f4ba8b6b4ce). Retains existing item consumption and streak ordering, increments stats49.earned by actual transition coins. Penalty CI run 47800525459 was still in progress before test step; new tests not confirmed. Next verify CI and consolidate discipline transformations, then stage reserve integration. Seven milestones remain; runtime not activated, LIVE/main and Supabase unchanged.
