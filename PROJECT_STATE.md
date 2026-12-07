@@ -567,3 +567,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: added tests for already_received terminal response and recovery_required pending retention (1dd0acd3a606daceadaacfc44a47bf6ba0718dfa). CI status query failed with remote disconnect; latest results unverified. Next verify CI and address unresolved conflict recovery before rollout; gate false. Two milestones, six release substeps, three internal tasks remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — 7.2 B latest CI 47828726213 job 146661829580 completed/success, including reward orchestration/retry/conflict tests and signed APK/AAB. B normal-path implementation/tests pass, but conflict reconciliation and live device verification remain rollout blockers; do not claim real activation. Began C gold reward dialog in d507dbdc261187e64cce73c45e5c3fb796dc22b3 (amount guard, duplicate modal guard, animated coin, accessible title, dismiss button, reduced-motion support). Balance animation and presentation tests remain. Gate false, no hosted deployment or LIVE/main changes. Two milestones, six release substeps, three internal tasks remain (B recovery outstanding, C started, D rollout).
