@@ -594,3 +594,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: connected verified recovery classification to receipt callback and blocked manual backup/restore/rollback confirmation while reward journal pending (4bb02b1616f5c9f1afd86ca911cf14579f98d069). Committed marker recovery validates original payload level, not later hero level. Divergent progress remains protected, unresolved recovery needs explicit resolution; do not activate yet. CI pending. Two milestones, six release substeps, two internal tasks remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — CI 47831506701 job 146671333525 completed/success, reward tests and signed APK/AAB passed. Owner requests direct active CI run URL after each change; provide exact run link and avoid pointless polling or cancelling active checks. B divergent server-committed receipt recovery remains unresolved, D rollout pending; C/A completed at automated level. Two main milestones, six release substeps, two internal tasks remain. No feature activation, LIVE/main or hosted Supabase changes.
