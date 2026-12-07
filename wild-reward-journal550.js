@@ -91,5 +91,5 @@ function recoverCurrent(storage,account,response,confirmedRaw){
  storage.removeItem(KEY);
  return {applied:true,recovered:true,save:marked};
 }
-return {begin,apply,read,releaseConflict,recoveryState,recoverCurrent};
+return {begin,apply,read,releaseConflict,recoveryState,recoverCurrent,recoverProgress};
 });
