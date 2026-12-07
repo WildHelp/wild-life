@@ -226,6 +226,11 @@ public class MainActivity extends Activity implements SensorEventListener {
         game.setWebViewClient(new WebViewClient() {
             @Override public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (view == game && url.equals("file:///android_asset/wild-life.html" +
+                        (BuildConfig.DEV_MODE ? "?dev=1" : ""))) {
+                    view.evaluateJavascript("requestAnimationFrame(function(){requestAnimationFrame(function(){if(window.WildStartup)WildStartup.painted()})})", null);
+                }
+
                 if (!BuildConfig.DEV_MODE && view == game && "file:///android_asset/wild-life.html".equals(url)) {
                     view.evaluateJavascript(
                     "(function(){\n" +
@@ -281,6 +286,34 @@ public class MainActivity extends Activity implements SensorEventListener {
 
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(game, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        // Keep native artwork visible until the packaged web page paints its loading screen.
+        android.widget.FrameLayout startup = new android.widget.FrameLayout(this);
+        startup.setBackgroundColor(Color.rgb(16, 11, 17));
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.drawable.wild_icon);
+        logo.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        int size = Math.round(180 * getResources().getDisplayMetrics().density);
+        android.widget.FrameLayout.LayoutParams logoParams =
+            new android.widget.FrameLayout.LayoutParams(size, size, android.view.Gravity.CENTER);
+        startup.addView(logo, logoParams);
+        root.addView(startup, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        game.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void painted() {
+                runOnUiThread(() -> {
+                    if (game == null || game.getUrl() == null ||
+                        !game.getUrl().equals("file:///android_asset/wild-life.html" +
+                            (BuildConfig.DEV_MODE ? "?dev=1" : ""))) return;
+                    if (Build.VERSION.SDK_INT >= 23) {
+                        game.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
+                            @Override public void onComplete(long id) {
+                                root.removeView(startup);
+                            }
+                        });
+                    } else root.removeView(startup);
+                });
+            }
+        }, "WildStartup");
+
         if (!BuildConfig.DEV_MODE) {
             auth = new WildAuth(this, null, () -> {
                 if (game != null) game.evaluateJavascript(
@@ -306,6 +339,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         stopMeganSpeech();
         if (meganSpeech != null) { meganSpeech.shutdown(); meganSpeech = null; }
         if (game != null) {
+            game.removeJavascriptInterface("WildStartup");
             game.removeJavascriptInterface("WildSteps");
             game.removeJavascriptInterface("WildMeganSpeech");
             game.removeJavascriptInterface("WildAccount");
