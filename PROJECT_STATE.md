@@ -477,3 +477,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — checklist 7.2: reviewed existing Google reward SQL and account UI; wrote docs/google-reward-release-scope.md (5298d5aa9fa202d8e8270303da97a9c521d0efda). Existing wallet is already credited once, separate from local coins. No existing sellable product can safely use immutable entitlement model. Narrow server-wallet product would require owner approval; exact main balance credit requires trusted save/economy reconciliation, not a local flag. No runtime change; 7.2 remains in progress. Six substeps, two milestones remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — checklist 7.2: staged private Google reward cloud-save transfer SQL (fcf8f2e274891295322e9eaf47b6932aa7649ada). Fixed 100 debit, wallet/save locks, expected save revision, one transfer receipt per user, retry without second debit, validated integer coins. This only guarantees one server transfer; existing untrusted local saves and manual rollback can still replay/erase local gameplay value. Do not expose/deploy or claim full protection. Next add isolated SQL tests for atomicity, revision conflict and retry, then decide client rollback handling. Six substeps and two milestones remain. LIVE/main and hosted Supabase unchanged.
