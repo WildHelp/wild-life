@@ -459,3 +459,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: extended disposable wallet SQL fixture with equipment candidate and regression checks for cross-ledger conflicts in both directions, upgrade and sale amounts, retries, stale revision, equipped-sale rejection, sale tombstone, private execution and cross-account mutation (891965adf38f6608136d7980e85ceecab0759584). CI pending; next verify result and add remaining recovery/insufficient-funds coverage. No deployment or runtime activation; LIVE/main and hosted Supabase unchanged. Two milestones remain.
+
+
+07.12.2026 — milestone 7: wallet regression CI 47820386287 for equipment test commit 891965adf38f6608136d7980e85ceecab0759584 completed/success; reciprocal guard CI 47820219202 also success. Isolated sequential and concurrent wallet tests plus equipment sale/upgrade, retry, cross-ledger conflicts, stale revision, equipped-sale rejection and cross-account isolation passed. Android run 47820386321 in progress. Next add insufficient-funds/max-level/sold-item rejection and authoritative equipment recovery tests. No client activation, hosted Supabase or LIVE/main changes. Two milestones remain.
