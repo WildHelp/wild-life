@@ -29,6 +29,8 @@ jobs:
         run: node --check wild-xp550.js && node --test tests/xp550.test.cjs
       - name: Test horizontal swipe navigation
         run: node --check wild-swipe550.js && node --test tests/swipe550.test.cjs
+      - name: Test reward transfer UI contract
+        run: node --check wild-account550.js && node --test tests/reward-transfer-ui.test.cjs
       - name: Prepare unified discipline lesson
         run: |
           python3 - <<'PY'
