@@ -161,9 +161,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface public boolean rewardTransferAvailable() {
             return GOOGLE_REWARD_TRANSFER_ENABLED;
         }
-        @JavascriptInterface public void transferGoogleReward(long expectedRevision) {
+        @JavascriptInterface public void transferGoogleReward(long expectedRevision, String localRaw) {
             if (!GOOGLE_REWARD_TRANSFER_ENABLED) return;
-            runOnUiThread(() -> { if (auth != null) auth.transferGoogleReward(expectedRevision); });
+            runOnUiThread(() -> { if (auth != null) auth.transferGoogleReward(expectedRevision,localRaw); });
         }
         @JavascriptInterface public void prepareCloudRestore(long expectedRevision) {
             runOnUiThread(() -> { if (auth != null) auth.prepareCloudRestore(expectedRevision); });
