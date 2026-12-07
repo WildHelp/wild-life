@@ -465,3 +465,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: added isolated equipment limit regression tests (d894435e73f5e0dff3a30660a0383c45f622fed3): insufficient funds, level 5 upgrade rejection, sold item resale/upgrade rejection, and unchanged balance/inventory/ledger on failure. CI pending. Next verify and implement private authoritative active equipment recovery snapshot. No client activation, hosted Supabase or LIVE/main changes. Two milestones remain.
+
+
+07.12.2026 — milestone 7: staged private equipment_recovery_snapshot() (c517f6fb9c4f087b57fe80861e2e6dc57c799f12), account-scoped consistent wallet and active equipment view including instance identity, rarity, level, equipped state and revision; excludes sold tombstones, denies unauthenticated calls and has no client execute grant. Client reconciliation not wired; no actual restore tested. Prior Android run 47820386321 succeeded, latest limit regression 47820692296 was in progress. Next add recovery assertions and ensure equipment SQL changes trigger isolated CI. LIVE/main and hosted Supabase unchanged. Two milestones remain.
