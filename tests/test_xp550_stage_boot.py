@@ -3,7 +3,7 @@ from pathlib import Path
 from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS, stage_knowledge_answer, KNOWLEDGE_ANSWER_MARKERS
 
 from xp550_stage_knowledge import stage_knowledge
-from xp550_stage_boot import stage_primary_answer, PRIMARY_ANSWER_MARKERS
+from xp550_stage_boot import stage_primary_answer, PRIMARY_ANSWER_MARKERS, stage_knowledge_limits, KNOWLEDGE_LIMIT_MARKERS
 
 class BootStageTests(unittest.TestCase):
     def test_actual_source(self):
@@ -102,6 +102,27 @@ class BootStageTests(unittest.TestCase):
                 stage_primary_answer(fixture.replace(old, ""))
             with self.assertRaises(ValueError):
                 stage_primary_answer(fixture + "\n" + old)
+
+    def test_knowledge_limits(self):
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        staged = stage_knowledge(source)
+        candidate = stage_knowledge_limits(staged)
+        for old, new in KNOWLEDGE_LIMIT_MARKERS:
+            self.assertEqual(candidate.count(new), 1)
+        self.assertIn("!remaining(i)", candidate)
+        self.assertIn("!remaining(r.mode)", candidate)
+        self.assertIn("round550?.levelAdvanced550", candidate)
+        self.assertIn("r.levelAdvanced550=transition.advanced", candidate)
+        self.assertIn("go('quizhub544');return", candidate)
+        self.assertIn("r.phase==='result')next550()", candidate)
+        with self.assertRaises(ValueError):
+            stage_knowledge_limits(candidate)
+        fixture = "\n".join(old for old, new in KNOWLEDGE_LIMIT_MARKERS)
+        for old, new in KNOWLEDGE_LIMIT_MARKERS:
+            with self.assertRaises(ValueError):
+                stage_knowledge_limits(fixture.replace(old, ""))
+            with self.assertRaises(ValueError):
+                stage_knowledge_limits(fixture + "\n" + old)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
