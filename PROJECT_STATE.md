@@ -630,3 +630,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — D: CI 47838063985 isolated wallet SQL success. Added public endpoint role regression: anon denied, authenticated cannot enable switch, default-off rejects, enabled authenticated request awards 100, replay unchanged, switch reset. Isolated CI pending. No hosted deployment, native gate false. Two milestones, six release substeps, one 7.2 internal task remain. LIVE/main unchanged.
+
+
+07.12.2026 — D: CI 47838339693 isolated SQL role tests passed. Automatic reward native bridge now enabled only for BuildConfig.DEV_MODE; player gate remains false and hosted RPC not deployed. DEV build/acceptance requires separately controlled server rollout; do not use player APK for bonus test yet. Next verify Android CI and prepare isolated/pilot server deployment plan. Two milestones, six release substeps, one internal task remain. LIVE/main and hosted Supabase unchanged.
