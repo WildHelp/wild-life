@@ -642,3 +642,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — D: hosted schema preflight read-only confirmed required column types, no transfer or rollout tables yet. DEV SQL now includes separate administrator-only automatic pilot allowlist, empty by default, so real-device acceptance need not enable all accounts. Added isolated pilot permission, award, unrelated-account denial and removal tests. New SQL CI pending. No hosted mutations or LIVE/main changes. Two milestones, six release substeps, one internal task remain. Hosted deployment requires explicit LIVE-boundary approval; after CI passes prepare exact deployment and disable procedure. The global switch and player gate stay off during pilot.
+
+
+07.12.2026 — D: CI 47840318648 job 146701942267 isolated SQL tests success, automatic pilot enrollment/denial/removal passed. Added docs/google-reward-rollout.md with deployment order, security preflight, device acceptance and disable procedure. Hosted deployment is the next boundary: owner authorization required because existing LIVE/main and hosted data protection instruction remains in force. No hosted mutations, global switch not deployed, player gate false. Two milestones, six release substeps, one internal task remain.
