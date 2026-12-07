@@ -270,6 +270,7 @@ end $equipment_recovery$;
 
 -- Use actual reward and save definitions with disposable auth identity fixture.
 create table auth.identities(user_id uuid references auth.users(id),provider text not null);
+create table public.wild_purchases(purchase_token text primary key,user_id uuid not null references auth.users(id),coins integer not null check(coins>0));
 \ir ../supabase/sql/wild_google_login_reward.sql
 \ir ../supabase/sql/wild_cloud_save.sql
 \ir ../supabase/sql/wild_google_reward_transfer_candidate.sql
@@ -304,6 +305,16 @@ begin
   if sqlerrm <> 'Save conflict' then raise; end if;
  end;
  if (select balance from public.wild_wallets where user_id=u) is distinct from 237::bigint then raise exception 'Conflict debited wallet'; end if;
+ -- A paid balance must remain intact; reject if the reserve cannot be covered.
+ insert into public.wild_purchases values('fixture-paid',u,138);
+ begin
+  perform wild_internal.transfer_google_reward_candidate(1);
+  raise exception 'Paid reserve transfer accepted';
+ exception when sqlstate '22023' then
+  if sqlerrm <> 'Paid wallet reserve protected' then raise; end if;
+ end;
+ if (select balance from public.wild_wallets where user_id=u) is distinct from 237::bigint or (select revision from wild_internal.game_saves where user_id=u) is distinct from 1::bigint then raise exception 'Reserve rejection changed state'; end if;
+ update public.wild_purchases set coins=137 where purchase_token='fixture-paid';
  r:=wild_internal.transfer_google_reward_candidate(1);
  if (r->>'transferred')::boolean is distinct from true or (r->>'transfer_revision')::bigint is distinct from 2 then raise exception 'Transfer failed: %',r; end if;
  if (select balance from public.wild_wallets where user_id=u) is distinct from 137::bigint or (select payload from wild_internal.game_saves where user_id=u) is distinct from '{"coins":350,"level":3}'::jsonb then raise exception 'Atomic transfer incorrect'; end if;
