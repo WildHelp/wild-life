@@ -102,3 +102,18 @@ test('restore retains size, level and unsafe content guards',()=>{
   assert.throws(()=>restore(JSON.stringify({...newSave,name:'x'.repeat(262144)}),2),/size/);
   assert.throws(()=>restore(JSON.stringify(newSave).replace(/}$/,',"__proto__":{}}'),2),/key/);
 });
+
+test('boot migration requires legacy normalization and preserves valid saved progress',()=>{
+  const {prepareXPBoot550}=require('../wild-xp550.js');
+  const legacy={v2:true,level:1,catXP:[10,20,10],xp:40,coins:55,caseXP:37};
+  const next=prepareXPBoot550(legacy,100);
+  assert.deepEqual(next.catXP,[8,8,8,8,8]);
+  assert.equal(next.xp,40);
+  assert.equal(next.coins,55);
+  assert.equal(next.caseXP,37);
+  assert.equal(prepareXPBoot550(next,100),next);
+  assert.deepEqual(legacy.catXP,[10,20,10]);
+  assert.throws(()=>prepareXPBoot550({...legacy,v2:false},100),/normalization/);
+  assert.throws(()=>prepareXPBoot550({...next,xp:41},100),/Inconsistent/);
+  assert.throws(()=>prepareXPBoot550({...next,catXP:[21,0,0,0,0],xp:21},100),/Invalid discipline/);
+});
