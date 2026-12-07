@@ -375,3 +375,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: confirmed DEV workflow already includes web boot artwork and event-based intro gate. Added native startup logo overlay in MainActivity.java (5cd8238966f2808146afffa3a159bd7918d8a9f6), removed after WebView visual-state callback following page-finished animation frames. Native overlay and audio ordering not yet verified by build/device; next verify drawable resource availability, CI and native/web handoff, then Google reward audit. Two milestones remain; LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 7 reward audit: repository SQL wild_google_login_reward.sql grants 100 once per Google auth user into public.wild_wallets; WildAuth.java calls RPC and validates response; wild-account550.js explicitly displays server wallet separately from local game coins. Reinstall/new hero does not reset server claim. Actual database claim for owner not verified. Next decide safe spend/credit integration without duplicating rewards across devices or restores; no local credit hack or database reset. Two milestones remain; LIVE/main and Supabase unchanged.
