@@ -702,3 +702,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47859932766 passed wallet refresh. Revised automatic Google reward candidate SQL in commit 3bcae9282aefa5c26a44e8f1c47d90c97208a6ed: require matching cloud revision but not identical local/cloud payload; existing transfer updates cloud coin balance only, immutable delivery receipt is based on local request plus 100 coins. Added isolated regression tests in 48b4d5d18aadbba25b28b8811e5c6b582ae9b5de for divergent payload delivery, preserved cloud progress, wallet debit, replay and duplicate denial. SQL CI not yet verified; hosted migration not applied; check cloud restore and offline rollback limitations before deployment, keep paid reserve and global rollout off. LIVE/main and hosted Supabase unchanged. Two milestones and six release substeps remain.
+
+
+07.12.2026 — Wallet Regression CI 47861055209 job 146774946058 completed/success for divergent local/cloud reward candidate and regression tests. Hosted SQL remains unchanged; before deployment review restore behavior and receipt marker consistency so restoring old saves cannot duplicate local free reward. Existing pilot only, global rollout off. Main unchanged. Two milestones and six release substeps remain.
