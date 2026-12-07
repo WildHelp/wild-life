@@ -50,3 +50,38 @@ end;
 $$;
 revoke all on function wild_internal.purchase_wallet_product(uuid,text) from public, anon, authenticated;
 -- Intentionally no authenticated grant or public RPC until integration is ready.
+
+-- Read-only, account-scoped recovery snapshot. A single SQL statement reads a
+-- consistent wallet and receipt view. No client grant until reconciliation exists.
+create or replace function wild_internal.wallet_recovery_snapshot()
+returns jsonb
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_user uuid := auth.uid();
+  v_snapshot jsonb;
+begin
+  if v_user is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
+  select jsonb_build_object(
+    'schema_version', 1,
+    'user_id', v_user,
+    'balance', w.balance,
+    'receipts', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'operation_id', p.operation_id,
+        'product_id', p.product_id,
+        'price', p.price,
+        'purchased_at', p.purchased_at
+      ) order by p.purchased_at, p.operation_id)
+      from wild_internal.wallet_purchases p where p.user_id = v_user
+    ), '[]'::jsonb)
+  ) into strict v_snapshot
+  from public.wild_wallets w where w.user_id = v_user;
+  return v_snapshot;
+end;
+$$;
+revoke all on function wild_internal.wallet_recovery_snapshot() from public, anon, authenticated;
+-- Receipts describe purchases, NOT current inventory. Consumed/sold items and
+-- mutable upgrades require authoritative state before client restoration.
