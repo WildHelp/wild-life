@@ -107,3 +107,16 @@ def stage_knowledge_penalty(source):
 # Record level coins earned through knowledge, matching the primary answer statistics wrapper.
 def stage_knowledge_coin_stats(source):
     return once(source, "r.levelAdvanced550=transition.advanced;r.gain=applied;", "s.stats49.earned+=transition.coins;r.levelAdvanced550=transition.advanced;r.gain=applied;")
+
+
+# Shared five-track reserve candidate; preserve the existing claim result shape.
+RESERVE_MARKERS = (
+    ("function applyCaseXP(){let parts=[0,0,0];s.caseXP=Math.max(0,Math.floor(Number(s.caseXP)||0));if(s.caseLevel42!==s.level){s.caseLevel42=s.level;s.caseUsed42=0}let budget=Math.max(0,Math.floor(need()/2)-(s.caseUsed42||0));const order=[0,1,1,2];let cursor=0;while(s.caseXP>0&&budget>0){let i=order[cursor++%4];if(remaining(i)>1){s.catXP[i]++;s.caseXP--;parts[i]++;budget--;s.caseUsed42++}else if(![0,1,2].some(j=>remaining(j)>1))break;}s.xp=s.catXP.reduce((a,b)=>a+b,0);return {parts,total:parts.reduce((a,b)=>a+b,0)}}", "function applyCaseXP(){let result=allocateReserve550(s,need());Object.assign(s,result.state);return {parts:result.parts,total:result.total}}"),
+    ("![0,1,2].some(i=>remaining(i)>1)", "![0,1,2,3,4].some(i=>remaining(i)>1)"),
+    ("[0,1,2].reduce((v,i)=>v+Math.max(0,remaining(i)-1),0)", "[0,1,2,3,4].reduce((v,i)=>v+Math.max(0,remaining(i)-1),0)"),
+)
+
+def stage_reserve(source):
+    for old, new in RESERVE_MARKERS:
+        source = once(source, old, new)
+    return source
