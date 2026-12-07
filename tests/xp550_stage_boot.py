@@ -54,3 +54,17 @@ def stage_knowledge_progress(source):
     for old, new in KNOWLEDGE_MARKERS:
         source = once(source, old, new)
     return source
+
+# Direct knowledge XP uses the shared transition; preserve existing bonuses and stats.
+KNOWLEDGE_ANSWER_MARKERS = (
+    ("k.xp[i]=Math.min(xpCap550(),k.xp[i]+gain);k.total[i]+=gain;k.correct[i]++;s.caseXP+=gain;let applied=applyCaseXP().total;",
+     "let transition=resolveXPAnswer550(s,need(),i+3,gain,boost4(5));Object.assign(s,transition.state);let applied=transition.applied;k.total[i]+=applied;k.correct[i]++;"),
+    ("r.gain=gain;r.feedback='✓ +'+gain+' XP · автоматично в прогрес: '+applied+' · резерв: '+s.caseXP;",
+     "r.gain=applied;r.feedback='✓ +'+applied+' XP'+(transition.advanced?' • Новий рівень '+s.level+'! +'+transition.coins+' монет':'');"),
+)
+
+def stage_knowledge_answer(source):
+    """Candidate only; requires aligned reserve, UI and main answer paths."""
+    for old, new in KNOWLEDGE_ANSWER_MARKERS:
+        source = once(source, old, new)
+    return source
