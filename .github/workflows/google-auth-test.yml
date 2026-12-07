@@ -58,9 +58,13 @@ jobs:
           account = Path('wild-account550.js').read_bytes()
           assert b'window.wildAccountChanged' in account
           assert b'wild-account550.js' not in source
+          intro_old = b"introAudio.src='data:audio/mpeg;base64,'+guideAudio522[0]"
+          assert source.count(intro_old) == 1, 'Unexpected intro audio source'
+          source = source.replace(intro_old, b"introAudio.src='megan-intro550.mp3'", 1)
           (dest/'wild-life.html').write_bytes(source.replace(marker,assets,1)+b'\n<script src="wild-megan550.js"></script>\n<script src="wild-account550.js"></script>\n')
           shutil.copyfile('wild-account550.js',dest/'wild-account550.js')
           shutil.copyfile('wild-megan550.js',dest/'wild-megan550.js')
+          shutil.copyfile('ElevenLabs_2026-12-07T06_51_05_Megan - Warm & Trusted Training_pvc_s50_sim75_v4.mp3',dest/'megan-intro550.mp3')
           shutil.copyfile('knowledge550.js',dest/'knowledge550.js')
           for edition, file in [('player','wild-icon.png'),('developer','wild-icon-dev.png')]:
               res=app/'src'/edition/'res/drawable-nodpi'
