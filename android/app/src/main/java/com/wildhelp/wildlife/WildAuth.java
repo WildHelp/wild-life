@@ -301,7 +301,9 @@ final class WildAuth {
                 final String response = result.toString();
                 current.remove("wild_cloud_preview_revision");
                 current.remove("wild_cloud_preview_level");
+                // Refresh authoritative wallet after every reward outcome, including conflicts.
                 current.remove("wild_wallet_balance");
+                claimGoogleReward(current, false);
                 readCloudStatus(current);
                 activity.runOnUiThread(() -> {
                     if (closed || session != current || !busy) return;
