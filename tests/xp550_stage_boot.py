@@ -102,3 +102,8 @@ def stage_knowledge_limits(source):
 # Both knowledge disciplines have a base reward of 5 XP, hence the same base penalty as mathematics and logic.
 def stage_knowledge_penalty(source):
     return once(source, "else{k.wrong[i]++;s.stats49.wrong++;r.feedback='✗ Правильна відповідь: '+r.correct;r.gain=0;sound520('bad')}", "else{k.wrong[i]++;s.stats49.wrong++;let penalty=resolveXPAnswer550(s,need(),i+3,-loss508(1));Object.assign(s,penalty.state);r.feedback='✗ −'+(-penalty.applied)+' XP · Правильна відповідь: '+r.correct;r.gain=0;sound520('bad')}")
+
+
+# Record level coins earned through knowledge, matching the primary answer statistics wrapper.
+def stage_knowledge_coin_stats(source):
+    return once(source, "r.levelAdvanced550=transition.advanced;r.gain=applied;", "s.stats49.earned+=transition.coins;r.levelAdvanced550=transition.advanced;r.gain=applied;")
