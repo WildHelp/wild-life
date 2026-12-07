@@ -696,3 +696,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Release-package reward candidate Android CI 47857468658 job 146762221977 completed/success. Next test signed PLAYER APK (com.wildhelp.wildlife), not DEV, for Google sign-in and one-time +100 pilot reward. No authorization or reward success claimed until device test. Google Play App Signing certificate OAuth registration still requires verification. LIVE/main and hosted Supabase unchanged; global reward rollout off. Two milestones and six release substeps remain.
+
+
+07.12.2026 — PLAYER device login confirmed. Read-only hosted account inspection: wallet 100, reward claimed, transfer absent, cloud rev1 coins100, pilot eligible, global off. Server candidate returns save_conflict when local payload differs from cloud. Found Android automatic reward response explicitly removes wallet balance even on conflict without refreshing it; patched WildAuth to re-query existing idempotent claim RPC after reward response before cloud refresh. No hosted writes, main untouched. CI pending; cloud conflict still unresolved and requires safe design preserving both saves. Two milestones and six release substeps remain.
