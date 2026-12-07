@@ -150,3 +150,32 @@ test('direct discipline XP is capped, isolated and requires all five for complet
   for(const i of [-1,5,1.5]) assert.throws(()=>applyDisciplineXP550(s,100,i,5),RangeError);
   assert.throws(()=>applyDisciplineXP550(s,100,4,1.5),RangeError);
 });
+
+test('shared level transition pays once, resets only level resources and preserves reserve',()=>{
+  const {finishLevel550}=require('../wild-xp550.js');
+  const s={xpSchema550:1,hero:1,level:1,highestLevel:1,coins:55,catXP:[20,20,20,20,20],xp:100,caseXP:37,caseLevel42:1,caseUsed42:50,counts:[4,5,6],specialAt:[25,25,25]};
+  const incomplete={...s,catXP:[20,20,20,20,19],xp:99};
+  assert.equal(finishLevel550(incomplete,100,10).state,incomplete);
+  const t=finishLevel550(s,100,10);
+  assert.equal(t.advanced,true);
+  assert.equal(t.base,30);
+  assert.equal(t.bonus,8);
+  assert.equal(t.coins,38);
+  assert.equal(t.state.coins,93);
+  assert.equal(t.state.level,2);
+  assert.equal(t.state.highestLevel,2);
+  assert.deepEqual(t.state.catXP,[0,0,0,0,0]);
+  assert.equal(t.state.xp,0);
+  assert.equal(t.state.caseXP,37);
+  assert.equal(t.state.caseUsed42,0);
+  assert.equal(t.state.caseLevel42,2);
+  assert.deepEqual(t.state.usedLevel,Array(6).fill(0));
+  assert.deepEqual(t.state.itemUses,[0,0,0]);
+  assert.deepEqual(t.state.skipUses,[0,0,0]);
+  assert.equal(t.state.counts,s.counts);
+  assert.equal(t.state.specialAt,s.specialAt);
+  assert.equal(finishLevel550(t.state,250,10).advanced,false);
+  assert.equal(finishLevel550({...s,highestLevel:5},100,10).coins,0);
+  assert.equal(s.coins,55);
+  assert.equal(s.level,1);
+});
