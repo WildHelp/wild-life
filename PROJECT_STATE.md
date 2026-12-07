@@ -405,3 +405,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: added tests/wallet_concurrency.sh (342d8d126105187540e0735388d869614b9e777e) and wired it into isolated PostgreSQL CI (15e99c2d25190d6556d234af3fa133e48684e7ce). Tests force two queued sessions against one locked wallet, checking distinct purchases cannot overspend and duplicate operation IDs debit only once. Expected final balance 40 from 100 with product price 60. New test execution not yet verified. Next inspect CI results and fix fixture/test issues if necessary, then design durable entitlement reconciliation. No client activation, hosted database or LIVE/main changes. Two milestones remain.
+
+
+07.12.2026 — milestone 7: wallet concurrency CI run 47816817936 for commit 15e99c2d25190d6556d234af3fa133e48684e7ce completed/success. Isolated PostgreSQL fixture verifies two queued distinct purchases cannot overspend and simultaneous identical operation IDs debit once; expected balance 40 and one receipt. Android run 47816817809 still in progress when checked. Next implement durable receipt/entitlement reconciliation contract and tests before enabling client purchase paths. No client activation, hosted database deployment or LIVE/main changes. Two milestones remain.
