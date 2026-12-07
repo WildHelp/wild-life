@@ -3,10 +3,21 @@ name: WILD LIFE - Google Auth Test
 on:
   push:
     branches: [integration/google-auth]
+    paths-ignore:
+      - 'PROJECT_STATE.md'
+      - 'docs/**'
+      - 'supabase/sql/**'
+      - 'tests/wallet_purchase_isolated.sql'
+      - 'tests/wallet_concurrency.sh'
+      - '.github/workflows/wallet-test.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: wild-auth-dev-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   bundle:
