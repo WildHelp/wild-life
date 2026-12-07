@@ -663,3 +663,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — Android CI 47844615965 completed successfully; verified unexpired signed DEV APK artifact 16071048269. Both fullscreen startup fixes and DEV Google bridge fixes included. Ready for owner device retest: install over previous DEV without clearing data, check loading art, Google entry and +100 reward separately from tutorial, restart and repeat sign-in. No further runtime edits before device feedback. LIVE/main and hosted Supabase unchanged. Global rollout off, one pilot. Two milestones, six release substeps remain.
+
+
+07.12.2026 — Owner retest: Google account chooser opens but sign-in fails; reward unverified, portrait splash crops title. Added safe diagnostic categories: Google credential exception class, Supabase HTTP status, session exchange/storage exception class. No token/raw exception messages exposed. Root cause not yet established. New Android CI pending. Need portrait-specific artwork and verify DEV OAuth registration or use player-package controlled pilot. LIVE/main and Supabase unchanged; two milestones, six release substeps remain.
