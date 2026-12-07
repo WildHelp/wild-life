@@ -687,3 +687,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — CI 47854219454 success after removing duplicate web boot transformations. Added native Android indeterminate horizontal progress indicator with gold frame and red tint, accessible loading description; native overlay still removed by existing trusted web painted handshake. No fake percent. Native bar layout/animation and transition require Android device test; new CI pending. LIVE/main and hosted Supabase unchanged. Two milestones, six release substeps remain.
+
+
+07.12.2026 — Android CI 47854853909 job 146752963311 completed/success with native and web splash loading indicators. Device acceptance required: portrait artwork, loading handoff, Megan timing, Google account diagnostics and one-time pilot +100 coin reward. No further runtime changes pending device feedback. LIVE/main and hosted Supabase unchanged. Two milestones and six release substeps remain.
