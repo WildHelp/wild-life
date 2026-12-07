@@ -360,3 +360,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: corrected syntax test run 47809069396/job 146594492280 passed XP integration markers (including activated inline script syntax/order), five-track XP, swipe, Megan, transformed Android asset preparation and key restore. Signed Android build again failed resolving Kotlin dependencies from Maven Central with HTTP 429, not an identified gameplay-code failure. No APK/AAB produced by this run. Next avoid unnecessary parallel CI, investigate safe dependency-resolution mitigation or retry after limit clears, then verify runtime/device. Two milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 7: DEV activation run 47809459772/job 146595812064 completed successfully, all integration, syntax, XP, swipe, Megan, assets, signed APK/AAB verification and artifact upload steps passed. Maven 429 did not recur in this run. Actual Android runtime/device acceptance remains unverified; provide candidate to owner and continue comprehensive checks before declaring milestone 7 complete. Two milestones remain. LIVE/main and Supabase unchanged.
