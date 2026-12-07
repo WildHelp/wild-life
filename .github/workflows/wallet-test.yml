@@ -5,6 +5,7 @@ on:
     paths:
       - 'supabase/sql/wild_wallet_purchase_candidate.sql'
       - 'tests/wallet_purchase_isolated.sql'
+      - 'tests/wallet_concurrency.sh'
       - '.github/workflows/wallet-test.yml'
   workflow_dispatch:
 permissions:
@@ -35,4 +36,6 @@ jobs:
           PGUSER: postgres
           PGPASSWORD: isolated_test_only
           PGDATABASE: wallet_test
-        run: psql -X -v ON_ERROR_STOP=1 -f tests/wallet_purchase_isolated.sql
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f tests/wallet_purchase_isolated.sql
+          bash tests/wallet_concurrency.sh
