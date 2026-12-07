@@ -50,10 +50,11 @@ begin
    end if;
    return jsonb_build_object('status','delivered','replayed',true,'revision',v_receipt.save_revision,'payload',v_receipt.delivered_payload);
  end if;
- -- Never replace a different existing cloud save automatically.
+ -- Preserve the existing cloud payload; transfer modifies only its coin balance.
+ -- The immutable delivery receipt is derived from the requesting local save.
  select * into v_save from wild_internal.game_saves where user_id=v_user for update;
  if found then
-   if v_save.revision<>p_expected_revision or v_save.payload is distinct from p_payload then
+   if v_save.revision<>p_expected_revision then
      return jsonb_build_object('status','save_conflict');
    end if;
    v_revision:=v_save.revision;
@@ -68,8 +69,8 @@ begin
    raise exception 'Transfer conflict' using errcode='22023';
  end if;
  select * into strict v_save from wild_internal.game_saves where user_id=v_user;
- update wild_internal.google_reward_transfers set delivery_id=p_delivery,request_revision=p_expected_revision,delivered_payload=v_save.payload where user_id=v_user;
- return jsonb_build_object('status','delivered','replayed',false,'revision',v_save.revision,'payload',v_save.payload);
+ update wild_internal.google_reward_transfers set delivery_id=p_delivery,request_revision=p_expected_revision,delivered_payload=jsonb_set(p_payload,'{coins}',to_jsonb(v_coins+100)) where user_id=v_user;
+ return jsonb_build_object('status','delivered','replayed',false,'revision',v_save.revision,'payload',jsonb_set(p_payload,'{coins}',to_jsonb(v_coins+100)));
 end;
 $auto$;
 revoke all on function wild_internal.auto_google_reward_candidate(uuid,bigint,jsonb) from public,anon,authenticated;
