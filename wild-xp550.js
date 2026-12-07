@@ -19,4 +19,35 @@ function migrateXP550(state, total) {
   if (catXP.some((v,i)=>v>caps[i])) throw new RangeError('Migration exceeds cap');
   return {...state, catXP, xp:sum, xpSchema550:1};
 }
-if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550};
+// A level is complete only if all five discipline caps are reached.
+function validProgress550(catXP,total) {
+  const caps=caps550(total);
+  if (!Array.isArray(catXP)||catXP.length!==5||catXP.some((v,i)=>!Number.isSafeInteger(v)||v<0||v>caps[i])) throw new RangeError('Invalid discipline XP');
+  return caps;
+}
+function levelComplete550(catXP,total) {
+  const caps=validProgress550(catXP,total);
+  return total>0 && catXP.every((v,i)=>v===caps[i]);
+}
+// Preserve the legacy 50% reserve budget per level and leave the final XP in each discipline.
+function allocateReserve550(state,total) {
+  const caps=validProgress550(state.catXP,total);
+  const amount=v=>Number.isSafeInteger(v)&&v>=0?v:0;
+  const catXP=state.catXP.slice(), parts=Array(5).fill(0);
+  let caseXP=amount(state.caseXP);
+  let used=state.caseLevel42===state.level?amount(state.caseUsed42):0;
+  let budget=Math.min(caseXP,Math.max(0,Math.floor(total/2)-used));
+  let cursor=0;
+  while(budget>0) {
+    let found=false;
+    for(let step=0;step<5;step++) {
+      const i=(cursor+step)%5;
+      if(caps[i]-catXP[i]>1) {
+        catXP[i]++;parts[i]++;caseXP--;used++;budget--;cursor=(i+1)%5;found=true;break;
+      }
+    }
+    if(!found) break;
+  }
+  return {state:{...state,catXP,xp:catXP.reduce((a,b)=>a+b,0),caseXP,caseLevel42:state.level,caseUsed42:used},parts,total:parts.reduce((a,b)=>a+b,0)};
+}
+if (typeof module !== 'undefined' && module.exports) module.exports = {caps550,migrateXP550,levelComplete550,allocateReserve550};
