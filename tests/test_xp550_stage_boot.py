@@ -3,6 +3,7 @@ from pathlib import Path
 from xp550_stage_boot import stage_boot, LEGACY_CALL, LEGACY_CAPS, BOOT_END, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT, stage_resets, RESET_MARKERS, stage_knowledge_progress, KNOWLEDGE_MARKERS, stage_knowledge_answer, KNOWLEDGE_ANSWER_MARKERS
 
 from xp550_stage_knowledge import stage_knowledge
+from xp550_stage_boot import stage_primary_answer, PRIMARY_ANSWER_MARKERS
 
 class BootStageTests(unittest.TestCase):
     def test_actual_source(self):
@@ -80,6 +81,27 @@ class BootStageTests(unittest.TestCase):
         self.assertEqual(candidate.count("ОБОВ’ЯЗКОВІ ДИСЦИПЛІНИ"), 2)
         with self.assertRaises(ValueError):
             stage_knowledge(candidate)
+
+    def test_primary_answer(self):
+        source = (Path(__file__).resolve().parents[1] / "wild-life.html").read_text(encoding="utf-8")
+        candidate = stage_primary_answer(stage_resets(stage_boot(source)))
+        for old, new in PRIMARY_ANSWER_MARKERS:
+            self.assertNotIn(old, candidate)
+            self.assertEqual(candidate.count(new), 1)
+        self.assertIn("resolveXPAnswer550(s,need(),mode,carry508", candidate)
+        self.assertIn("resolveXPAnswer550(s,need(),mode,-loss508", candidate)
+        self.assertIn("s.counts[mode]++", candidate)
+        self.assertIn("if(double)rewards[mode]*=2", candidate)
+        self.assertIn("s.level>level&&s.xpSchema550!==1", candidate)
+        self.assertIn("s.level>lv&&s.xpSchema550!==1", candidate)
+        with self.assertRaises(ValueError):
+            stage_primary_answer(candidate)
+        fixture = "\n".join(old for old, new in PRIMARY_ANSWER_MARKERS)
+        for old, new in PRIMARY_ANSWER_MARKERS:
+            with self.assertRaises(ValueError):
+                stage_primary_answer(fixture.replace(old, ""))
+            with self.assertRaises(ValueError):
+                stage_primary_answer(fixture + "\n" + old)
 
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
