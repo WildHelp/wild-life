@@ -6,6 +6,7 @@ on:
       - 'supabase/sql/wild_wallet_purchase_candidate.sql'
       - 'supabase/sql/wild_equipment_state_candidate.sql'
       - 'supabase/sql/wild_google_reward_transfer_candidate.sql'
+      - 'supabase/sql/wild_google_reward_auto_candidate.sql'
       - 'supabase/sql/wild_google_reward_pilot_candidate.sql'
       - 'supabase/sql/wild_google_login_reward.sql'
       - 'supabase/sql/wild_cloud_save.sql'
