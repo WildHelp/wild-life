@@ -156,6 +156,15 @@ public class MainActivity extends Activity implements SensorEventListener {
                 });
             });
         }
+        // Keep the transfer unavailable until the server contract and rollout are approved.
+        private static final boolean GOOGLE_REWARD_TRANSFER_ENABLED = false;
+        @JavascriptInterface public boolean rewardTransferAvailable() {
+            return GOOGLE_REWARD_TRANSFER_ENABLED;
+        }
+        @JavascriptInterface public void transferGoogleReward(long expectedRevision) {
+            if (!GOOGLE_REWARD_TRANSFER_ENABLED) return;
+            runOnUiThread(() -> { if (auth != null) auth.transferGoogleReward(expectedRevision); });
+        }
         @JavascriptInterface public void prepareCloudRestore(long expectedRevision) {
             runOnUiThread(() -> { if (auth != null) auth.prepareCloudRestore(expectedRevision); });
         }
