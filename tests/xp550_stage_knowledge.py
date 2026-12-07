@@ -31,3 +31,9 @@ def stage_knowledge_stats_ui(source):
     source = once(source, "Три основні шкали — рівень. Додаткові — резерв XP.", "Заповни всі п’ять шкал, щоб підвищити рівень.")
     source = once(source, 'onclick="start550(${i})" aria-label="${additionalNames550[j]}: розпочати завдання"', 'onclick="start550(${i})" ${remaining(i)?\'\':\'disabled\'} aria-label="${additionalNames550[j]}: ${remaining(i)?\'розпочати завдання\':\'ліміт XP досягнуто\'}"')
     return once(source, '<span class="quizAction543">Грати ›<small>До +5 XP</small></span>', '<span class="quizAction543">${remaining(i)?\'Грати ›<small>До +5 XP</small>\':\'Ліміт XP<small>✓ Завершено</small>\'}</span>')
+
+
+# Keep the hub cards consistent with the completed-track guard, without altering their art.
+def stage_knowledge_hub_completion(source):
+    source = once(source, 'data-hub-subject="${i}" onclick="start550(${i})">', 'data-hub-subject="${i}" onclick="start550(${i})" ${remaining(i)?\'\':\'disabled\'}>')
+    return once(source, '<span class="quizPlay544">Грати ›</span></div></button>', '<span class="quizPlay544">${remaining(i)?\'Грати ›\':\'✓ Завершено\'}</span></div></button>')
