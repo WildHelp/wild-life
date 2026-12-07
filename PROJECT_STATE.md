@@ -453,3 +453,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 7: staged private atomic sale/upgrade function and operation ledger in equipment SQL candidate (210d61eba94b49af545a11c3e4932395b0510d1f). Trusted slot mapping, wallet row lock, ownership/revision checks, sale tombstone, equipped-sale rejection, server-side pricing, idempotent retry and atomic wallet/item mutation. No grants or catalog activation. Untested. Purchase function still needs reciprocal cross-ledger operation-ID conflict guard; equip/purchase/restore integration and SQL regression tests remain. LIVE/main, hosted database and gameplay unchanged. Two milestones remain.
+
+
+07.12.2026 — milestone 7: added reciprocal cross-ledger operation-ID guard to wallet purchase candidate (995c959081191381befc8cff02167ca60387cfa1). Both operation types lock the same wallet row; optional equipment table check preserves standalone wallet fixture. Not tested yet. Next add isolated equipment SQL regression covering both conflict directions, sale/upgrade/retry and stale revisions. No hosted Supabase deployment, client activation or LIVE/main changes. Two milestones remain.
