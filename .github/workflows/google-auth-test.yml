@@ -105,6 +105,21 @@ jobs:
           # Keep the artwork full-screen while preserving readable loading/error text.
           boot_css = b'<style>#wlBoot552{isolation:isolate;overflow:hidden;place-content:end center;padding:0 16px max(28px,env(safe-area-inset-bottom));box-sizing:border-box}#wlBoot552 b{display:none}#wlBoot552 small{background:#100b11d9;padding:8px 14px;border-radius:8px;color:#ffe6b8}#wlBoot552 i{display:block;position:relative;width:min(76vw,350px);height:13px;box-sizing:border-box;overflow:hidden;border:2px solid #d9ad58;border-radius:7px;background:#190b13;box-shadow:0 0 10px #000,inset 0 1px 3px #000}#wlBoot552 i:after{content:"";position:absolute;inset:0;width:35%;border-radius:4px;background:linear-gradient(#ff6850,#b91820 60%,#730b15);box-shadow:0 0 9px #ff4935;animation:wlLoad550 1.1s ease-in-out infinite alternate}#wlBoot552[data-ready="true"] i:after{width:100%;animation:none;transform:none}#wlBoot552[data-error="true"] i:after{display:none;animation:none}@keyframes wlLoad550{from{transform:translateX(0)}to{transform:translateX(185%)}}@media(prefers-reduced-motion:reduce){#wlBoot552 i:after{animation:none;width:100%;opacity:.65}}</style>'
           source = source.replace(b'</head>', boot_css+b'</head>', 1) if b'</head>' in source else boot_css+source
+          # Indeterminate until game readiness is confirmed; never simulate progress.
+          loading_old = '<i></i><small>Завантаження гри…</small></div><main id="app">'.encode('utf-8')
+          loading_new = '<div class="wlLoadTrack550" role="progressbar" aria-label="Завантаження гри"><span></span></div><small>Завантаження гри…</small></div><main id="app">'.encode('utf-8')
+          assert source.count(loading_old)==1, 'Unexpected loading markup'
+          source=source.replace(loading_old,loading_new,1)
+          progress_css=b'<style>#wlBoot552 .wlLoadTrack550{width:min(76vw,380px);height:13px;border:2px solid #d6ac59;border-radius:9px;background:#160c10;overflow:hidden;box-shadow:0 0 12px #d9a84a66;margin:auto}#wlBoot552 .wlLoadTrack550 span{display:block;height:100%;width:35%;background:linear-gradient(90deg,#790d16,#ed2638,#ff6a38);animation:wlLoadSweep550 1.2s ease-in-out infinite alternate}#wlBoot552 .wlLoadTrack550[data-ready] span{width:100%;animation:none;transform:none}#wlBoot552 .wlLoadTrack550[data-error] span{width:0;animation:none}@keyframes wlLoadSweep550{from{transform:translateX(0)}to{transform:translateX(185%)}}@media(prefers-reduced-motion:reduce){#wlBoot552 .wlLoadTrack550 span{animation:none}}</style>'
+          assert b'</head>' in source
+          source=source.replace(b'</head>',progress_css+b'</head>',1)
+          error_old="document.querySelector('#wlBoot552 small').textContent='Не вдалося завантажити оновлення. Перезапусти гру.';return}".encode('utf-8')
+          assert source.count(error_old)==1
+          source=source.replace(error_old,b"document.querySelector('.wlLoadTrack550').setAttribute('data-error','true');"+error_old,1)
+          ready_old=b"requestAnimationFrame(()=>requestAnimationFrame(()=>{document.documentElement.classList.remove('wlBoot552')"
+          ready_new=b"const track=document.querySelector('.wlLoadTrack550');track.setAttribute('data-ready','true');track.setAttribute('aria-valuemin','0');track.setAttribute('aria-valuemax','100');track.setAttribute('aria-valuenow','100');requestAnimationFrame(()=>requestAnimationFrame(()=>{document.documentElement.classList.remove('wlBoot552')"
+          assert source.count(ready_old)==1, 'Unexpected boot readiness callback'
+          source=source.replace(ready_old,ready_new,1)
           # Defer character greeting until the actual web loading overlay is gone.
           intro_gate = b'function playIntro(){if(!v520.settings.voice)return;'
           assert source.count(intro_gate) == 1, 'Unexpected intro playback function'
