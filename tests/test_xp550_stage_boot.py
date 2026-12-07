@@ -349,6 +349,24 @@ assert.equal(fractions.loss4,0);
             with self.assertRaises(ValueError):
                 stage_knowledge_hub_completion(invalid)
 
+    def test_activation_candidate(self):
+        import re
+        import subprocess
+        from xp550_stage_boot import stage_gameplay_pair, stage_module_loading, MAIN_SCRIPT, XP_SCRIPT
+        root = Path(__file__).resolve().parents[1]
+        main, knowledge = stage_gameplay_pair(
+            (root / "wild-life.html").read_text(encoding="utf-8"),
+            (root / "knowledge550.js").read_text(encoding="utf-8"))
+        main = stage_module_loading(main)
+        self.assertEqual(main.count(XP_SCRIPT), 1)
+        self.assertLess(main.index(XP_SCRIPT), main.index(MAIN_SCRIPT))
+        self.assertIn("Object.assign(s,prepareXPBoot550(s,need()))", main)
+        self.assertIn("resolveXPAnswer550(s,need(),mode,", main)
+        self.assertIn("resolveXPAnswer550(s,need(),i+3,", knowledge)
+        for script in re.findall(r"<script>(.*?)</script>", main, re.S):
+            subprocess.run(["node", "--check", "-"], input=script, text=True, check=True)
+        subprocess.run(["node", "--check", "-"], input=knowledge, text=True, check=True)
+
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
         for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
