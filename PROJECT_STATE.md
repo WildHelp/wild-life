@@ -555,3 +555,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B: added VM integration tests for automatic reward orchestration (afcea186511ba4bbbd3d274ec57d87fea85c8e8b): live coin update, one notification, disabled/guest/busy/no hero, creation of hero, account switch, progress changes and invalid/conflicting responses. Included in DEV CI. Tests pending; next verify actual save lifecycle and pending retry/conflict handling before closing B. Native gate remains false. LIVE/main and hosted Supabase unchanged. Two milestones, six release substeps, three internal tasks remain.
+
+
+07.12.2026 — 7.2 B: packaged Android CI 47827549801 and integration CI 47827423257 succeeded. Added bounded automatic transport retry (up to three retries with 2/4/8s delays, same durable operation, no immediate retry loop) in 13b153fcbb8285fbfcfdc86e79840e2ad0edf860. Latest orchestration CI was still running at check; new retry behavior not yet tested. Next add deterministic retry tests and handle conflict/recovery explicitly. Gate false, no hosted changes or LIVE/main changes. Two milestones, six release substeps, three internal tasks remain.
