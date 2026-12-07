@@ -169,7 +169,8 @@ public class MainActivity extends Activity implements SensorEventListener {
             runOnUiThread(() -> { if (auth != null) auth.transferGoogleReward(expectedRevision,localRaw); });
         }
         // Test only in the developer flavor. Player releases remain disabled until hosted rollout and acceptance.
-        private static final boolean GOOGLE_REWARD_AUTO_ENABLED = BuildConfig.DEV_MODE;
+        // Server rollout and authenticated account eligibility remain authoritative.
+        private static final boolean GOOGLE_REWARD_AUTO_ENABLED = true;
         @JavascriptInterface public boolean automaticRewardAvailable() {
             return GOOGLE_REWARD_AUTO_ENABLED;
         }
