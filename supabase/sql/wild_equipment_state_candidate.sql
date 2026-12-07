@@ -107,3 +107,37 @@ begin
 end;
 $mutate$;
 revoke all on function wild_internal.mutate_equipment(uuid,uuid,text,bigint) from public,anon,authenticated;
+
+
+-- Private account-scoped recovery snapshot; sold items are never restored.
+-- Wallet and active equipment are read using the same statement snapshot.
+create or replace function wild_internal.equipment_recovery_snapshot()
+returns jsonb language plpgsql stable security definer set search_path = '' as $recover_equipment$
+declare
+ v_user uuid := auth.uid();
+ v_snapshot jsonb;
+begin
+ if v_user is null then
+   raise exception 'Authentication required' using errcode='42501';
+ end if;
+ select jsonb_build_object(
+   'schema_version',1,
+   'user_id',v_user,
+   'balance',w.balance,
+   'equipment',coalesce((
+     select jsonb_agg(jsonb_build_object(
+       'instance_id',e.instance_id,'product_id',e.product_id,
+       'rarity',e.rarity,'level',e.item_level,'equipped',e.equipped,
+       'revision',e.revision
+     ) order by e.instance_id)
+     from wild_internal.equipment_instances e
+     where e.user_id=v_user and e.sold_at is null
+   ),'[]'::jsonb)
+ ) into strict v_snapshot
+ from public.wild_wallets w where w.user_id=v_user;
+ return v_snapshot;
+end;
+$recover_equipment$;
+revoke all on function wild_internal.equipment_recovery_snapshot() from public,anon,authenticated;
+-- Full replacement of server-managed equipment only; never overwrite unrelated
+-- local inventory or merge wallet balance into local coins. Client not wired.
