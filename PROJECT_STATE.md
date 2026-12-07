@@ -627,3 +627,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 D started: prepared public security-invoker wild_auto_google_reward RPC with private authenticated rollout wrapper and administrator-only default-off switch in DEV SQL candidate. No actual hosted activation; native gate false. Next test anon/authenticated role permissions and enabled/disabled behavior in isolation. Two main milestones, six release substeps, one 7.2 internal task remain. LIVE/main and hosted Supabase unchanged.
+
+
+07.12.2026 — D: CI 47838063985 isolated wallet SQL success. Added public endpoint role regression: anon denied, authenticated cannot enable switch, default-off rejects, enabled authenticated request awards 100, replay unchanged, switch reset. Isolated CI pending. No hosted deployment, native gate false. Two milestones, six release substeps, one 7.2 internal task remain. LIVE/main unchanged.
