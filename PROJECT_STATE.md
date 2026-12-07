@@ -570,3 +570,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — 7.2 B latest CI 47828726213 job 146661829580 completed/success, including reward orchestration/retry/conflict tests and signed APK/AAB. B normal-path implementation/tests pass, but conflict reconciliation and live device verification remain rollout blockers; do not claim real activation. Began C gold reward dialog in d507dbdc261187e64cce73c45e5c3fb796dc22b3 (amount guard, duplicate modal guard, animated coin, accessible title, dismiss button, reduced-motion support). Balance animation and presentation tests remain. Gate false, no hosted deployment or LIVE/main changes. Two milestones, six release substeps, three internal tasks remain (B recovery outstanding, C started, D rollout).
+
+
+07.12.2026 — 7.2 C: added visual balance count-up from confirmed balance minus 100 to confirmed balance over 900 ms (e9264ebd459982e8918fadb30f6d1c2da4995915), reduced-motion fallback and cancellation on dialog close. Animation never writes coins; caller passes validated saved balance. Gold dialog CI 47829281202 was pending at check; new animation needs presentation tests. B conflict recovery still outstanding; C started; D rollout pending. Two milestones, six release substeps, three internal tasks remain. Gate false, LIVE/main and hosted Supabase unchanged.
