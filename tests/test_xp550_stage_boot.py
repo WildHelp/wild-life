@@ -80,7 +80,9 @@ class BootStageTests(unittest.TestCase):
         candidate = stage_knowledge(source)
         self.assertIn("resolveXPAnswer550(s,need(),i+3,gain,boost4(5))", candidate)
         self.assertNotIn("ДОДАТКОВИЙ РОЗВИТОК", candidate)
-        self.assertEqual(candidate.count("ОБОВ’ЯЗКОВІ ДИСЦИПЛІНИ"), 2)
+        self.assertNotIn("ОБОВ’ЯЗКОВІ ДИСЦИПЛІНИ", candidate)
+        self.assertNotIn('<div class="extraLabel550">', candidate)
+        self.assertNotIn('<div class="extraDivider551">', candidate)
         with self.assertRaises(ValueError):
             stage_knowledge(candidate)
 
