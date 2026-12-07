@@ -69,3 +69,17 @@ def stage_knowledge_answer(source):
     for old, new in KNOWLEDGE_ANSWER_MARKERS:
         source = once(source, old, new)
     return source
+
+
+# Primary answer candidate: shared transition and no duplicate legacy level payouts.
+PRIMARY_ANSWER_MARKERS = (
+    ("let earned=Math.min(remaining(mode),carry508(bonus508(rewards[mode]*(q.hard?5:1),0,2),'gain'+mode));s.catXP[mode]+=earned;s.xp=s.catXP.reduce((a,b)=>a+b,0);feedback='✓ Правильно! +'+earned+' XP';if(s.catXP.every((v,j)=>v===caps()[j])){s.level++;s.catXP=[0,0,0];s.xp=0;feedback+=' • Новий рівень '+s.level+'!'}", "let transition=resolveXPAnswer550(s,need(),mode,carry508(bonus508(rewards[mode]*(q.hard?5:1),0,2),'gain'+mode),boost4(5));Object.assign(s,transition.state);feedback='✓ Правильно! +'+transition.applied+' XP';if(transition.advanced)feedback+=' • Новий рівень '+s.level+'! +'+transition.coins+' монет';"),
+    ("let loss=Math.min(s.catXP[mode],loss508(mode===1?3:1));s.catXP[mode]-=loss;s.xp=s.catXP.reduce((a,b)=>a+b,0);", "let transition=resolveXPAnswer550(s,need(),mode,-loss508(mode===1?3:1));Object.assign(s,transition.state);let loss=-transition.applied;"),
+    ("rewards[mode]=base;if(s.level>level){", "rewards[mode]=base;if(s.level>level&&s.xpSchema550!==1){"),
+    ("finally{rewards[mode]=base}if(s.level>lv){", "finally{rewards[mode]=base}if(s.level>lv&&s.xpSchema550!==1){"),
+)
+
+def stage_primary_answer(source):
+    for old, new in PRIMARY_ANSWER_MARKERS:
+        source = once(source, old, new)
+    return source
