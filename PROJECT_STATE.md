@@ -282,3 +282,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 5: added composed marker regression test test_knowledge_asset_bonus to existing CI suite tests/test_xp550_stage_boot.py (0907b69b4e6e021c6db9affedded7fc5dd67e51c). Checks actual knowledge source formula, fractional carry, consumption/streak calls, level reward and penalty transition, rejects missing/duplicate/already transformed markers. This is structural coverage, not numeric/runtime validation. CI pending. Next verify CI, test numeric rounding and audit hero/financial bonus parity before composing candidate. Four milestones remain. Runtime, LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 5: CI run 47803057663/job 146573830801 passed integration marker tests including asset bonus structural test, XP tests, Megan and asset preparation; Android build still in progress when checked. Existing finishLevel550 and 120-combination test confirm hero 1 +15% and financial asset bonus parity. Added numeric test executing actual staged knowledge XP expression in Node across 288 combinations (0929e14e0baadc3a9ba51a9bc5aca09e2a49fc74), checking rounding, ability, specialist equipment and multiplier. New CI pending. Next verify numeric test and compose bonus candidate, then audit remaining item/ability paths. Four milestones remain. Runtime, LIVE/main and Supabase unchanged.
