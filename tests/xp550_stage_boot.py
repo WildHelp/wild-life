@@ -83,3 +83,17 @@ def stage_primary_answer(source):
     for old, new in PRIMARY_ANSWER_MARKERS:
         source = once(source, old, new)
     return source
+
+
+# Apply after stage_knowledge_answer; completed tracks return to the discipline hub.
+KNOWLEDGE_LIMIT_MARKERS = (
+    ("function start550(i){closeGuide550();cancel550();", "function start550(i){if((i!==3&&i!==4)||!remaining(i))return;closeGuide550();cancel550();"),
+    ("function next550(){if(page==='geo550')makeGeo550();else if(page==='memory550')makeMemory550()}", "function next550(){if(round550?.levelAdvanced550||(page==='geo550'&&!remaining(3))||(page==='memory550'&&!remaining(4))){go('quizhub544');return}if(page==='geo550')makeGeo550();else if(page==='memory550')makeMemory550()}"),
+    ("r.gain=applied;r.feedback=", "r.levelAdvanced550=transition.advanced;r.gain=applied;r.feedback="),
+    ("if(!r||r.phase!=='answer'||r.removed?.includes(j)||j<0||j>=r.opts.length)return;", "if(!r||r.phase!=='answer'||!remaining(r.mode)||r.removed?.includes(j)||j<0||j>=r.opts.length)return;"),
+)
+
+def stage_knowledge_limits(source):
+    for old, new in KNOWLEDGE_LIMIT_MARKERS:
+        source = once(source, old, new)
+    return source
