@@ -199,6 +199,22 @@ class BootStageTests(unittest.TestCase):
         self.assertNotIn("s.caseXP+=gain;let applied=applyCaseXP().total", extra)
         self.assertEqual(main.count("function applyCaseXP(){"), 1)
 
+    def test_knowledge_asset_bonus(self):
+        from xp550_stage_boot import stage_knowledge_asset_bonus
+        source = (Path(__file__).resolve().parents[1] / "knowledge550.js").read_text(encoding="utf-8")
+        staged = stage_all_knowledge(source)
+        candidate = stage_knowledge_asset_bonus(staged)
+        formula = "Math.round(base*(1+(boost4(0)+boost4(4))/100))*(1+lvl508(0)*.02)*(1+eqBonus510(i===0?7:10)/100)*multiplier550(r.mode)"
+        self.assertEqual(candidate.count(formula), 1)
+        self.assertIn("let total=v+k.frac[i],gain=Math.floor(total+1e-8);k.frac[i]=total-gain", candidate)
+        self.assertIn("consumeXp550(r.mode)", candidate)
+        self.assertIn("streakResult550(ok,prior)", candidate)
+        self.assertIn("resolveXPAnswer550(s,need(),i+3,gain,boost4(5))", candidate)
+        self.assertIn("resolveXPAnswer550(s,need(),i+3,-loss508(1))", candidate)
+        for invalid in ("", staged + staged, candidate):
+            with self.assertRaises(ValueError):
+                stage_knowledge_asset_bonus(invalid)
+
     def test_missing_or_duplicate_markers(self):
         fixture = "\n".join((LEGACY_CALL, LEGACY_CAPS, BOOT_END))
         for marker in (LEGACY_CALL, LEGACY_CAPS, BOOT_END):
