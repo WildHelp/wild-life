@@ -240,3 +240,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 07.12.2026 — milestone 2: staged knowledge completed-track guards in tests/xp550_stage_boot.py (136b567d40434a5d0674c8036983e6178b238f0a). Blocks entry and answering when discipline cap reached; next550 returns to hub on cap or level advancement, including delayed auto-next; records level advancement on round. Candidate composes after stage_knowledge_answer, not activated or tested. Next add composed regression test, confirm primary CI and check remaining(i) compatibility, penalties and item side effects before activation. Seven milestones remain. LIVE/main and Supabase unchanged.
+
+
+07.12.2026 — milestone 2: primary answer test CI run 47799583687 completed/success. Added composed knowledge limit regression test (3bc2896faeace4ecd9b59ffa6da9ed977cfb5c4a) checking start/answer guards, auto-next return on cap/level advancement and missing/duplicate markers against actual knowledge source. New CI pending. Next verify remaining(i) compatibility and knowledge limits CI, then align knowledge penalties/item side effects before activation. Seven milestones remain; runtime, LIVE/main and Supabase unchanged.
