@@ -117,3 +117,14 @@ test('boot migration requires legacy normalization and preserves valid saved pro
   assert.throws(()=>prepareXPBoot550({...next,xp:41},100),/Inconsistent/);
   assert.throws(()=>prepareXPBoot550({...next,catXP:[21,0,0,0,0],xp:21},100),/Invalid discipline/);
 });
+
+test('approved level coin reward follows completed XP threshold and highest level guard',()=>{
+  const {levelCoins550}=require('../wild-xp550.js');
+  for(const [xp,level,coins] of [[100,2,30],[250,3,38],[600,5,55],[2150,10,133],[6650,20,358],[8900,25,470],[20150,50,1033],[42650,100,2158]]){
+    assert.equal(levelCoins550(xp,level,level-1),coins);
+    assert.equal(levelCoins550(xp,level,level),0);
+    assert.equal(levelCoins550(xp,level,level+1),0);
+  }
+  assert.throws(()=>levelCoins550(-1,2,1),RangeError);
+  assert.throws(()=>levelCoins550(100,1,1),RangeError);
+});
