@@ -3,6 +3,8 @@
 -- One transfer per account; retry is scoped to the original operation and save.
 -- Local offline saves remain untrusted; paid funds never enter this path.
 alter table wild_internal.google_reward_transfers add column if not exists delivery_id uuid;
+alter table wild_internal.google_reward_transfers add column if not exists request_revision bigint;
+alter table wild_internal.google_reward_transfers add column if not exists delivered_payload jsonb;
 create or replace function wild_internal.auto_google_reward_candidate(p_delivery uuid,p_expected_revision bigint,p_payload jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $auto$
 declare
@@ -41,12 +43,12 @@ begin
    if v_receipt.delivery_id is distinct from p_delivery then
      return jsonb_build_object('status','already_received');
    end if;
-   select * into v_save from wild_internal.game_saves where user_id=v_user for update;
-   if not found or v_save.revision<>v_receipt.save_revision
-      or v_save.payload is distinct from jsonb_set(p_payload,'{coins}',to_jsonb(v_coins+100)) then
+   -- Replay the immutable original receipt, never the latest cloud save.
+   if v_receipt.request_revision is distinct from p_expected_revision
+      or v_receipt.delivered_payload is distinct from jsonb_set(p_payload,'{coins}',to_jsonb(v_coins+100)) then
      return jsonb_build_object('status','recovery_required');
    end if;
-   return jsonb_build_object('status','delivered','replayed',true,'revision',v_save.revision,'payload',v_save.payload);
+   return jsonb_build_object('status','delivered','replayed',true,'revision',v_receipt.save_revision,'payload',v_receipt.delivered_payload);
  end if;
  -- Never replace a different existing cloud save automatically.
  select * into v_save from wild_internal.game_saves where user_id=v_user for update;
@@ -65,8 +67,8 @@ begin
  if (v_result->>'transferred')::boolean is distinct from true then
    raise exception 'Transfer conflict' using errcode='22023';
  end if;
- update wild_internal.google_reward_transfers set delivery_id=p_delivery where user_id=v_user;
  select * into strict v_save from wild_internal.game_saves where user_id=v_user;
+ update wild_internal.google_reward_transfers set delivery_id=p_delivery,request_revision=p_expected_revision,delivered_payload=v_save.payload where user_id=v_user;
  return jsonb_build_object('status','delivered','replayed',false,'revision',v_save.revision,'payload',v_save.payload);
 end;
 $auto$;
