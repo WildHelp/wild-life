@@ -86,6 +86,9 @@ jobs:
           from xp550_stage_boot import stage_gameplay_pair, stage_module_loading
           main, knowledge = stage_gameplay_pair(Path('wild-life.html').read_text(), Path('knowledge550.js').read_text())
           source = stage_module_loading(main).encode('utf-8')
+          boot_marker = b'<div id="wlBoot552" role="status"><b>WILD LIFE</b>'
+          assert source.count(boot_marker) == 1, 'Unexpected boot screen markup'
+          source = source.replace(boot_marker, b'<div id="wlBoot552" role="status"><img src="wild-icon.png" alt="" style="display:block;margin:auto;width:min(48vw,180px);max-height:28vh;object-fit:contain;border-radius:22px"><b>WILD LIFE</b>', 1)
           marker = b'/* WILD_ASSETS_527 */ null'
           assert source.count(marker)==1, 'Asset marker missing or duplicated'
           assets = b''.join(Path(f'wild-assets-{i:02}.part').read_bytes() for i in range(1,5))
@@ -94,6 +97,7 @@ jobs:
           assert b'caseOddsBtn550' in source, 'Upload the new shop HTML first'
           dest = app/'src/main/assets'
           dest.mkdir(parents=True,exist_ok=True)
+          shutil.copyfile('wild-icon.png',dest/'wild-icon.png')
           account = Path('wild-account550.js').read_bytes()
           assert b'window.wildAccountChanged' in account
           assert b'wild-account550.js' not in source
