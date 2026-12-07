@@ -230,3 +230,17 @@ test('repeated reserve claims from different reward sources share the same cap',
   assert.ok(state.catXP.every(v=>v<20));
   assert.equal(allocateReserve550(state,100).total,0);
 });
+
+// Level coin bonuses retain legacy hero and financial asset semantics, without double payout.
+test('level reward bonus matrix preserves rounding and highest-level protection',()=>{
+  const {finishLevel550}=require('../wild-xp550.js');
+  for(const total of [100,250,2150,42650]) for(const hero of [0,1,2,3,4,5]) for(const assetBonus of [0,5,10,25,50]) {
+    const s={xpSchema550:1,hero,level:9,highestLevel:9,coins:100,catXP:caps550(total),xp:total,caseXP:37};
+    const base=25+Math.round(total/20), bonus=Math.round(base*((hero===1?15:0)+assetBonus)/100);
+    const t=finishLevel550(s,total,assetBonus);
+    assert.equal(t.base,base); assert.equal(t.bonus,bonus); assert.equal(t.coins,base+bonus);
+    assert.equal(t.state.coins,100+base+bonus); assert.equal(t.state.caseXP,37);
+    const replay=finishLevel550({...s,highestLevel:10},total,assetBonus);
+    assert.equal(replay.coins,0); assert.equal(replay.state.coins,100);
+  }
+});
