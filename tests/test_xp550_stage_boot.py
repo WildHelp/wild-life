@@ -280,6 +280,10 @@ assert.equal(fractions.loss4,0);
         self.assertIn("prepareXPBoot550(s,need())", staged_main)
         self.assertEqual(staged_knowledge.count("resolveXPAnswer550(s,need(),i+3,-loss508(1,i+3))"), 1)
         self.assertIn("Math.round(base*(1+(boost4(0)+boost4(4))/100))", staged_knowledge)
+        self.assertEqual(staged_knowledge.count("<h3>Географія та пам’ять</h3>"), 2)
+        self.assertIn("ліміт XP досягнуто", staged_knowledge)
+        self.assertNotIn("Три основні шкали — рівень. Додаткові — резерв XP.", staged_knowledge)
+        self.assertNotIn("Додаткові дисципліни поповнюють резерв XP.", staged_knowledge)
         with self.assertRaises(ValueError):
             stage_gameplay_pair(staged_main, knowledge)
         with self.assertRaises(ValueError):
