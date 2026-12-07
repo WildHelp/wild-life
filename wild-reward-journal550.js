@@ -17,11 +17,12 @@ function recoverProgress(storage,account,response){
  const p=read(storage);
  if(recoveryState(storage,account,response)!=='conflict')throw Error('not a verified conflict');
  const current=parse(storage.getItem(SAVE)),original=parse(p.raw);
- const lineage=current.googleRewardPending,prior=original.googleRewardPending;
+ const lineage=current.googleRewardPending,prior=p.lineage||original.googleRewardPending;
  if(!lineage||!prior||lineage.account!==account||lineage.delivery!==p.delivery||
     !equal(lineage,prior)||!valid(current)||current[MARK]&&current[MARK].account===account)
    throw Error('unverified local lineage');
  const next={...current,coins:current.coins+100,[MARK]:{account,delivery:p.delivery}};
+ delete next.googleRewardPending;
  const encoded=JSON.stringify(next);
  storage.setItem(SAVE,encoded);
  if(storage.getItem(SAVE)!==encoded)throw Error('save write failed');
@@ -91,5 +92,25 @@ function recoverCurrent(storage,account,response,confirmedRaw){
  storage.removeItem(KEY);
  return {applied:true,recovered:true,save:marked};
 }
-return {begin,apply,read,releaseConflict,recoveryState,recoverCurrent,recoverProgress};
+// Persist lineage locally without changing the exact payload sent to cloud.
+function attachLineage(storage,account){
+ const p=read(storage);
+ if(!p||p.account!==account)throw Error('account changed');
+ const raw=storage.getItem(SAVE),current=parse(raw);
+ if(!valid(current)||current[MARK]&&current[MARK].account===account)throw Error('invalid lineage');
+ const lineage={account,delivery:p.delivery};
+ if(p.lineage){
+   if(!equal(p.lineage,lineage))throw Error('invalid pending lineage');
+   if(equal(current.googleRewardPending,lineage))return current;
+ }
+ if(raw!==p.raw)throw Error('original save changed');
+ const record=JSON.stringify({...p,lineage});
+ storage.setItem(KEY,record);
+ if(storage.getItem(KEY)!==record)throw Error('lineage journal write failed');
+ const next={...current,googleRewardPending:lineage},encoded=JSON.stringify(next);
+ storage.setItem(SAVE,encoded);
+ if(storage.getItem(SAVE)!==encoded)throw Error('lineage save write failed');
+ return next;
+}
+return {begin,apply,read,releaseConflict,recoveryState,recoverCurrent,recoverProgress,attachLineage};
 });
