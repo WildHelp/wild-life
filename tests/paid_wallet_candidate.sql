@@ -91,6 +91,19 @@ begin
  if (select count(*) from public.wild_paid_case_claims where user_id=a)<>2 or (select available from public.wild_paid_wallets where user_id=a)<>1450 then raise exception 'Entitlement duplicate or balance mismatch'; end if;
 end $entitlement_test$;
 reset role;
+do $snapshot_grants$ begin
+ if has_function_privilege('authenticated','public.wild_paid_case_state(uuid)','execute') or has_function_privilege('anon','public.wild_paid_case_state(uuid)','execute') then raise exception 'Unsafe state permission'; end if;
+end $snapshot_grants$;
+set role service_role;
+do $snapshot_test$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; v jsonb;
+begin
+ v:=public.wild_paid_case_state(a);
+ if (v->'wallet'->>'available')::integer is distinct from 1450 or jsonb_array_length(v->'batches') is distinct from 2 or jsonb_array_length(v->'openings') is distinct from 2 or jsonb_array_length(v->'claims') is distinct from 2 then raise exception 'Snapshot mismatch'; end if;
+ v:=public.wild_paid_case_state(b);
+ if v is distinct from '{"wallet":{"available":0,"debt":0},"batches":[],"openings":[],"claims":[],"limit":1000}'::jsonb then raise exception 'Snapshot account isolation failed'; end if;
+end $snapshot_test$;
+reset role;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
 set role service_role;
 do $$ begin
