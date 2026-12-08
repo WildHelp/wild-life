@@ -198,9 +198,9 @@ reset role;
 -- Isolated account: full refund, spent refund, duplicate, before-credit,
 -- deleted owner, cross-account replay, and compensation by new paid credit.
 insert into auth.users values ('00000000-0000-0000-0000-000000000003'),('00000000-0000-0000-0000-000000000004');
-do $ begin
+do $$ begin
  if has_function_privilege('anon','public.wild_void_paid_purchase(text,timestamptz)','execute') or has_function_privilege('authenticated','public.wild_void_paid_purchase(text,timestamptz)','execute') or has_table_privilege('authenticated','public.wild_paid_voids','insert') then raise exception 'Void privilege leak'; end if;
-end $;
+end $$;
 set role service_role;
 do $refund$
 declare a uuid:='00000000-0000-0000-0000-000000000003'; b uuid:='00000000-0000-0000-0000-000000000004'; t timestamptz:='2026-12-08T00:00:00Z'; v jsonb;
@@ -227,9 +227,9 @@ end $refund$;
 reset role;
 delete from auth.users where id='00000000-0000-0000-0000-000000000004';
 set role service_role;
-do $ begin
+do $$ begin
  if public.wild_void_paid_purchase('deleted-refund',now())->>'status' is distinct from 'recorded' then raise exception 'Deleted owner void incorrect'; end if;
  begin perform public.wild_credit_paid_purchase('00000000-0000-0000-0000-000000000003','wild_coins_100','deleted-refund'); raise exception 'Expected tombstone'; exception when raise_exception then if sqlerrm<>'Receipt voided' then raise; end if; end;
-end $;
+end $$;
 reset role;
 \echo Actual paid wallet candidate passed
