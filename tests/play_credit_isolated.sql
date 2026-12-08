@@ -267,5 +267,31 @@ begin
  if not exists(select 1 from paid_fixture.wallet where account=a and available=85 and debt=0) then raise exception 'credit did not settle residual deficit'; end if;
 end $test$;
 \echo Paid entitlement refund and resale fixture passed
+
+-- Server-defined case purchase catalog; no client-supplied price or reward.
+create table paid_fixture.case_batch(account uuid not null, operation uuid not null, kind text not null check(kind in ('premium','equipment')), quantity integer not null check(quantity in (1,5,10)), remaining integer not null check(remaining>=0 and remaining<=quantity), primary key(account,operation), foreign key(account,operation) references paid_fixture.spend(account,operation));
+create function paid_fixture.buy_case_batch(a uuid,o uuid,k text,q integer) returns jsonb language plpgsql set search_path='' as $f$
+declare price integer; effect jsonb;
+begin
+ if k is null or k not in ('premium','equipment') or q is null or q not in (1,5,10) then raise exception 'invalid case selection'; end if;
+ price:=case k when 'premium' then 100 else 500 end;
+ effect:=jsonb_build_object('kind',k,'quantity',q);
+ perform paid_fixture.debit(a,o,price*q,effect);
+ insert into paid_fixture.case_batch(account,operation,kind,quantity,remaining) values(a,o,k,q,q) on conflict do nothing;
+ return effect;
+end $f$;
+do $test$
+declare a uuid:='00000000-0000-0000-0000-000000000006'; o uuid:='10000000-0000-0000-0000-000000000006'; o2 uuid:='10000000-0000-0000-0000-000000000007';
+begin
+ perform paid_fixture.credit(a,'case-catalog',1650);
+ perform paid_fixture.buy_case_batch(a,o,'premium',5);
+ perform paid_fixture.buy_case_batch(a,o,'premium',5);
+ perform paid_fixture.buy_case_batch(a,o2,'equipment',1);
+ begin perform paid_fixture.buy_case_batch(a,o,'premium',10); raise exception 'expected conflict'; exception when raise_exception then if sqlerrm<>'operation conflict' then raise; end if; end;
+ begin perform paid_fixture.buy_case_batch(a,o,'equipment',1); raise exception 'expected conflict'; exception when raise_exception then if sqlerrm<>'operation conflict' then raise; end if; end;
+ begin perform paid_fixture.buy_case_batch(a,o,'premium',2); raise exception 'expected invalid selection'; exception when raise_exception then if sqlerrm<>'invalid case selection' then raise; end if; end;
+ if (select available from paid_fixture.wallet where account=a)<>650 or (select sum(remaining) from paid_fixture.case_batch where account=a)<>6 or (select count(*) from paid_fixture.case_batch where account=a)<>2 then raise exception 'catalog debit mismatch'; end if;
+end $test$;
+\echo Paid case catalog prototype passed
 drop schema paid_fixture cascade;
 \echo Paid ledger concurrent debit fixture passed
