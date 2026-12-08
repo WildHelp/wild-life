@@ -144,10 +144,10 @@ def stage_paid_premium(source):
     i = source.index(render_start)
     j = source.index(render_end, i)
     fragment = source[i:j]
-    quiz = fragment.index("if(page==='quiz')")
+    quiz = fragment.index("if(page==='quiz'){let sec=a.querySelector('section');")
     prefix, suffix = fragment[:quiz], fragment[quiz:]
     if suffix.count('s.bag[i]') != 5:
-        raise ValueError('Unexpected premium quiz tier markers')
+        raise ValueError("Unexpected premium quiz tier markers: " + str(suffix.count("s.bag[i]")))
     suffix = suffix.replace('s.bag[i]', 'effectivePremiumTier550(i)')
     source = source[:i] + prefix + suffix + source[j:]
     # The final 5.4 renderer supersedes oldRender; use the same effective tier
