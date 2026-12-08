@@ -232,4 +232,20 @@ do $$ begin
  begin perform public.wild_credit_paid_purchase('00000000-0000-0000-0000-000000000003','wild_coins_100','deleted-refund'); raise exception 'Expected tombstone'; exception when raise_exception then if sqlerrm<>'Receipt voided' then raise; end if; end;
 end $$;
 reset role;
+do $heartbeat$ begin
+ if has_function_privilege('anon','public.wild_paid_checkout_ready()','execute') or has_function_privilege('authenticated','public.wild_mark_void_scan_complete(timestamptz)','execute') then raise exception 'Heartbeat permission leak'; end if;
+end $heartbeat$;
+set role service_role;
+do $fresh$
+begin
+ if public.wild_paid_checkout_ready() then raise exception 'Checkout must start closed'; end if;
+ perform public.wild_mark_void_scan_complete(now()-interval '5 minutes');
+ if not public.wild_paid_checkout_ready() then raise exception 'Fresh scan not recognized'; end if;
+ perform public.wild_mark_void_scan_complete(now()-interval '10 minutes');
+ if (select completed_at from public.wild_paid_reconciliation where singleton) is distinct from now()-interval '5 minutes' then raise exception 'Stale scan overwrote fresh scan'; end if;
+ begin perform public.wild_mark_void_scan_complete(now()+interval '1 hour'); raise exception 'Expected invalid scan'; exception when raise_exception then if sqlerrm<>'Invalid scan timestamp' then raise; end if; end;
+ update public.wild_paid_reconciliation set completed_at=now()-interval '7 hours';
+ if public.wild_paid_checkout_ready() then raise exception 'Stale reconciliation left checkout open'; end if;
+end $fresh$;
+reset role;
 \echo Actual paid wallet candidate passed
