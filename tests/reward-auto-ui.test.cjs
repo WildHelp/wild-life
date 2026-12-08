@@ -75,3 +75,32 @@ test('paid XP delivery restores exact reserve once and retains journal on change
  const g=setup();g.api.requestPaidXp(id);g.s.coins=21;g.localStorage.setItem('wildlife1',JSON.stringify(g.s));g.reply();assert.equal(g.s.caseXP,5);assert.equal(g.s.coins,21);assert.ok(g.api.paidXpPending(g.a.accountId));
  const h=setup();h.api.requestPaidXp(id);h.reply({result:{status:'save_conflict'}});assert.equal(h.s.caseXP,5);assert.equal(h.api.paidXpPending(h.a.accountId),null);
 });
+
+test('server premium abilities apply actual effects and share existing limits',()=>{
+ const names=['shoes','textbook','calculator','notebook','headphones','watch'];
+ function setup(i){
+  const a={connected:true,accountId:'account-a',busy:false};
+  const s={hero:0,level:1,coins:20,caseXP:5,correct:0,usedLevel:[0,0,0,0,0,0],skipUses:[0,0,0],bag:[0,0,0,0,0,0]};
+  const map=new Map(),localStorage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+  const window={},bridge={paidCaseAvailable:()=>true},document={getElementById:()=>null};
+  let renders=0,answers=0,makes=0;
+  const ctx={a,s,window,bridge,document,localStorage,state:()=>a,uses504:t=>[0,1,3,4,2][t],q:Object.assign(['Question','right'],{options:['right','wrong1','wrong2','wrong3'],hard:false}),mode:0,locked:false,usedItem:false,hidden:[],retry:false,double:false,feedback:'✓ Правильно!',remaining:()=>5,save:()=>{},shuffle:v=>v,answer:()=>{answers++;s.correct++;},make:()=>{makes++;},render:()=>renders++};
+  const api=vm.runInNewContext(ui.slice(start,end)+'\n({paidPremiumTier,paidPremiumLimit})',ctx);
+  const rows=[4,2].map((tier,j)=>{const id='00000000-0000-0000-0000-00000000000'+(j+1);return {opening_id:id,equipped:false,sold_for:null,xp_delivered:false,effect:{opening_id:id,xp_credited:5,item:{kind:'premium',tier,item:names[i]}}};});
+  window.wildReceivePaidCaseState(JSON.stringify({accountId:a.accountId,wallet:{available:0,debt:0},batches:[],openings:[],claims:rows,limit:1000}));
+  return {a,s,ctx,api,window,answers:()=>answers,makes:()=>makes,renders:()=>renders};
+ }
+ for(let i=0;i<6;i++){
+  const f=setup(i);assert.equal(f.api.paidPremiumTier(i),2);assert.equal(f.api.paidPremiumLimit(i),3);
+  f.window.wildUsePaidPremium(i);assert.equal(f.s.usedLevel[i],1);assert.equal(f.ctx.usedItem,true);assert.equal(f.s.bag[i],0);
+  if(i===0){assert.equal(f.answers(),1);assert.equal(f.s.correct,0);assert.equal(f.s.skipUses[0],1);}
+  if(i===1||i===2)assert.equal(f.ctx.hidden.length,i===1?2:1);
+  if(i===3)assert.equal(f.ctx.retry,true);
+  if(i===4)assert.equal(f.makes(),1);
+  if(i===5)assert.equal(f.ctx.double,true);
+  f.window.wildUsePaidPremium(i);assert.equal(f.s.usedLevel[i],1);
+  f.ctx.usedItem=false;f.s.usedLevel[i]=3;f.window.wildUsePaidPremium(i);assert.equal(f.s.usedLevel[i],3);
+  f.s.usedLevel[i]=0;f.a.accountId='other';f.window.wildUsePaidPremium(i);assert.equal(f.s.usedLevel[i],0);
+ }
+ const g=setup(2);g.ctx.mode=1;g.window.wildUsePaidPremium(2);assert.equal(g.s.usedLevel[2],0);
+});
