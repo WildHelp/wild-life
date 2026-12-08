@@ -136,8 +136,14 @@ export async function handlePurchase(req: Request) {
       return reply({ error: "Unsupported quantity" }, 400);
     }
 
+    // Fail closed until the independent paid wallet and its spend/restore
+    // contract are deployed. Never credit the legacy free-reward wallet.
+    if (Deno.env.get("WILD_PAID_WALLET_READY") !== "true") {
+      return reply({ error: "Paid wallet unavailable; retry later" }, 503);
+    }
+
     const result = await finalizePurchase(
-      async () => await supabase.rpc("wild_credit_purchase", {
+      async () => await supabase.rpc("wild_credit_paid_purchase", {
         p_user_id: user.id, p_product_id: product_id, p_purchase_token: purchase_token,
       }),
       purchase.consumptionState === 1,
