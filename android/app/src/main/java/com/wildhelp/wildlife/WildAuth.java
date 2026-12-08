@@ -569,6 +569,51 @@ final class WildAuth {
             });
         });
     }
+    private static boolean validPaidId(String id) {
+        return id != null && id.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
+    }
+    void requestPaidCaseAction(String owner, String action, String operation, String target,
+            int quantity, java.util.function.Consumer<String> delivery) {
+        if (!PAID_CASE_ROLLOUT || !matchesPlayReceiptOwner(owner) || delivery == null
+                || !validPaidId(operation)) return;
+        final JSONObject payload = new JSONObject();
+        try {
+            payload.put("action",action);
+            if ("buy".equals(action)) {
+                if (!("premium".equals(target)||"equipment".equals(target))
+                        || !(quantity==1||quantity==5||quantity==10)) return;
+                payload.put("operation_id",operation).put("kind",target).put("quantity",quantity);
+            } else if ("open".equals(action)) {
+                if (!validPaidId(target)) return;
+                payload.put("operation_id",operation).put("batch_id",target);
+            } else if ("claim".equals(action)) {
+                payload.put("opening_id",operation);
+            } else return;
+        } catch (Exception ignored) { return; }
+        final JSONObject current=session;
+        busy=true; label();
+        worker.execute(() -> {
+            String raw;
+            try {
+                JSONObject result=authenticatedPost(current,
+                    "https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/",
+                    "paid-case-action",payload);
+                if(result.optJSONObject("result")==null)throw new Exception("Invalid paid response");
+                raw=new JSONObject().put("ok",true).put("accountId",owner)
+                    .put("operationId",operation).put("action",action).put("result",result.getJSONObject("result")).toString();
+            } catch(Exception ignored) {
+                try { raw=new JSONObject().put("ok",false).put("accountId",owner)
+                    .put("operationId",operation).put("action",action).toString(); }
+                catch(Exception impossible){raw="{}";}
+            }
+            final String response=raw;
+            activity.runOnUiThread(() -> {
+                if(closed||session!=current)return;
+                busy=false; label();
+                if(matchesPlayReceiptOwner(owner))delivery.accept(response);
+            });
+        });
+    }
     // Native-only transport for a future verified purchase callback.
     // No WebView exposure, local credit or checkout activation.
     private JSONObject verifyPlayReceipt(JSONObject current, String product, String token) throws Exception {
