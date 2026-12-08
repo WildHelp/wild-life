@@ -17,9 +17,36 @@ final class WildBillingCatalog implements AutoCloseable {
     WildBillingCatalog(Activity activity) {
         this.activity = activity;
         client = BillingClient.newBuilder(activity)
-            .setListener((result, purchases) -> { /* Checkout is not enabled. */ })
+            .setListener((result, purchases) -> activity.runOnUiThread(() -> inspectPurchases(result, purchases)))
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .enableAutoServiceReconnection().build();
+    }
+
+    // Receipt inspection is native-only. No verification request or credit is
+    // dispatched until the paid wallet rollout and account binding are ready.
+    interface ReceiptReceiver {
+        void accept(String accountId, String productId, String purchaseToken);
+    }
+    private ReceiptReceiver receiptReceiver;
+    void setReceiptReceiver(ReceiptReceiver receiver) {
+        if (!closed) receiptReceiver = receiver;
+    }
+    private void inspectPurchases(BillingResult result, List<Purchase> purchases) {
+        if (closed || receiptReceiver == null || result == null || purchases == null
+                || result.getResponseCode() != BillingClient.BillingResponseCode.OK) return;
+        for (Purchase purchase : purchases) {
+            if (purchase == null || purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED
+                    || purchase.getQuantity() != 1 || purchase.getProducts().size() != 1) continue;
+            String product = purchase.getProducts().get(0);
+            boolean allowed = false;
+            for (String id : IDS) if (id.equals(product)) allowed = true;
+            AccountIdentifiers account = purchase.getAccountIdentifiers();
+            String owner = account == null ? null : account.getObfuscatedAccountId();
+            String token = purchase.getPurchaseToken();
+            if (!allowed || owner == null || owner.trim().isEmpty() || owner.length() > 64
+                    || token == null || token.trim().isEmpty() || token.length() > 4096) continue;
+            receiptReceiver.accept(owner, product, token);
+        }
     }
 
     String getSnapshot() { return snapshot; }
@@ -69,6 +96,7 @@ final class WildBillingCatalog implements AutoCloseable {
     }
     @Override public void close() {
         closed = true;
+        receiptReceiver = null;
         snapshot = "{}";
         client.endConnection();
     }
