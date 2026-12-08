@@ -451,7 +451,10 @@ returns void language plpgsql security invoker set search_path='' as $scan$
 begin
  if p_started_at is null or p_started_at>now() or p_started_at<now()-interval '1 hour' then raise exception 'Invalid scan timestamp'; end if;
  insert into public.wild_paid_reconciliation(singleton,completed_at) values(true,p_started_at)
- on conflict(singleton) do update set completed_at=greatest(public.wild_paid_reconciliation.completed_at,excluded.completed_at);
+ on conflict(singleton) do update set completed_at=greatest(public.wild_paid_reconciliation.completed_at,excluded.completed_at)
+ where public.wild_paid_reconciliation.completed_at>=excluded.completed_at-interval '29 days';
+ -- The Publisher API retains only the most recent 30 days.
+ if not found then raise exception 'Void scan history gap requires reconciliation'; end if;
 end $scan$;
 create function public.wild_paid_checkout_ready()
 returns boolean language sql stable security invoker set search_path='' as $ready$
