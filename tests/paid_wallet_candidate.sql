@@ -134,6 +134,21 @@ begin
  begin perform public.wild_sell_paid_equipment(a,'40000000-0000-0000-0000-000000000002'); raise exception 'Expected premium rejection'; exception when raise_exception then if sqlerrm<>'Item unavailable' then raise; end if; end;
 end $sale_test$;
 reset role;
+do $xp_grants$ begin
+ if has_function_privilege('authenticated','public.wild_redeem_paid_xp(uuid,uuid)','execute') or has_function_privilege('anon','public.wild_redeem_paid_xp(uuid,uuid)','execute') or has_table_privilege('authenticated','public.wild_paid_xp_redemptions','insert') then raise exception 'Unsafe XP permissions'; end if;
+end $xp_grants$;
+set role service_role;
+do $xp_test$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; op uuid:='40000000-0000-0000-0000-000000000002'; v jsonb;
+begin
+ v:=public.wild_redeem_paid_xp(a,op);
+ if (v->>'xp')::integer is distinct from 20 or v->>'opening_id' is distinct from op::text then raise exception 'XP mismatch'; end if;
+ if public.wild_redeem_paid_xp(a,op) is distinct from v then raise exception 'XP replay mismatch'; end if;
+ if (select count(*) from public.wild_paid_xp_redemptions where user_id=a)<>1 then raise exception 'Duplicate XP redemption'; end if;
+ begin perform public.wild_redeem_paid_xp(b,op); raise exception 'Expected isolation'; exception when raise_exception then if sqlerrm<>'XP unavailable' then raise; end if; end;
+ begin perform public.wild_redeem_paid_xp(a,'20000000-0000-0000-0000-000000000002'); raise exception 'Expected non-XP rejection'; exception when raise_exception then if sqlerrm<>'XP unavailable' then raise; end if; end;
+end $xp_test$;
+reset role;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
 set role service_role;
 do $$ begin
