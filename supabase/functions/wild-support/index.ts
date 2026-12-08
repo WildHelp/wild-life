@@ -16,6 +16,18 @@ async function telegram(method: string, body: unknown) {
  const data=await res.json();
  if(!res.ok || data.ok!==true) throw new Error("Telegram request failed");
 }
+// Server-side only: never send the service credential to Telegram or clients.
+async function rpc(name:string, args:Record<string,unknown>){
+ const url=Deno.env.get("SUPABASE_URL");
+ const key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+ if(!url||!key) throw new Error("Database not configured");
+ const res=await fetch(url+"/rest/v1/rpc/"+name,{
+  method:"POST",headers:{"apikey":key,"Authorization":"Bearer "+key,"Content-Type":"application/json"},
+  body:JSON.stringify(args),signal:AbortSignal.timeout(10000)
+ });
+ if(!res.ok) throw new Error("Support database request failed");
+ return await res.json();
+}
 Deno.serve(async req=>{
  if(req.method!=="POST") return new Response("Method not allowed",{status:405});
  if(!secret || !token) return new Response("Not configured",{status:503});
@@ -49,11 +61,14 @@ Deno.serve(async req=>{
    }
   }
   let lang:Lang=sender?.language_code?.startsWith("en")?"en":"uk";
+  const savedLang=await rpc("wild_support_language",{p_chat_id:message.chat.id,p_lang:null});
+  if(savedLang==="uk"||savedLang==="en") lang=savedLang;
   let command:Command|null=null;
   if(callback){
    const parts=typeof callback.data==="string"?callback.data.split(":"):[];
    if(parts.length===2 && (parts[0]==="uk"||parts[0]==="en") && commands.includes(parts[1] as Command)){
     lang=parts[0];command=parts[1] as Command;
+    if(command==="start") await rpc("wild_support_language",{p_chat_id:message.chat.id,p_lang:lang});
    }
    if(typeof callback.id==="string") await telegram("answerCallbackQuery",{callback_query_id:callback.id});
    if(parts.length===2 && (parts[0]==="uk"||parts[0]==="en") && ["request_delete","request_support"].includes(parts[1])){
@@ -62,8 +77,13 @@ Deno.serve(async req=>{
      await telegram("sendMessage",{chat_id:message.chat.id,text:lang==="uk"?"Передавання звернень ще не налаштовано. Зверніться до @wild1204.":"Ticket delivery is not configured. Contact @wild1204."});
      return new Response("OK");
     }
-    const category=parts[1]==="request_delete"?"Account deletion / Видалення акаунта":"General support / Підтримка";
-    await telegram("sendMessage",{chat_id:admin,text:"WILD SUPPORT\nRequest #"+update.update_id+"\n"+category+"\nTelegram chat ID: "+message.chat.id+"\nLanguage: "+lang+"\nContact via bot; ownership not verified."});
+    const kind=parts[1]==="request_delete"?"delete":"support";
+    const ticket=await rpc("wild_support_open_ticket",{p_chat_id:message.chat.id,p_category:kind,p_lang:lang});
+    if(!Number.isSafeInteger(ticket?.id)||ticket.id<=0) throw new Error("Invalid ticket");
+    const category=kind==="delete"?"Account deletion / Видалення акаунта":"General support / Підтримка";
+    // Until delivery receipts exist, retry notifications even for existing tickets.
+    // The stable ticket ID allows administrators to recognize duplicate notifications.
+    await telegram("sendMessage",{chat_id:admin,text:"WILD SUPPORT\nRequest #"+ticket.id+"\n"+category+"\nTelegram chat ID: "+message.chat.id+"\nLanguage: "+lang+"\nContact via bot; ownership not verified."});
     await telegram("sendMessage",{chat_id:message.chat.id,text:lang==="uk"?"Звернення передано адміністратору. Це не підтвердження видалення.":"Request sent to the administrator. This does not confirm deletion."});
     return new Response("OK");
    }
