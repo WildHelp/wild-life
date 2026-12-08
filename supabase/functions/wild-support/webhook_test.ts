@@ -1,5 +1,5 @@
 Deno.test("webhook security and menu routing", async () => {
- const env:Record<string,string>={WILD_SUPPORT_WEBHOOK_SECRET:"test-secret",WILD_SUPPORT_BOT_TOKEN:"999:fake",WILD_SUPPORT_ADMIN_CHAT_ID:"100",SUPABASE_URL:"https://example.invalid",SUPABASE_SERVICE_ROLE_KEY:"fake-service-key"};
+ const env:Record<string,string>={WILD_SUPPORT_WEBHOOK_SECRET:"test-secret-0123456789-abcdefghijklmnop",WILD_SUPPORT_BOT_TOKEN:"999:fake",WILD_SUPPORT_ADMIN_CHAT_ID:"100",SUPABASE_URL:"https://example.invalid",SUPABASE_SERVICE_ROLE_KEY:"fake-service-key"};
  for(const [k,v] of Object.entries(env)) Deno.env.set(k,v);
  const calls:{url:string,body:any}[]=[];
  const original=globalThis.fetch;
@@ -7,7 +7,8 @@ Deno.test("webhook security and menu routing", async () => {
   const url=String(input),body=JSON.parse(String(init?.body??"{}"));
   calls.push({url,body});
   let result:unknown={ok:true};
-  if(url.includes("/rpc/wild_support_language")) result="uk";
+  if(url.endsWith("/getMe")) result={ok:true,result:{username:"WildLegendSupportBot"}};
+  else if(url.includes("/rpc/wild_support_language")) result="uk";
   else if(url.includes("/rpc/wild_support_active_ticket")) result=null;
   else if(url.includes("/rpc/")) throw new Error("Unexpected RPC");
   return new Response(JSON.stringify(result),{headers:{"Content-Type":"application/json"}});
@@ -15,10 +16,20 @@ Deno.test("webhook security and menu routing", async () => {
  try {
   const {handleWebhook}=await import("./index.ts");
   const assert=(condition:boolean,message:string)=>{if(!condition) throw new Error(message);};
-  const request=(body:unknown,secret="test-secret")=>new Request("https://example.invalid",{method:"POST",headers:{"X-Telegram-Bot-Api-Secret-Token":secret},body:JSON.stringify(body)});
+  const request=(body:unknown,secret="test-secret-0123456789-abcdefghijklmnop")=>new Request("https://example.invalid",{method:"POST",headers:{"X-Telegram-Bot-Api-Secret-Token":secret},body:JSON.stringify(body)});
   const message=(text:string)=>({message:{chat:{id:101,type:"private"},from:{id:101,language_code:"en"},text}});
   assert((await handleWebhook(request(message("/start"),"wrong"))).status===403,"Invalid secret accepted");
   assert(calls.length===0,"Unauthorized request performed network calls");
+  const activation={operation:"register_wild_support_webhook",url:"https://untrusted.invalid"};
+  assert((await handleWebhook(request(activation,"wrong"))).status===403,"Unauthorized activation accepted");
+  assert(calls.length===0,"Unauthorized activation made network calls");
+  assert((await handleWebhook(request(activation))).status===200,"Activation failed");
+  assert(calls.some(c=>c.url.endsWith("/getMe")),"Bot identity not checked");
+  const registration=calls.find(c=>c.url.endsWith("/setWebhook"));
+  assert(registration?.body.url==="https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/wild-support","Webhook destination not fixed");
+  assert(registration?.body.secret_token===env.WILD_SUPPORT_WEBHOOK_SECRET,"Webhook secret not set");
+  calls.length=0;
+
   assert((await handleWebhook(request(message("/start")))).status===200,"Start failed");
   assert(calls.some(c=>c.url.endsWith("/sendMessage")&&c.body.chat_id===101&&c.body.text.includes("Вітаємо")),"Saved language ignored");
   calls.length=0;
