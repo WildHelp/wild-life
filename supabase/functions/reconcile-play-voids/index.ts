@@ -20,6 +20,7 @@ export async function handleReconciliation(req:Request){
   if(Deno.env.get("WILD_PAID_WALLET_READY")!=="true"||Deno.env.get("WILD_VOID_RECONCILE_ENABLED")!=="true")return reply({error:"Reconciliation disabled"},503);
   try{
     const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
+    const startedAt=new Date().toISOString();
     const accessToken=await googleAccessToken();
     const scan=await reconcileVoids({
       fetchPage:async(token?:string)=>{
@@ -37,6 +38,8 @@ export async function handleReconciliation(req:Request){
         return data;
       }
     });
+    const {error}=await db.rpc('wild_mark_void_scan_complete',{p_started_at:startedAt});
+    if(error)throw new Error('Reconciliation heartbeat failed');
     return reply({success:true,...scan});
   }catch{return reply({error:"Incomplete reconciliation; retry"},503);}
 }
