@@ -52,6 +52,7 @@ final class WildAuth {
     private volatile boolean closed;
     private JSONObject session;
     private boolean busy;
+    private long paidReceiptRevision = 0;
     WildAuth(Activity activity, Button button) { this(activity, button, null); }
     WildAuth(Activity activity, Button button, Runnable changed) {
         this.activity = activity;
@@ -81,6 +82,7 @@ final class WildAuth {
                 .put("cloudPreviewLevel",session == null ? 0 : session.optInt("wild_cloud_preview_level",0))
                 .put("cloudPreviewRevision",session == null ? 0L : session.optLong("wild_cloud_preview_revision",0L))
                 .put("cloudRestoreReady",session != null && session.has("wild_cloud_restore_payload") && session.optLong("wild_cloud_restore_revision",-1)==session.optLong("wild_cloud_revision",0))
+                .put("paidReceiptRevision",paidReceiptRevision)
                 .put("message",message).toString();
         } catch (Exception ignored) { displayState = "{}"; }
         if (changed != null) changed.run();
@@ -542,6 +544,9 @@ final class WildAuth {
             activity.runOnUiThread(() -> {
                 if (closed || session != current) return;
                 pendingPlayReceipts.remove(receipt.token);
+                // The server may have credited or reversed coins even if the
+                // final response was lost. Invalidate the WebView snapshot.
+                paidReceiptRevision++;
                 busy = false; message = result; label();
             });
         });
