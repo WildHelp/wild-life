@@ -481,6 +481,19 @@ final class WildAuth {
         current.put("expires_at",renewed.optLong("expires_at",0));
     }
     private JSONObject sessionRpc(JSONObject current, String path, JSONObject data) throws Exception {
+        return authenticatedPost(current, REST, path, data);
+    }
+    // Native-only transport for a future verified purchase callback.
+    // No WebView exposure, local credit or checkout activation.
+    private JSONObject verifyPlayReceipt(JSONObject current, String product, String token) throws Exception {
+        if (!("wild_coins_100".equals(product) || "wild_coins_250".equals(product)
+                || "wild_coins_500".equals(product) || "wild_coins_1650".equals(product))
+                || token == null || token.trim().isEmpty() || token.length() > 4096)
+            throw new IllegalArgumentException("Invalid purchase receipt");
+        return authenticatedPost(current, "https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/",
+                "verify-play-purchase", new JSONObject().put("product_id", product).put("purchase_token", token));
+    }
+    private JSONObject authenticatedPost(JSONObject current, String base, String path, JSONObject data) throws Exception {
         long expires = current.optLong("expires_at",0);
         boolean refreshed = false;
         if (expires > 0 && expires <= System.currentTimeMillis()/1000L + 60L) {
@@ -488,13 +501,13 @@ final class WildAuth {
             refreshed = true;
         }
         try {
-            return postTo(REST,path,data,current.getString("access_token"));
+            return postTo(base,path,data,current.getString("access_token"));
         } catch (HttpFailure failure) {
             // Retry only an explicit authentication rejection, not timeouts or
             // ambiguous write failures. Revision checks still protect cloud writes.
             if (failure.status != 401 || refreshed) throw failure;
             refreshActiveSession(current);
-            return postTo(REST,path,data,current.getString("access_token"));
+            return postTo(base,path,data,current.getString("access_token"));
         }
     }
     private JSONObject post(String path, JSONObject data, String token) throws Exception {
