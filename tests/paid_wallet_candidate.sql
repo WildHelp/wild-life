@@ -173,11 +173,17 @@ begin
  if public.wild_deliver_paid_xp(b,op,1,jsonb_set(p,'{coins}','99'))->>'status' is distinct from 'save_conflict' then raise exception 'Payload conflict missing'; end if;
  if exists(select 1 from public.wild_paid_xp_redemptions where user_id=b) then raise exception 'Conflicting save consumed XP'; end if;
  v:=public.wild_deliver_paid_xp(b,op,1,p);
- if v->>'status' is distinct from 'delivered' or (v->>'revision')::bigint is distinct from 2 or v->'payload' is distinct from jsonb_set(p,'{caseXP}','27') then raise exception 'XP save delivery mismatch'; end if;
+ if v->>'status' is distinct from 'delivered' or (v->>'revision')::bigint is distinct from 2 or v->'payload' is distinct from (jsonb_set(p,'{caseXP}','27') || jsonb_build_object('paidXpRevision550',1,'paidXpOwner550',b::text,'paidXpLast550',op::text)) then raise exception 'XP save delivery mismatch'; end if;
  if public.wild_deliver_paid_xp(b,op,1,p) is distinct from v then raise exception 'Lost response replay mismatch'; end if;
  if (select payload from wild_internal.game_saves where user_id=b) is distinct from v->'payload' then raise exception 'Saved XP mismatch'; end if;
  update wild_internal.game_saves set revision=3,payload=jsonb_set(payload,'{coins}','30') where user_id=b;
- if public.wild_deliver_paid_xp(b,op,1,p)->>'status' is distinct from 'recovery_required' then raise exception 'Stale replay should require recovery'; end if;
+ if public.wild_deliver_paid_xp(b,op,1,p) is distinct from v then raise exception 'Updated ordinary backup should recover exact paid delivery'; end if;
+ begin
+  update wild_internal.game_saves set revision=4,payload=p where user_id=b;
+  raise exception 'Expected stale save rejection';
+ exception when check_violation then null;
+ end;
+ if (select revision from wild_internal.game_saves where user_id=b) is distinct from 3::bigint then raise exception 'Stale save changed revision'; end if;
  if (select payload->>'caseXP' from wild_internal.game_saves where user_id=b) is distinct from '27' then raise exception 'XP applied twice'; end if;
  if (select count(*) from public.wild_paid_xp_deliveries where user_id=b)<>1 then raise exception 'Duplicate delivery'; end if;
  if not exists(select 1 from jsonb_array_elements(public.wild_paid_case_state(b)->'claims') c where c->>'opening_id'=op::text and (c->>'xp_delivered')::boolean) then raise exception 'XP delivery snapshot missing'; end if;
