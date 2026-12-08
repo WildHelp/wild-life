@@ -16,14 +16,9 @@ Deno.serve(async (req) => {
     try { body=await req.json(); } catch { return reply({error:"Invalid request"},400); }
     if(!body || typeof body !== "object" || Array.isArray(body)) return reply({error:"Invalid request"},400);
     if(body.action === "state") {
-      const [wallet,batches,openings,claims]=await Promise.all([
-        db.from("wild_paid_wallets").select("available,debt").eq("user_id",user.id).maybeSingle(),
-        db.from("wild_paid_case_batches").select("operation_id,kind,quantity,remaining").eq("user_id",user.id).order("operation_id").limit(1000),
-        db.from("wild_paid_case_openings").select("opening_id,batch_id,outcome").eq("user_id",user.id).order("opening_id").limit(1000),
-        db.from("wild_paid_case_claims").select("opening_id,effect").eq("user_id",user.id).order("opening_id").limit(1000),
-      ]);
-      if(wallet.error || batches.error || openings.error || claims.error) return reply({error:"State unavailable"},503);
-      return reply({wallet:wallet.data??{available:0,debt:0},batches:batches.data,openings:openings.data,claims:claims.data,limit:1000});
+      const {data,error}=await db.rpc("wild_paid_case_state",{p_user_id:user.id});
+      if(error||!data) return reply({error:"State unavailable"},503);
+      return reply(data);
     }
     // Only explicit database domain rejections are terminal. Return a structured
     // result over HTTP 200, never infer terminal status from a transport failure.
