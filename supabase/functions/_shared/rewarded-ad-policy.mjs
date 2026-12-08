@@ -4,6 +4,8 @@
 export const TEMP_ITEMS=Object.freeze(['shoes','textbook','calculator','notebook','headphones','watch']);
 export const COIN_LIMIT=5;
 export const GOLDEN_LIMIT=3;
+// completedToday is scoped to the selected item, not all temporary items.
+export const TEMP_ITEM_LIMIT=5;
 export function rewardForVerifiedView(placement,completedToday,item=null){
   if(!Number.isSafeInteger(completedToday)||completedToday<0)throw new Error('Invalid count');
   if(placement==='coins'){
@@ -18,6 +20,7 @@ export function rewardForVerifiedView(placement,completedToday,item=null){
   }
   if(placement==='temporary'){
     if(!TEMP_ITEMS.includes(item))throw new Error('Invalid item');
+    if(completedToday>=TEMP_ITEM_LIMIT)throw new Error('Daily limit');
     return {kind:'temporary_item',item,tier:1,quantity:1};
   }
   throw new Error('Invalid placement');
