@@ -87,13 +87,13 @@
     }catch(_){return null;}
   }
   function rollbackLocal(p,dialog){
-    if(rewardPending()){restoreMessage(dialog,'Спочатку завершіть отримання бонусу Google.');return;}
+    if(rewardPending()||paidXpBlocked()){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
     let wrote=false;
     const previousSave=save;
     try{
       const copy=readInsurance();
       if(!copy||copy.raw!==p.insurance||localStorage.getItem(SAVE_KEY)!==p.raw||JSON.stringify(s)!==p.live)throw new Error('changed');
-      if(copy.previous===p.raw)throw new Error('same');
+      if(copy.previous===p.raw||!paidXpCanRestore(copy.previous,state().accountId))throw new Error('Unsafe rollback');
       const before=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:p.raw});
       localStorage.setItem(UNDO_KEY,before);
       if(localStorage.getItem(UNDO_KEY)!==before)throw new Error('backup');
@@ -162,11 +162,12 @@
     const dialog=document.getElementById('wlAccountDialog'), a=state();
     if(!request||!dialog||!dialog.open||a.busy||!a.connected||a.email!==request.email||
        revision!==request.revision||a.cloudRevision!==revision) return;
-    if(rewardPending()){restoreMessage(dialog,'Спочатку завершіть отримання бонусу Google.');return;}
+    if(rewardPending()||paidXpBlocked()){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
     let wrote=false;
     const previousSave=save;
     try {
       validRestore(raw,request.level);
+      if(!paidXpCanRestore(raw,a.accountId))throw new Error('Unsafe XP restore');
       if(localStorage.getItem(SAVE_KEY)!==request.previous||JSON.stringify(s)!==request.live) throw new Error('local changed');
       const insurance=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:request.previous});
       localStorage.setItem(RECOVERY_KEY,insurance);
@@ -209,7 +210,7 @@
         const p=pendingBackup,a=state();
         cancelBackup();
         if(!p||a.busy)return;
-        if(rewardPending()){restoreMessage(dialog,'Спочатку завершіть отримання бонусу Google.');return;}
+        if(rewardPending()||paidXpBlocked()){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
         if(p.undo){rollbackLocal(p,dialog);return;}
         if(p.reward){
           try {
@@ -338,7 +339,7 @@
     try{return !!window.WildRewardJournal.read(localStorage);}catch(_){return true;}
   }
   function tryAutomaticReward(a){
-    if(!autoEnabled()||!a.connected||a.busy||!a.accountId||autoInFlight||Date.now()<autoRetryAt)return;
+    if(!autoEnabled()||!a.connected||a.busy||!a.accountId||autoInFlight||Date.now()<autoRetryAt||paidXpBlocked())return;
     try{
       const journal=window.WildRewardJournal;
       let p=journal.read(localStorage);
@@ -434,7 +435,7 @@
   }
   function dispatchPaid(action,target,quantity){
     const a=state();
-    if(!paidAvailable(a)||a.busy||typeof bridge.requestPaidCaseAction!=='function')return;
+    if(!paidAvailable(a)||a.busy||paidXpBlocked()||typeof bridge.requestPaidCaseAction!=='function')return;
     try{
       let p=paidPending(a.accountId);
       if(!p){
@@ -475,31 +476,76 @@
        !paidInt(p.amount)||p.amount<1||p.amount>150||typeof p.raw!=='string')throw new Error('Invalid XP journal');
     return p;
   }
+  function samePaidSave(a,b){
+    if(a===b)return true;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&samePaidSave(a[k],b[k]));
+  }
+  function paidXpSequence(data,owner){
+    if(data.paidXpRevision550===undefined){
+      if(data.paidXpOwner550!==undefined||data.paidXpLast550!==undefined)throw new Error('Invalid paid lineage');
+      return 0;
+    }
+    if(!paidInt(data.paidXpRevision550)||data.paidXpRevision550<1||data.paidXpOwner550!==owner||!paidUuid(data.paidXpLast550))throw new Error('Invalid paid lineage');
+    return data.paidXpRevision550;
+  }
+  const paidXpLineage=p=>({owner:p.owner,opening:p.opening,revision:p.revision,amount:p.amount});
+  function paidXpBlocked(){
+    try{const a=state();return !!s.paidXpPending550||!!(a.accountId&&paidXpPending(a.accountId));}catch(_){return true;}
+  }
+  function paidXpCanRestore(raw,owner){
+    try{
+      const target=raw===null?{}:JSON.parse(raw);
+      if(target.paidXpPending550)return false;
+      const seq=paidXpSequence(target,owner);
+      if(s.paidXpRevision550!==undefined&&(!owner||s.paidXpOwner550===owner)){
+        if(seq<paidXpSequence(s,s.paidXpOwner550))return false;
+        if(seq===s.paidXpRevision550&&target.paidXpLast550!==s.paidXpLast550)return false;
+      }
+      return true;
+    }catch(_){return false;}
+  }
+  function writePaidXpLocal(current,next){
+    if(typeof current!=='string'||localStorage.getItem(SAVE_KEY)!==current||JSON.stringify(s)!==current)throw new Error('Local progress changed');
+    const raw=JSON.stringify(next);
+    localStorage.setItem(SAVE_KEY,raw);
+    if(localStorage.getItem(SAVE_KEY)!==raw)throw new Error('XP save failed');
+    Object.assign(s,next);
+    if(!Object.hasOwn(next,'paidXpPending550'))delete s.paidXpPending550;
+  }
   function requestPaidXp(opening){
     const a=state();
     if(!paidAvailable(a)||a.busy||typeof bridge.requestPaidXpDelivery!=='function')return;
     try{
       let p=paidXpPending(a.accountId);
       if(!p){
-        if(!opening||paidPending(a.accountId)||rewardPending()||!a.cloudAvailable||!paidInt(a.cloudRevision)||a.cloudRevision<1)return;
+        if(!opening||paidPending(a.accountId)||rewardPending()||paidXpBlocked()||!a.cloudAvailable||!paidInt(a.cloudRevision)||a.cloudRevision<1)return;
         const reward=paidSnapshot?.accountId===a.accountId&&paidSnapshot.xpRewards.find(x=>x.id===opening);
         const raw=localStorage.getItem(SAVE_KEY);
         if(!reward||!raw||JSON.stringify(s)!==raw||s.hero==null)return;
         validRestore(raw,s.level);
+        paidXpSequence(s,a.accountId);
         if(!paidInt(s.caseXP)||!paidInt(s.caseXP+reward.amount))return;
         p={owner:a.accountId,opening,revision:a.cloudRevision,amount:reward.amount,raw};
         const serialized=JSON.stringify(p);
         localStorage.setItem(paidXpKey(a.accountId),serialized);
         if(localStorage.getItem(paidXpKey(a.accountId))!==serialized)throw new Error('XP journal unavailable');
       }else if(opening)return;
+      const current=localStorage.getItem(SAVE_KEY),before=JSON.parse(p.raw);
+      const expected=paidXpSequence(before,p.owner)+1;
+      if(s.paidXpOwner550===p.owner&&s.paidXpLast550===p.opening&&s.paidXpRevision550===expected&&JSON.stringify(s)===current){
+        localStorage.removeItem(paidXpKey(p.owner));projectPaid(a);return;
+      }
+      // Attach lineage before dispatch. Gameplay may continue while a response
+      // is in flight; normal save() retains the marker across restarts.
+      if(!s.paidXpPending550&&current===p.raw){
+        writePaidXpLocal(current,{...before,paidXpPending550:paidXpLineage(p)});
+      }
+      if(!samePaidSave(s.paidXpPending550,paidXpLineage(p)))throw new Error('XP lineage unavailable');
       bridge.requestPaidXpDelivery(p.owner,p.opening,p.revision,p.raw);
-    }catch(_){paidNotice={owner:a.accountId,text:'Не вдалося підготувати отримання XP.'};projectPaid(a);}
-  }
-  function samePaidSave(a,b){
-    if(a===b)return true;
-    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
-    const keys=Object.keys(a);
-    return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&samePaidSave(a[k],b[k]));
+      projectPaid(a);
+    }catch(_){paidNotice={owner:a.accountId,text:'Не вдалося підготувати отримання XP. Перевірте акаунт і хмарну копію.'};projectPaid(a);}
   }
   window.wildReceivePaidXpDelivery=function(raw){
     const a=state();
@@ -507,35 +553,51 @@
     try{
       const v=JSON.parse(raw),p=paidXpPending(a.accountId);
       if(!p||v.accountId!==p.owner||v.openingId!==p.opening)return;
-      const result=v.result;
-      if(v.rejected===true||result?.status==='save_conflict'){
+      const result=v.result,before=JSON.parse(p.raw),expected=paidXpSequence(before,p.owner)+1;
+      const current=localStorage.getItem(SAVE_KEY),live=JSON.parse(current||'null');
+      if(!live||JSON.stringify(s)!==current)throw new Error('Local save unavailable');
+      const linked=samePaidSave(live.paidXpPending550,paidXpLineage(p));
+      if(result?.status==='save_conflict'||(v.rejected===true&&['XP unavailable','Invalid XP delivery','Invalid XP save'].includes(v.reason))){
+        if(!linked)throw new Error('XP lineage unavailable');
+        const next={...live};delete next.paidXpPending550;writePaidXpLocal(current,next);
         localStorage.removeItem(paidXpKey(p.owner));
         paidNotice={owner:p.owner,text:'XP не перенесено. Перевірте та збережіть актуальний прогрес у хмару.'};
       }else if(result?.status==='delivered'){
         if(result.opening_id!==p.opening||result.revision!==p.revision+1)throw new Error('XP identity');
-        const before=JSON.parse(p.raw),after=result.payload;
+        const after=result.payload;
         validRestore(JSON.stringify(after),before.level);
-        if(!samePaidSave({...before,caseXP:before.caseXP+p.amount},after))throw new Error('Unexpected XP effect');
-        const current=localStorage.getItem(SAVE_KEY);
-        // A reload after a successful local write must not reapply the reward.
-        if(current&&samePaidSave(JSON.parse(current),after)&&samePaidSave(s,after)){
-          localStorage.removeItem(paidXpKey(p.owner));
-        }else{
-          if(current!==p.raw||JSON.stringify(s)!==p.raw)throw new Error('Local progress changed');
-          const insurance=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:p.raw});
+        const lineage={paidXpRevision550:expected,paidXpOwner550:p.owner,paidXpLast550:p.opening};
+        if(!samePaidSave({...before,caseXP:before.caseXP+p.amount,...lineage},after))throw new Error('Unexpected XP effect');
+        if(live.paidXpOwner550!==p.owner||live.paidXpLast550!==p.opening||live.paidXpRevision550!==expected){
+          if(!linked||paidXpSequence(live,p.owner)!==expected-1||!paidInt(live.caseXP)||!paidInt(live.caseXP+p.amount)||live.hero==null)throw new Error('XP lineage changed');
+          const insurance=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:current});
           localStorage.setItem(RECOVERY_KEY,insurance);
           if(localStorage.getItem(RECOVERY_KEY)!==insurance)throw new Error('XP insurance');
-          // Preserve original property order and apply the exact verified value.
-          const next=JSON.stringify({...before,caseXP:after.caseXP});
-          localStorage.setItem(SAVE_KEY,next);
-          if(localStorage.getItem(SAVE_KEY)!==next)throw new Error('XP save failed');
-          s.caseXP=after.caseXP;
-          localStorage.removeItem(paidXpKey(p.owner));
+          const next={...live,caseXP:live.caseXP+p.amount,...lineage};delete next.paidXpPending550;
+          writePaidXpLocal(current,next);
         }
+        localStorage.removeItem(paidXpKey(p.owner));
         paidNotice={owner:p.owner,text:'XP додано до резерву персонажа.'};
         paidSnapshot=null;
         if(typeof render==='function')render();
-      }else paidNotice={owner:p.owner,text:'XP очікує відновлення. Повторіть запит без зміни збереження.'};
+      }else if(result?.status==='recovery_required'){
+        const after=result.payload;
+        if(result.opening_id!==p.opening||result.delivered_sequence!==expected||result.revision!==a.cloudRevision||!after||paidXpSequence(after,p.owner)<expected||after.paidXpPending550)throw new Error('Invalid XP recovery');
+        validRestore(JSON.stringify(after),after.level);
+        if(after.paidXpRevision550===expected&&after.paidXpLast550!==p.opening)throw new Error('Wrong XP recovery');
+        if(!window.confirm('Нагороду вже зараховано у хмарі. Відновити актуальну хмарну копію? Локальні зміни можуть бути замінені; страхову копію буде збережено.'))return;
+        const insurance=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:current});
+        localStorage.setItem(RECOVERY_KEY,insurance);
+        if(localStorage.getItem(RECOVERY_KEY)!==insurance)throw new Error('XP insurance');
+        const next=JSON.stringify(after);
+        if(localStorage.getItem(SAVE_KEY)!==current||JSON.stringify(s)!==current)throw new Error('Local progress changed');
+        localStorage.setItem(SAVE_KEY,next);
+        if(localStorage.getItem(SAVE_KEY)!==next)throw new Error('XP restore failed');
+        localStorage.removeItem(paidXpKey(p.owner));
+        save=function(){};
+        window.location.reload();
+        return;
+      }else paidNotice={owner:p.owner,text:'XP очікує відновлення. Повторіть запит.'};
     }catch(_){paidNotice={owner:a.accountId,text:'XP очікує безпечного відновлення; поточний прогрес не перезаписано.'};}
     projectPaid(a);
   };
@@ -707,7 +769,7 @@
     document.querySelectorAll('[data-wl-backup]').forEach(el=>{el.hidden=!a.connected||typeof bridge.backupLocalGame!=='function';el.disabled=!!a.busy||!a.cloudAvailable;});
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):(a.connected?'● Акаунт ›':'Акаунт ›');el.classList.toggle('wlConnected551',!!a.connected);el.onclick=open;});
-    if(rewardPending())document.querySelectorAll('[data-wl-undo],[data-wl-restore],[data-wl-backup],[data-wl-prepare],[data-wl-confirm]').forEach(el=>el.disabled=true);
+    if(rewardPending()||paidXpBlocked())document.querySelectorAll('[data-wl-undo],[data-wl-restore],[data-wl-backup],[data-wl-prepare],[data-wl-confirm]').forEach(el=>el.disabled=true);
     tryAutomaticReward(a);
     // Refresh once on sign-in and periodically, without recursively requesting
     // state from the native busy/idle notification.
