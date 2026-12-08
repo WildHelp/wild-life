@@ -139,3 +139,51 @@ test('native receipt attempt invalidates paid snapshot and forces fresh balance'
  a.busy=true;timers.shift()();assert.equal(calls.length,1);a.busy=false;api.refreshPaidSnapshot(a);timers.shift()();assert.equal(calls.length,2);receive();assert.equal(api.snapshot().balance,250);
  a.accountId='account-b';api.refreshPaidSnapshot(a);assert.equal(api.snapshot(),null);timers.shift()();assert.deepEqual(calls,['account-a','account-a','account-b']);
 });
+
+function adFixture(effect){
+ const id='00000000-0000-0000-0000-000000000123';
+ const s={hero:0,level:1,coins:20,cases:2,temp510:Array.from({length:6},()=>[0,0,0,0,0])};
+ const a={connected:true,accountId:'account-a',busy:false,cloudAvailable:true,cloudRevision:1};
+ const map=new Map([['wildlife1',JSON.stringify(s)]]),calls=[],timers=[];
+ const localStorage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const window={},bridge={rewardedAdsAvailable:()=>true,requestAdState:()=>{},requestAdDelivery:(...v)=>calls.push(v)};
+ const ctx={s,a,window,bridge,localStorage,SAVE_KEY:'wildlife1',document:{getElementById:()=>null},state:()=>a,validRestore:()=>{},setTimeout:f=>timers.push(f)};
+ const api=vm.runInNewContext(ui.slice(start,end)+'\n({adRequestDelivery,adPending,adExpected,adRewardCanRestore,adRewardBlocked,adRewardRecovery,snapshot:()=>adSnapshot})',ctx);
+ const receive=(extra={})=>window.wildReceiveAdState550(JSON.stringify({accountId:a.accountId,day:'2026-12-08',counts:{coins:1,golden:3,shoes:1},pending:null,rewards:[{id,effect}],...extra}));
+ receive();
+ const reply=(extra={})=>{const p=api.adPending(a.accountId);window.wildReceiveAdDelivery550(JSON.stringify({accountId:a.accountId,result:{status:'delivered',attempt_id:id,revision:2,payload:api.adExpected(p)},...extra}));};
+ return {id,s,a,localStorage,api,window,calls,timers,receive,reply};
+}
+test('verified ad entitlements credit actual game fields exactly once',()=>{
+ const names=['shoes','textbook','calculator','notebook','headphones','watch'];
+ const rewards=[{kind:'free_coins',coins:10},{kind:'golden_case',quantity:1},...names.map(item=>({kind:'temporary_item',item,tier:1,quantity:1}))];
+ for(const e of rewards){
+  const f=adFixture(e);
+  f.api.adRequestDelivery(f.id);assert.equal(f.calls.length,1);assert.equal(f.api.adRewardBlocked(),true);
+  f.api.adRequestDelivery();assert.deepEqual(f.calls[0],f.calls[1]);
+  f.s.coins=21;f.localStorage.setItem('wildlife1',JSON.stringify(f.s));f.reply();
+  assert.equal(f.s.coins,e.kind==='free_coins'?31:21);
+  assert.equal(f.s.cases,e.kind==='golden_case'?3:2);
+  assert.equal(f.s.temp510.reduce((n,r)=>n+r[1],0),e.kind==='temporary_item'?1:0);
+  if(e.kind==='temporary_item')assert.equal(f.s.temp510[names.indexOf(e.item)][1],1);
+  assert.equal(f.s.adRewardRevision550,1);assert.equal(f.api.adPending(f.a.accountId),null);
+  assert.equal(f.api.adRewardCanRestore(JSON.stringify({hero:0,level:1,coins:20}),f.a.accountId),false);
+  const saved=JSON.stringify(f.s);f.window.wildReceiveAdDelivery550('{}');assert.equal(JSON.stringify(f.s),saved);
+ }
+});
+test('earned native event never grants, invalid snapshots and wrong account fail closed',()=>{
+ const f=adFixture({kind:'free_coins',coins:10});
+ f.window.wildAdEvent550(f.a.accountId,'awaiting_verification');assert.equal(f.s.coins,20);assert.equal(f.timers.length,1);
+ f.receive({counts:{coins:6}});assert.equal(f.api.snapshot(),null);f.api.adRequestDelivery(f.id);assert.equal(f.calls.length,0);
+ f.receive({accountId:'other'});assert.equal(f.api.snapshot(),null);
+ f.receive();f.api.adRequestDelivery(f.id);f.s.coins=22;delete f.s.adRewardPending550;f.localStorage.setItem('wildlife1',JSON.stringify(f.s));f.reply();assert.equal(f.s.coins,22);assert.ok(f.api.adPending(f.a.accountId));
+});
+test('ad save conflict clears pending marker; confirmed recovery permits only current lineage',()=>{
+ const f=adFixture({kind:'golden_case',quantity:1});
+ f.api.adRequestDelivery(f.id);f.reply({result:{status:'save_conflict',attempt_id:f.id}});
+ assert.equal(f.s.cases,2);assert.equal(f.api.adPending(f.a.accountId),null);assert.equal(f.s.adRewardPending550,undefined);
+ const g=adFixture({kind:'free_coins',coins:10});g.api.adRequestDelivery(g.id);
+ g.reply({result:{status:'recovery_required',attempt_id:g.id}});assert.ok(g.api.adRewardRecovery(g.a));
+ const p=g.api.adPending(g.a.accountId);assert.equal(g.api.adRewardCanRestore(p.raw,g.a.accountId),false);
+ assert.equal(g.api.adRewardCanRestore(JSON.stringify(g.api.adExpected(p)),g.a.accountId),true);
+});
