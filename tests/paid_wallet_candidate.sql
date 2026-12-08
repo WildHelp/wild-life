@@ -118,6 +118,7 @@ begin
  if (v->>'coins')::integer is distinct from 122 then raise exception 'Resale price mismatch'; end if;
  if public.wild_sell_paid_equipment(a,op) is distinct from v then raise exception 'Resale replay mismatch'; end if;
  if (select available from public.wild_paid_wallets where user_id=a) is distinct from 1072::bigint then raise exception 'Resale balance mismatch'; end if;
+ if not exists(select 1 from jsonb_array_elements(public.wild_paid_case_state(a)->'claims') c where c->>'opening_id'=op::text and (c->>'sold_for')::integer=122) then raise exception 'Sold state missing'; end if;
  begin perform public.wild_sell_paid_equipment(b,op); raise exception 'Expected isolation'; exception when raise_exception then if sqlerrm<>'Item unavailable' then raise; end if; end;
  begin perform public.wild_sell_paid_equipment(a,'40000000-0000-0000-0000-000000000002'); raise exception 'Expected premium rejection'; exception when raise_exception then if sqlerrm<>'Item unavailable' then raise; end if; end;
 end $sale_test$;
