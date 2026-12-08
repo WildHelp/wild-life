@@ -750,3 +750,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 08.12.2026 — Account deletion 3C CI verified: run 47997074569, job 147242941403, completed/success, source 60587cc15e652b46877b359eac4c77d31d28511a. Logs explicitly report Account deletion regression passed and Wallet sequential regression passed. Synthetic cascade, cross-account isolation and stale-subject persistence checks passed; actual Supabase Auth session invalidation and verified support request end-to-end not tested. Next define operational ownership verification and retention procedure, update published privacy policy, check Android build and physical button. No hosted or LIVE changes.
+
+
+08.12.2026 — Privacy policy replacement confirmed in website main blob ff375d6470716dacbfd5e4581e4ff3efb4de0605; public updated page not independently verified. Manual support procedure documented in docs/account-deletion-support.md commit 095389849e0aaa5a0df41fa94a8bc458ded09703. Android CI 47996568966 completed/success for source a820ff44de4870561782a6661a8bba21567a2b40 including native and settings deletion link. Remaining: owner device acceptance of button, verified support mailbox and test Google account deletion end-to-end; retention periods and actual updated web page verification. Do not declare full compliance yet. LIVE and hosted DB unchanged.
