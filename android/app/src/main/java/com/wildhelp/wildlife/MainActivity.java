@@ -98,7 +98,23 @@ public class MainActivity extends Activity implements SensorEventListener {
     public class BillingCatalogBridge {
         @JavascriptInterface public String getPrices() { return billingCatalog == null ? "{}" : billingCatalog.getSnapshot(); }
         @JavascriptInterface public void refresh() { runOnUiThread(() -> { if (billingCatalog != null && game != null && trustedGameUrl(game.getUrl())) billingCatalog.refresh(); }); }
-        @JavascriptInterface public boolean checkoutAvailable() { return false; }
+        @JavascriptInterface public boolean checkoutAvailable() {
+            return billingCatalog != null && billingCatalog.checkoutRolloutEnabled()
+                && auth != null && auth.checkoutRolloutEnabled();
+        }
+        @JavascriptInterface public void buy(String productId,String owner) {
+            runOnUiThread(() -> {
+                if (!checkoutAvailable() || game == null || !trustedGameUrl(game.getUrl())
+                        || isFinishing() || isDestroyed() || !auth.matchesPlayReceiptOwner(owner)) return;
+                auth.checkCheckoutReady(owner,ready -> {
+                    if (!ready || !checkoutAvailable() || game == null || !trustedGameUrl(game.getUrl())
+                            || isFinishing() || isDestroyed() || !auth.matchesPlayReceiptOwner(owner)) return;
+                    billingCatalog.prepareCheckout(productId,owner,() ->
+                        checkoutAvailable() && game != null && trustedGameUrl(game.getUrl())
+                        && !isFinishing() && !isDestroyed() && auth.matchesPlayReceiptOwner(owner));
+                });
+            });
+        }
     }
     private static boolean trustedGameUrl(String url) {
         return ("file:///android_asset/wild-life.html" + (BuildConfig.DEV_MODE ? "?dev=1" : "")).equals(url);
@@ -321,7 +337,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                 }
 
                 if (view == game && trustedGameUrl(url)) {
-                    if (billingCatalog != null) view.evaluateJavascript("(function(){if(window.__wildCatalog550||!window.WildBillingCatalog)return;window.__wildCatalog550=true;var packs={'89 грн':'wild_coins_100','150 грн':'wild_coins_250','300 грн':'wild_coins_500','900 грн':'wild_coins_1650'},active=false,ticks=0;function update(){var root=document.querySelector('#app[data-view54=\"coins\"]');if(!root){active=false;return;}if(!active){active=true;ticks=0;try{WildBillingCatalog.refresh()}catch(e){}}if(++ticks%60===0){try{WildBillingCatalog.refresh()}catch(e){}}var prices={};try{prices=JSON.parse(WildBillingCatalog.getPrices())||{}}catch(e){}root.querySelectorAll('button:disabled').forEach(function(b){var label=b.dataset.playFallback550||b.textContent.trim();if(!Object.prototype.hasOwnProperty.call(packs,label))return;b.dataset.playFallback550=label;var p=prices[packs[label]],next=typeof p==='string'&&p.length>0&&p.length<100?p:label;if(b.textContent!==next)b.textContent=next;});}setInterval(update,500);update();})();", null);
+                    if (billingCatalog != null) view.evaluateJavascript("(function(){if(window.__wildCatalog550||!window.WildBillingCatalog)return;window.__wildCatalog550=true;var packs={'89 грн':'wild_coins_100','150 грн':'wild_coins_250','300 грн':'wild_coins_500','900 грн':'wild_coins_1650'},active=false,ticks=0;function update(){var root=document.querySelector('#app[data-view54=\"coins\"]');if(!root){active=false;return;}if(!active){active=true;ticks=0;try{WildBillingCatalog.refresh()}catch(e){}}if(++ticks%60===0){try{WildBillingCatalog.refresh()}catch(e){}}var prices={};try{prices=JSON.parse(WildBillingCatalog.getPrices())||{}}catch(e){}root.querySelectorAll('button').forEach(function(b){var label=b.dataset.playFallback550||b.textContent.trim();if(!Object.prototype.hasOwnProperty.call(packs,label))return;b.dataset.playFallback550=label;var p=prices[packs[label]],priced=typeof p==='string'&&p.length>0&&p.length<100,next=priced?p:label;if(b.textContent!==next)b.textContent=next;var st={};try{st=JSON.parse(WildAccount.getState())||{}}catch(e){}var ready=false;try{ready=priced&&WildBillingCatalog.checkoutAvailable()&&!!st.connected&&!st.busy&&!!st.accountId}catch(e){}b.disabled=!ready;b.onclick=function(){if(b.disabled)return;var a={};try{a=JSON.parse(WildAccount.getState())||{};if(a.connected&&!a.busy&&a.accountId)WildBillingCatalog.buy(packs[label],a.accountId)}catch(e){}};});}setInterval(update,500);update();})();", null);
                     view.evaluateJavascript(
                     "(function(){\n" +
                     "  if(!window.WildAccount || window.wildStartAccount550) return;\n" +
@@ -432,7 +448,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                 if (game != null) game.evaluateJavascript(
                     "try{if(window.wildAccountChanged)window.wildAccountChanged()}finally{if(window.wildStartAccountChanged550)window.wildStartAccountChanged550()}", null);
             });
-            billingCatalog.setReceiptReceiver((owner, product, token) -> {
+            if (billingCatalog != null) billingCatalog.setReceiptReceiver((owner, product, token) -> {
                 if (auth != null) auth.dispatchPlayReceipt(owner, product, token);
             });
             game.addJavascriptInterface(new AccountBridge(), "WildAccount");
