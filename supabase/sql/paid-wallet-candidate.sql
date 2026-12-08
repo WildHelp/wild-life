@@ -24,6 +24,17 @@ alter table public.wild_paid_wallets enable row level security;
 alter table public.wild_paid_receipts enable row level security;
 revoke all on public.wild_paid_wallets,public.wild_paid_receipts from public,anon,authenticated;
 grant select,insert,update on public.wild_paid_wallets,public.wild_paid_receipts to service_role;
+-- A verified voided token is permanent even when it precedes credit or the
+-- original account is deleted. Only the trusted reconciliation worker writes it.
+create table public.wild_paid_voids (
+ purchase_token text primary key check(length(trim(purchase_token))>0 and length(purchase_token)<=4096),
+ voided_at timestamptz not null,
+ recorded_at timestamptz not null default now(),
+ coins_reversed integer not null check(coins_reversed>=0)
+);
+alter table public.wild_paid_voids enable row level security;
+revoke all on public.wild_paid_voids from public,anon,authenticated;
+grant select,insert on public.wild_paid_voids to service_role;
 create function public.wild_credit_paid_purchase(p_user_id uuid,p_product_id text,p_purchase_token text)
 returns bigint language plpgsql security invoker set search_path='' as $fn$
 declare n integer; old public.wild_paid_receipts%rowtype; result bigint;
@@ -31,6 +42,8 @@ begin
  if p_user_id is null or p_purchase_token is null or length(trim(p_purchase_token))=0 or length(p_purchase_token)>4096 then
   raise exception 'Invalid receipt';
  end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_purchase_token,550));
+ if exists(select 1 from public.wild_paid_voids where purchase_token=p_purchase_token) then raise exception 'Receipt voided'; end if;
  n:=case p_product_id when 'wild_coins_100' then 100 when 'wild_coins_250' then 250 when 'wild_coins_500' then 500 when 'wild_coins_1650' then 1650 else null end;
  if n is null or not exists(select 1 from public.wild_products where product_id=p_product_id and coins=n) then raise exception 'Invalid product'; end if;
  if exists(select 1 from public.wild_purchases where purchase_token=p_purchase_token) then raise exception 'Legacy receipt requires reconciliation'; end if;
@@ -399,5 +412,29 @@ returns jsonb language sql stable security invoker set search_path='' as $state$
 $state$;
 revoke all on function public.wild_paid_case_state(uuid) from public,anon,authenticated;
 grant execute on function public.wild_paid_case_state(uuid) to service_role;
+
+-- Acquire the token lock before any wallet lock, matching the credit path.
+-- A duplicate event, including an unknown or deleted-account token, is a no-op.
+create function public.wild_void_paid_purchase(p_purchase_token text,p_voided_at timestamptz)
+returns jsonb language plpgsql security invoker set search_path='' as $void$
+declare receipt public.wild_paid_receipts%rowtype; n integer:=0; prior integer;
+begin
+ if p_purchase_token is null or length(trim(p_purchase_token))=0 or length(p_purchase_token)>4096 or p_voided_at is null then raise exception 'Invalid void'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_purchase_token,550));
+ select coins_reversed into prior from public.wild_paid_voids where purchase_token=p_purchase_token;
+ if found then return jsonb_build_object('status','already_recorded','coins_reversed',prior); end if;
+ select * into receipt from public.wild_paid_receipts where purchase_token=p_purchase_token;
+ if found and receipt.user_id is not null then
+  -- Serialize against case spending and other credits on this account.
+  update public.wild_paid_wallets set available=greatest(available-receipt.coins,0),
+    debt=debt+greatest(receipt.coins-available,0),updated_at=now()
+    where user_id=receipt.user_id;
+  if found then n:=receipt.coins; end if;
+ end if;
+ insert into public.wild_paid_voids(purchase_token,voided_at,coins_reversed) values(p_purchase_token,p_voided_at,n);
+ return jsonb_build_object('status','recorded','coins_reversed',n);
+end $void$;
+revoke all on function public.wild_void_paid_purchase(text,timestamptz) from public,anon,authenticated;
+grant execute on function public.wild_void_paid_purchase(text,timestamptz) to service_role;
 
 commit;
