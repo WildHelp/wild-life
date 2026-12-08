@@ -144,6 +144,21 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     public class AccountBridge {
+        @JavascriptInterface public boolean paidCaseAvailable() {
+            return auth != null && auth.paidCaseAvailable();
+        }
+        @JavascriptInterface public void requestPaidCaseState(String owner) {
+            runOnUiThread(() -> {
+                if (auth == null || game == null || !trustedGameUrl(game.getUrl())) return;
+                auth.requestPaidCaseState(owner, raw -> {
+                    if (game == null || auth == null || !trustedGameUrl(game.getUrl())
+                            || !auth.matchesPlayReceiptOwner(owner)) return;
+                    game.evaluateJavascript("if(typeof window.wildReceivePaidCaseState==='function')window.wildReceivePaidCaseState("
+                        + org.json.JSONObject.quote(raw) + ");", null);
+                });
+            });
+        }
+
         @JavascriptInterface public void openAccountDeletion() {
             runOnUiThread(() -> {
                 if (game == null || !trustedGameUrl(game.getUrl())) return;
