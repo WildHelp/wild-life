@@ -11,6 +11,14 @@ grant execute on function public.wild_credit_purchase(uuid,text,text) to service
 grant select on public.wild_products,public.wild_purchases to service_role;
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
 insert into public.wild_products values ('wild_coins_100',100),('wild_coins_250',250),('wild_coins_500',500),('wild_coins_1650',1650);
+create schema wild_internal;
+create table wild_internal.game_saves (
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ revision bigint not null check(revision>0),
+ payload jsonb not null check(jsonb_typeof(payload)='object' and octet_length(payload::text)<=262144),
+ updated_at timestamptz not null default now()
+);
+alter table wild_internal.game_saves enable row level security;
 \ir ../supabase/sql/paid-wallet-candidate.sql
 do $$ begin
  if has_function_privilege('authenticated','public.wild_credit_paid_purchase(uuid,text,text)','execute') or has_function_privilege('anon','public.wild_credit_paid_purchase(uuid,text,text)','execute') or has_function_privilege('service_role','public.wild_credit_purchase(uuid,text,text)','execute') then raise exception 'Unexpected RPC permission'; end if;
@@ -148,6 +156,31 @@ begin
  begin perform public.wild_redeem_paid_xp(b,op); raise exception 'Expected isolation'; exception when raise_exception then if sqlerrm<>'XP unavailable' then raise; end if; end;
  begin perform public.wild_redeem_paid_xp(a,'20000000-0000-0000-0000-000000000002'); raise exception 'Expected non-XP rejection'; exception when raise_exception then if sqlerrm<>'XP unavailable' then raise; end if; end;
 end $xp_test$;
+reset role;
+do $delivery_grants$ begin
+ if has_function_privilege('authenticated','public.wild_deliver_paid_xp(uuid,uuid,bigint,jsonb)','execute') or has_function_privilege('anon','public.wild_deliver_paid_xp(uuid,uuid,bigint,jsonb)','execute') or has_table_privilege('authenticated','public.wild_paid_xp_deliveries','insert') then raise exception 'Unsafe delivery permissions'; end if;
+end $delivery_grants$;
+insert into wild_internal.game_saves(user_id,revision,payload) values('00000000-0000-0000-0000-000000000002',1,'{"hero":0,"level":3,"coins":25,"caseXP":7,"catXP":[1,2,3,4,5]}');
+set role service_role;
+do $delivery_test$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; batch uuid:='70000000-0000-0000-0000-000000000001'; op uuid:='70000000-0000-0000-0000-000000000002'; p jsonb:='{"hero":0,"level":3,"coins":25,"caseXP":7,"catXP":[1,2,3,4,5]}'; v jsonb;
+begin
+ perform public.wild_credit_paid_purchase(b,'wild_coins_100','delivery-test');
+ perform public.wild_buy_paid_case_batch(b,batch,'premium',1);
+ perform public.wild_open_paid_case(b,op,batch,'{"kind":"premium","reward":{"xp":20,"tier":0,"item":null}}');
+ perform public.wild_claim_paid_case(b,op);
+ if public.wild_deliver_paid_xp(b,op,2,p)->>'status' is distinct from 'save_conflict' then raise exception 'Revision conflict missing'; end if;
+ if public.wild_deliver_paid_xp(b,op,1,jsonb_set(p,'{coins}','99'))->>'status' is distinct from 'save_conflict' then raise exception 'Payload conflict missing'; end if;
+ if exists(select 1 from public.wild_paid_xp_redemptions where user_id=b) then raise exception 'Conflicting save consumed XP'; end if;
+ v:=public.wild_deliver_paid_xp(b,op,1,p);
+ if v->>'status' is distinct from 'delivered' or (v->>'revision')::bigint is distinct from 2 or v->'payload' is distinct from jsonb_set(p,'{caseXP}','27') then raise exception 'XP save delivery mismatch'; end if;
+ if public.wild_deliver_paid_xp(b,op,1,p) is distinct from v then raise exception 'Lost response replay mismatch'; end if;
+ if (select payload from wild_internal.game_saves where user_id=b) is distinct from v->'payload' then raise exception 'Saved XP mismatch'; end if;
+ update wild_internal.game_saves set revision=3,payload=jsonb_set(payload,'{coins}','30') where user_id=b;
+ if public.wild_deliver_paid_xp(b,op,1,p)->>'status' is distinct from 'recovery_required' then raise exception 'Stale replay should require recovery'; end if;
+ if (select payload->>'caseXP' from wild_internal.game_saves where user_id=b) is distinct from '27' then raise exception 'XP applied twice'; end if;
+ if (select count(*) from public.wild_paid_xp_deliveries where user_id=b)<>1 then raise exception 'Duplicate delivery'; end if;
+end $delivery_test$;
 reset role;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
 set role service_role;
