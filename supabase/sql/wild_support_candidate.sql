@@ -103,4 +103,20 @@ begin
 end $;
 revoke all on function public.wild_support_claim_notice(bigint,uuid),public.wild_support_finish_notice(bigint,uuid,boolean),public.wild_support_close_ticket(bigint) from public,anon,authenticated;
 grant execute on function public.wild_support_claim_notice(bigint,uuid),public.wild_support_finish_notice(bigint,uuid,boolean),public.wild_support_close_ticket(bigint) to service_role;
+
+-- Resolve a ticket only for its owner, or for the trusted administrator
+-- path in the webhook (administrator identity is checked before calling RPC).
+create function public.wild_support_active_ticket(p_ticket_id bigint,p_chat_id bigint)
+returns jsonb language sql stable security invoker set search_path='' as $
+ select jsonb_build_object('id',id,'chat_id',chat_id,'category',category,'lang',lang,'status',status)
+ from wild_support.tickets where id=p_ticket_id and status<>'closed'
+ and (p_chat_id is null or chat_id=p_chat_id)
+$;
+create function public.wild_support_list_tickets(p_chat_id bigint)
+returns jsonb language sql stable security invoker set search_path='' as $
+ select coalesce(jsonb_agg(jsonb_build_object('id',id,'category',category,'lang',lang,'status',status) order by id),'[]'::jsonb)
+ from wild_support.tickets where chat_id=p_chat_id and status<>'closed'
+$;
+revoke all on function public.wild_support_active_ticket(bigint,bigint),public.wild_support_list_tickets(bigint) from public,anon,authenticated;
+grant execute on function public.wild_support_active_ticket(bigint,bigint),public.wild_support_list_tickets(bigint) to service_role;
 commit;
