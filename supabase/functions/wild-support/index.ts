@@ -1,6 +1,7 @@
 import { commands, parseCommand, response, type Lang, type Command } from "./messages.ts";
 
 const secret = Deno.env.get("WILD_SUPPORT_WEBHOOK_SECRET") ?? "";
+const admin = Number(Deno.env.get("WILD_SUPPORT_ADMIN_CHAT_ID") ?? "0");
 const token = Deno.env.get("WILD_SUPPORT_BOT_TOKEN") ?? "";
 function equal(a: string,b: string) {
  const x=new TextEncoder().encode(a), y=new TextEncoder().encode(b);
@@ -36,12 +37,30 @@ Deno.serve(async req=>{
     lang=parts[0];command=parts[1] as Command;
    }
    if(typeof callback.id==="string") await telegram("answerCallbackQuery",{callback_query_id:callback.id});
+   if(parts.length===2 && (parts[0]==="uk"||parts[0]==="en") && ["request_delete","request_support"].includes(parts[1])){
+    lang=parts[0];
+    if(!Number.isSafeInteger(admin)||admin<=0){
+     await telegram("sendMessage",{chat_id:message.chat.id,text:lang==="uk"?"Передавання звернень ще не налаштовано. Зверніться до @wild1204.":"Ticket delivery is not configured. Contact @wild1204."});
+     return new Response("OK");
+    }
+    const category=parts[1]==="request_delete"?"Account deletion / Видалення акаунта":"General support / Підтримка";
+    await telegram("sendMessage",{chat_id:admin,text:"WILD SUPPORT\nRequest #"+update.update_id+"\n"+category+"\nTelegram chat ID: "+message.chat.id+"\nLanguage: "+lang+"\nContact via bot; ownership not verified."});
+    await telegram("sendMessage",{chat_id:message.chat.id,text:lang==="uk"?"Звернення передано адміністратору. Це не підтвердження видалення.":"Request sent to the administrator. This does not confirm deletion."});
+    return new Response("OK");
+   }
    if(!command) return new Response("OK");
   } else {
    command=typeof message.text==="string"?parseCommand(message.text):null;
    if(!command) command="start";
   }
-  await telegram("sendMessage",{chat_id:message.chat.id,...response(lang,command),link_preview_options:{is_disabled:true}});
+  const reply=response(lang,command);
+  if(command==="support"||command==="delete"){
+   reply.reply_markup.inline_keyboard.unshift([{text:lang==="uk"?"Підтверджую передачу Telegram ID":"Confirm sharing my Telegram ID",callback_data:lang+":"+(command==="delete"?"request_delete":"request_support")}]);
+   reply.text=command==="delete"
+    ? (lang==="uk"?"Подайте запит кнопкою нижче. Ваш Telegram ID буде передано адміністратору для зв’язку. Адміністратор перевірить власника через прив’язану пошту. Видалення незворотне; бот не видаляє акаунти. Не надсилайте паролі або коди входу.":"Submit a request below to share your Telegram ID with support. Support will verify ownership through your linked email. Deletion is irreversible; the bot does not delete accounts. Never send passwords or login codes.")+"\nhttps://wildhelp.github.io/wild-legend-studios/privacy.html"
+    : (lang==="uk"?"Натискаючи кнопку, ви передаєте адміністратору свій Telegram ID для відповіді. Інші повідомлення не пересилаються.":"Press the button to share your Telegram ID with support so we can respond. Other messages are not forwarded.")+"\nhttps://wildhelp.github.io/wild-legend-studios/privacy.html";
+  }
+  await telegram("sendMessage",{chat_id:message.chat.id,...reply,link_preview_options:{is_disabled:true}});
   return new Response("OK");
  } catch {
   // Never log update contents, personal details or credentials.
