@@ -525,11 +525,16 @@ final class WildAuth {
             String note;
             try {
                 JSONObject response = verifyPlayReceipt(current, receipt.product, receipt.token);
-                if (!response.optBoolean("success", false)) throw new Exception("Receipt rejected");
-                note = response.optBoolean("consumed", false)
-                    && !response.optBoolean("retry_required", true)
-                    ? "Покупку підтверджено сервером."
-                    : "Покупку збережено. Потрібна повторна перевірка.";
+                if (response.optBoolean("rejected",false) && "receipt_voided".equals(response.optString("reason"))
+                    && !response.optBoolean("retry_required",true)) {
+                    note = "Покупку відкликано Google Play. Баланс перевірено сервером.";
+                } else {
+                    if (!response.optBoolean("success", false)) throw new Exception("Receipt rejected");
+                    note = response.optBoolean("consumed", false)
+                        && !response.optBoolean("retry_required", true)
+                        ? "Покупку підтверджено сервером."
+                        : "Покупку збережено. Потрібна повторна перевірка.";
+                }
             } catch (Exception ignored) {
                 note = "Покупку ще не підтверджено. Потрібна повторна перевірка.";
             }
