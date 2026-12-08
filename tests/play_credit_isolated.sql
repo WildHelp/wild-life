@@ -231,7 +231,7 @@ begin
  perform 1 from paid_fixture.wallet where account=a for update;
  update paid_fixture.item set sold=true where account=a and purchase_operation=o and not sold;
  if not found then return false; end if;
- update paid_fixture.wallet set available=available+35 where account=a;
+ update paid_fixture.wallet set available=available+greatest(35-debt,0),debt=greatest(debt-35,0) where account=a;
  return true;
 end $f$;
 do $test$
@@ -252,5 +252,20 @@ begin
  if (select available from paid_fixture.wallet where account=a)<>85 or (select available from paid_fixture.wallet where account=b)<>100 or not exists(select 1 from paid_fixture.item where account=a and purchase_operation=o and sold) then raise exception 'restore ledger mismatch'; end if;
 end $test$;
 \echo Paid entitlement restore prototype passed
+
+do $test$
+declare a uuid:='00000000-0000-0000-0000-000000000005'; o uuid:='10000000-0000-0000-0000-000000000005';
+begin
+ perform paid_fixture.credit(a,'refund-sale-fixture',100);
+ perform paid_fixture.buy_fixture_item(a,o);
+ perform paid_fixture.refund('refund-sale-fixture');
+ if not exists(select 1 from paid_fixture.wallet where account=a and available=0 and debt=50) then raise exception 'refund deficit incorrect'; end if;
+ if not paid_fixture.sell_fixture_item(a,o) then raise exception 'sale failed'; end if;
+ if paid_fixture.sell_fixture_item(a,o) then raise exception 'sale replay'; end if;
+ if not exists(select 1 from paid_fixture.wallet where account=a and available=0 and debt=15) then raise exception 'sale did not offset refund deficit'; end if;
+ perform paid_fixture.credit(a,'refund-sale-recovery',100);
+ if not exists(select 1 from paid_fixture.wallet where account=a and available=85 and debt=0) then raise exception 'credit did not settle residual deficit'; end if;
+end $test$;
+\echo Paid entitlement refund and resale fixture passed
 drop schema paid_fixture cascade;
 \echo Paid ledger concurrent debit fixture passed
