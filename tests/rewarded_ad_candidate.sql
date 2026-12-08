@@ -7,6 +7,10 @@ end $;
 create schema auth;
 create table auth.users(id uuid primary key);
 insert into auth.users values ('00000000-0000-0000-0000-000000000001'),('00000000-0000-0000-0000-000000000002');
+create schema wild_internal;
+create table wild_internal.game_saves(user_id uuid primary key references auth.users(id) on delete cascade,revision bigint not null,payload jsonb not null,updated_at timestamptz not null default now());
+alter table wild_internal.game_saves enable row level security;
+insert into wild_internal.game_saves(user_id,revision,payload) values('00000000-0000-0000-0000-000000000001',1,'{"hero":0,"level":1,"coins":20,"cases":2,"temp510":[[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0],[0,0,0,0,0]]}');
 \ir ../supabase/sql/rewarded-ad-candidate.sql
 do $$ begin
  if has_function_privilege('authenticated','public.wild_ad_complete(uuid,text,timestamptz)','execute') or has_function_privilege('anon','public.wild_ad_issue(uuid,text,text)','execute') or has_table_privilege('authenticated','public.wild_ad_attempts','insert') then raise exception 'Unsafe grants'; end if;
@@ -40,6 +44,26 @@ begin
  perform public.wild_ad_complete(x,lpad('99',32,'0'),clock_timestamp());
  begin perform public.wild_ad_complete(x,lpad('98',32,'0'),clock_timestamp());raise exception 'Expected attempt conflict'; exception when raise_exception then if sqlerrm<>'Attempt already completed' then raise;end if;end;
 end $test$;
+do $delivery$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; saved wild_internal.game_saves%rowtype; x uuid; v jsonb; first_payload jsonb; q record; n integer:=0;
+begin
+ select * into saved from wild_internal.game_saves where user_id=a;
+ first_payload:=saved.payload;
+ select id into x from public.wild_ad_attempts where user_id=a and effect->>'kind'='free_coins' limit 1;
+ if public.wild_ad_deliver(a,x,saved.revision+1,saved.payload)->>'status' is distinct from 'save_conflict' then raise exception 'Expected save conflict';end if;
+ begin perform public.wild_ad_deliver(b,x,saved.revision,saved.payload);raise exception 'Expected owner isolation';exception when raise_exception then if sqlerrm<>'Reward unavailable' then raise;end if;end;
+ for q in select id,effect from public.wild_ad_attempts where user_id=a and effect->>'kind'<>'golden_progress' order by completed_at,id loop
+   select * into saved from wild_internal.game_saves where user_id=a;
+   v:=public.wild_ad_deliver(a,q.id,saved.revision,saved.payload);
+   if v->>'status' is distinct from 'delivered' then raise exception 'Delivery failed';end if;
+   if public.wild_ad_deliver(a,q.id,saved.revision,saved.payload) is distinct from v then raise exception 'Replay failed';end if;
+   n:=n+1;
+ end loop;
+ select * into saved from wild_internal.game_saves where user_id=a;
+ if n<>36 or saved.revision<>37 or saved.payload->>'coins'<>'70' or saved.payload->>'cases'<>'3' or saved.payload->'temp510' is distinct from '[[0,5,0,0,0],[0,5,0,0,0],[0,5,0,0,0],[0,5,0,0,0],[0,5,0,0,0],[0,5,0,0,0]]'::jsonb then raise exception 'Game reward delivery mismatch';end if;
+ if public.wild_ad_state(a)->'rewards' is distinct from '[]'::jsonb then raise exception 'Delivered rewards remained pending';end if;
+ begin update wild_internal.game_saves set payload=first_payload where user_id=a;raise exception 'Expected stale rollback rejection';exception when check_violation then null;end;
+end $delivery$;
 reset role;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
 do $$ begin if (select count(*) from public.wild_ad_transactions)<>39 then raise exception 'Deleted account lost replay tombstones';end if;end $$;
