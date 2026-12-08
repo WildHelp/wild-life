@@ -573,6 +573,16 @@
     }catch(_){paidSnapshot=null;}
     projectPaid(a);
   };
+  // Paid items stay out of mutable local inventory. One effective bonus per slot:
+  // use the stronger of local and server gear, never add them together.
+  const localEqBonus=eqBonus510;
+  eqBonus510=function(slot){
+    const local=localEqBonus(slot);
+    const a=state();
+    if(!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId||a.busy)return local;
+    const item=paidSnapshot.sellable.find(x=>x.equipped&&x.slot===slot);
+    return item?Math.max(local,[1,3,5,8][item.rarity]):local;
+  };
   function refresh() {
     const a=state();
     projectPaid(a);
