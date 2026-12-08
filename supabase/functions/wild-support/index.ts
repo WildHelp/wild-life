@@ -14,7 +14,10 @@ async function telegram(method: string, body: unknown) {
  method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)
  });
  const data=await res.json();
- if(!res.ok || data.ok!==true) throw new Error("Telegram request failed");
+ if(!res.ok || data.ok!==true) {
+  if(method==="editMessageText" && data.error_code===400 && typeof data.description==="string" && data.description.includes("message is not modified")) return;
+  throw new Error("Telegram request failed");
+ }
 }
 // Server-side only: never send the service credential to Telegram or clients.
 async function rpc(name:string, args:Record<string,unknown>){
@@ -31,32 +34,11 @@ async function rpc(name:string, args:Record<string,unknown>){
 export async function handleWebhook(req: Request): Promise<Response> {
  if(req.method!=="POST") return new Response("Method not allowed",{status:405});
  if(!secret || !token) return new Response("Not configured",{status:503});
- const webhookAuthorized=equal(req.headers.get("X-Telegram-Bot-Api-Secret-Token")??"",secret);
- const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
- const serviceAuthorized=!!serviceKey && equal(req.headers.get("Authorization")??"","Bearer "+serviceKey);
- const proof=req.headers.get("X-Wild-Support-Activation")??"";
- const hasProof=/^[a-f0-9]{64}$/.test(proof);
- if(!webhookAuthorized && !serviceAuthorized && !hasProof) return new Response("Forbidden",{status:403});
+ if(!equal(req.headers.get("X-Telegram-Bot-Api-Secret-Token")??"",secret)) return new Response("Forbidden",{status:403});
  try {
   const raw=await req.text();
   if(raw.length>65536) return new Response("Too large",{status:413});
   const update=JSON.parse(raw);
-  if(!webhookAuthorized && update?.operation!=="register_wild_support_webhook") return new Response("Forbidden",{status:403});
-  if(!webhookAuthorized && !serviceAuthorized){
-   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(proof));
-   const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-   if(await rpc("wild_support_consume_activation",{p_hash:hash})!==true) return new Response("Forbidden",{status:403});
-  }
-  // Authenticated, fixed-destination activation; no credentials in the response.
-  if(update?.operation==="register_wild_support_webhook"){
-   if(!Number.isSafeInteger(admin)||admin<=0) return new Response("Invalid administrator ID",{status:422});
-   if(!/^[A-Za-z0-9_-]{32,256}$/.test(secret)) return new Response(JSON.stringify({error:"Invalid webhook secret format",length:secret.length,allowedCharacters:/^[A-Za-z0-9_-]+$/.test(secret),trimmedLength:secret.trim().length}),{status:422,headers:{"Content-Type":"application/json"}});
-   const identity=await fetch("https://api.telegram.org/bot"+token+"/getMe",{method:"POST",signal:AbortSignal.timeout(10000)});
-   const info=await identity.json();
-   if(!identity.ok||info.ok!==true||info.result?.username?.toLowerCase()!=="wildlegendsupportbot") return new Response("Bot identity check failed",{status:422});
-   await telegram("setWebhook",{url:"https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/wild-support",secret_token:secret,allowed_updates:["message","callback_query"],drop_pending_updates:false});
-   return new Response("Webhook registered",{status:200});
-  }
   const callback=update?.callback_query;
   const message=callback?.message ?? update?.message;
   if(message?.chat?.type!=="private" || !Number.isSafeInteger(message.chat.id) || message.chat.id<=0) return new Response("OK");
@@ -168,7 +150,11 @@ export async function handleWebhook(req: Request): Promise<Response> {
     ? (lang==="uk"?"Подайте запит кнопкою нижче. Ваш Telegram ID буде передано адміністратору для зв’язку. Адміністратор перевірить власника через прив’язану пошту. Видалення незворотне; бот не видаляє акаунти. Не надсилайте паролі або коди входу.":"Submit a request below to share your Telegram ID with support. Support will verify ownership through your linked email. Deletion is irreversible; the bot does not delete accounts. Never send passwords or login codes.")+"\nhttps://wildhelp.github.io/wild-legend-studios/privacy.html"
     : (lang==="uk"?"Натискаючи кнопку, ви передаєте адміністратору свій Telegram ID для відповіді. Інші повідомлення не пересилаються.":"Press the button to share your Telegram ID with support so we can respond. Other messages are not forwarded.")+"\nhttps://wildhelp.github.io/wild-legend-studios/privacy.html";
   }
-  await telegram("sendMessage",{chat_id:message.chat.id,...reply,link_preview_options:{is_disabled:true}});
+  if(callback && Number.isSafeInteger(message.message_id) && message.message_id>0){
+   await telegram("editMessageText",{chat_id:message.chat.id,message_id:message.message_id,...reply,link_preview_options:{is_disabled:true}});
+  } else {
+   await telegram("sendMessage",{chat_id:message.chat.id,...reply,link_preview_options:{is_disabled:true}});
+  }
   return new Response("OK");
  } catch {
   // Never log update contents, personal details or credentials.
