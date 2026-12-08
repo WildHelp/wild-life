@@ -195,4 +195,18 @@ begin
 end $fn$;
 revoke all on function public.wild_claim_paid_case(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.wild_claim_paid_case(uuid,uuid) to service_role;
+-- One statement snapshot: all four collections share the same MVCC view.
+-- Fail closed above the client snapshot limit rather than silently omit assets.
+create function public.wild_paid_case_state(p_user_id uuid)
+returns jsonb language sql stable security invoker set search_path='' as $state$
+ select jsonb_build_object(
+  'wallet',coalesce((select jsonb_build_object('available',available,'debt',debt) from public.wild_paid_wallets where user_id=p_user_id),'{"available":0,"debt":0}'::jsonb),
+  'batches',coalesce((select jsonb_agg(to_jsonb(b) order by b.operation_id) from (select operation_id,kind,quantity,remaining from public.wild_paid_case_batches where user_id=p_user_id order by operation_id limit 1000) b),'[]'::jsonb),
+  'openings',coalesce((select jsonb_agg(to_jsonb(o) order by o.opening_id) from (select opening_id,batch_id,outcome from public.wild_paid_case_openings where user_id=p_user_id order by opening_id limit 1000) o),'[]'::jsonb),
+  'claims',coalesce((select jsonb_agg(to_jsonb(c) order by c.opening_id) from (select opening_id,effect from public.wild_paid_case_claims where user_id=p_user_id order by opening_id limit 1000) c),'[]'::jsonb),
+  'limit',1000
+ );
+$state$;
+revoke all on function public.wild_paid_case_state(uuid) from public,anon,authenticated;
+grant execute on function public.wild_paid_case_state(uuid) to service_role;
 commit;
