@@ -84,4 +84,64 @@ begin
 end $fn$;
 revoke all on function public.wild_debit_paid_operation(uuid,uuid,bigint,jsonb) from public,anon,authenticated;
 grant execute on function public.wild_debit_paid_operation(uuid,uuid,bigint,jsonb) to service_role;
+-- Durable case purchases: server supplies the price and quantity constraints.
+create table public.wild_paid_case_batches (
+ user_id uuid not null,
+ operation_id uuid not null,
+ kind text not null check(kind in ('premium','equipment')),
+ quantity integer not null check(quantity in (1,5,10)),
+ remaining integer not null check(remaining>=0 and remaining<=quantity),
+ primary key(user_id,operation_id),
+ foreign key(user_id,operation_id) references public.wild_paid_operations(user_id,operation_id) on delete cascade
+);
+alter table public.wild_paid_case_batches enable row level security;
+revoke all on public.wild_paid_case_batches from public,anon,authenticated;
+grant select,insert,update on public.wild_paid_case_batches to service_role;
+create function public.wild_buy_paid_case_batch(p_user_id uuid,p_operation_id uuid,p_kind text,p_quantity integer)
+returns jsonb language plpgsql security invoker set search_path='' as $fn$
+declare price bigint; batch public.wild_paid_case_batches%rowtype;
+begin
+ if p_kind is null or p_kind not in ('premium','equipment') or p_quantity is null or p_quantity not in (1,5,10) then raise exception 'Invalid case selection'; end if;
+ price:=case p_kind when 'premium' then 100 else 500 end;
+ perform public.wild_debit_paid_operation(p_user_id,p_operation_id,price*p_quantity,jsonb_build_object('action','case_batch','kind',p_kind,'quantity',p_quantity));
+ insert into public.wild_paid_case_batches(user_id,operation_id,kind,quantity,remaining) values(p_user_id,p_operation_id,p_kind,p_quantity,p_quantity) on conflict do nothing;
+ select * into strict batch from public.wild_paid_case_batches where user_id=p_user_id and operation_id=p_operation_id;
+ return jsonb_build_object('operation_id',batch.operation_id,'kind',batch.kind,'quantity',batch.quantity,'remaining',batch.remaining);
+end $fn$;
+revoke all on function public.wild_buy_paid_case_batch(uuid,uuid,text,integer) from public,anon,authenticated;
+grant execute on function public.wild_buy_paid_case_batch(uuid,uuid,text,integer) to service_role;
+-- Trusted outcome persistence; only server-generated outcomes are accepted by the
+-- future edge action resolver. Never forward a client-supplied outcome here.
+create table public.wild_paid_case_openings (
+ user_id uuid not null,
+ opening_id uuid not null,
+ batch_id uuid not null,
+ outcome jsonb not null check(jsonb_typeof(outcome)='object'),
+ primary key(user_id,opening_id),
+ foreign key(user_id,batch_id) references public.wild_paid_case_batches(user_id,operation_id) on delete cascade
+);
+alter table public.wild_paid_case_openings enable row level security;
+revoke all on public.wild_paid_case_openings from public,anon,authenticated;
+grant select,insert on public.wild_paid_case_openings to service_role;
+create function public.wild_open_paid_case(p_user_id uuid,p_opening_id uuid,p_batch_id uuid,p_outcome jsonb)
+returns jsonb language plpgsql security invoker set search_path='' as $fn$
+declare prior public.wild_paid_case_openings%rowtype; k text;
+begin
+ if p_user_id is null or p_opening_id is null or p_batch_id is null then raise exception 'Invalid opening'; end if;
+ perform 1 from public.wild_paid_wallets where user_id=p_user_id for update;
+ if not found then raise exception 'Case unavailable'; end if;
+ select * into prior from public.wild_paid_case_openings where user_id=p_user_id and opening_id=p_opening_id;
+ if found then
+  if prior.batch_id<>p_batch_id then raise exception 'Opening conflict'; end if;
+  return prior.outcome;
+ end if;
+ select kind into k from public.wild_paid_case_batches where user_id=p_user_id and operation_id=p_batch_id and remaining>0;
+ if not found then raise exception 'Case unavailable'; end if;
+ if p_outcome is null or jsonb_typeof(p_outcome)<>'object' or p_outcome->>'kind' is distinct from k or jsonb_typeof(p_outcome->'reward') is distinct from 'object' then raise exception 'Invalid trusted outcome'; end if;
+ update public.wild_paid_case_batches set remaining=remaining-1 where user_id=p_user_id and operation_id=p_batch_id;
+ insert into public.wild_paid_case_openings values(p_user_id,p_opening_id,p_batch_id,p_outcome);
+ return p_outcome;
+end $fn$;
+revoke all on function public.wild_open_paid_case(uuid,uuid,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.wild_open_paid_case(uuid,uuid,uuid,jsonb) to service_role;
 commit;
