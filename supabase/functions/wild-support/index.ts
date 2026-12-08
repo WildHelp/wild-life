@@ -146,6 +146,10 @@ export async function handleWebhook(req: Request): Promise<Response> {
     return new Response("OK");
    }
    command=typeof message.text==="string"?parseCommand(message.text):null;
+   if(!command && text){
+    await telegram("sendMessage",{chat_id:message.chat.id,text:lang==="uk"?"Щоб продовжити звернення, натисніть «Відповісти» на повідомленні з його номером або на відповіді адміністратора. Активні звернення: /tickets. Для нового звернення: /support. Не надсилайте паролі чи коди.":"To continue a ticket, reply to its numbered message or to an administrator reply. Active tickets: /tickets. New ticket: /support. Never send passwords or codes."});
+    return new Response("OK");
+   }
    if(!command) command="start";
   }
   const reply=response(lang,command);
