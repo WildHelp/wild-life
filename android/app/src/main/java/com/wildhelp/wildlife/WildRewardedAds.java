@@ -30,12 +30,17 @@ final class WildRewardedAds {
     private void start(){
         if(!active()||!foreground||consentRequested)return;
         if(!INTERNAL_TEST_DEVICE_ID.matches("[0-9A-Fa-f]{32}"))return;
-        RequestConfiguration config=new RequestConfiguration.Builder().setTestDeviceIds(java.util.Collections.singletonList(INTERNAL_TEST_DEVICE_ID)).build();
+        // The declared audience is 13–15. Until a separately reviewed age flow exists,
+        // apply under-age treatment conservatively to every test request.
+        RequestConfiguration config=new RequestConfiguration.Builder()
+            .setMaxAdContentRating(RequestConfiguration.MaxAdContentRating.MAX_AD_CONTENT_RATING_G)
+            .setTagForUnderAgeOfConsent(RequestConfiguration.TagForUnderAgeOfConsent.TAG_FOR_UNDER_AGE_OF_CONSENT_TRUE)
+            .setTestDeviceIds(java.util.Collections.singletonList(INTERNAL_TEST_DEVICE_ID)).build();
         if(!config.isTestDevice(activity))return;
         MobileAds.setRequestConfiguration(config);
         testDevice=true;
         consentRequested=true;
-        consent.requestConsentInfoUpdate(activity,new ConsentRequestParameters.Builder().build(),
+        consent.requestConsentInfoUpdate(activity,new ConsentRequestParameters.Builder().setTagForUnderAgeOfConsent(true).build(),
             ()->UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity,error->{
                 if(!active())return;
                 consentChecked=error==null;
