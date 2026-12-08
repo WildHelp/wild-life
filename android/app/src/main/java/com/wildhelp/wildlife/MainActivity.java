@@ -348,11 +348,13 @@ public class MainActivity extends Activity implements SensorEventListener {
     @Override protected void onResume() {
         super.onResume();
         if (billingCatalog != null) billingCatalog.refresh();
+        if (rewardedAds != null) rewardedAds.resume();
         meganPaused = false;
         if (sensors != null) startCounter();
     }
 
     @Override protected void onPause() {
+        if (rewardedAds != null) rewardedAds.pause();
         meganPaused = true;
         String id = meganRequest;
         stopMeganSpeech();
@@ -506,7 +508,6 @@ public class MainActivity extends Activity implements SensorEventListener {
                 if (auth != null) auth.dispatchPlayReceipt(owner, product, token);
             });
             rewardedAds=new WildRewardedAds(this);
-            if(rewardedAds.available())rewardedAds.start();
             game.addJavascriptInterface(new AccountBridge(), "WildAccount");
         }
         setContentView(root);
