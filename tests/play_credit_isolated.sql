@@ -356,5 +356,27 @@ begin
  if (select available from paid_fixture.wallet where account=a)<>before_balance+35 or (select count(*) from paid_fixture.case_claim where account=a)<>1 then raise exception 'claim duplicate credit'; end if;
 end $test$;
 \echo Paid case claim replay prototype passed
+-- Durable synthetic reward grant: the opening ID is the unique entitlement.
+create table paid_fixture.case_reward(account uuid not null, opening uuid not null, outcome jsonb not null, primary key(account,opening), foreign key(account,opening) references paid_fixture.case_open(account,operation));
+create function paid_fixture.claim_case_fixture(a uuid,o uuid) returns jsonb language plpgsql set search_path='' as $f$
+declare reward jsonb;
+begin
+ if a is null or o is null then raise exception 'invalid claim'; end if;
+ perform 1 from paid_fixture.wallet where account=a for update;
+ select outcome into reward from paid_fixture.case_open where account=a and operation=o;
+ if not found then raise exception 'opening unavailable'; end if;
+ insert into paid_fixture.case_reward(account,opening,outcome) values(a,o,reward) on conflict do nothing;
+ return reward;
+end $f$;
+do $test$
+declare a uuid:='00000000-0000-0000-0000-000000000006'; b uuid:='00000000-0000-0000-0000-000000000004'; o uuid:='20000000-0000-0000-0000-000000000001'; absent uuid:='20000000-0000-0000-0000-000000000099'; first_result jsonb;
+begin
+ first_result:=paid_fixture.claim_case_fixture(a,o);
+ if first_result is distinct from paid_fixture.claim_case_fixture(a,o) or first_result is distinct from (select outcome from paid_fixture.case_open where account=a and operation=o) then raise exception 'claim changed outcome'; end if;
+ begin perform paid_fixture.claim_case_fixture(b,o); raise exception 'expected ownership rejection'; exception when raise_exception then if sqlerrm<>'opening unavailable' then raise; end if; end;
+ begin perform paid_fixture.claim_case_fixture(a,absent); raise exception 'expected missing opening'; exception when raise_exception then if sqlerrm<>'opening unavailable' then raise; end if; end;
+ if (select count(*) from paid_fixture.case_reward)<>1 then raise exception 'duplicate reward grant'; end if;
+end $test$;
+\echo Paid case reward claim prototype passed
 drop schema paid_fixture cascade;
 \echo Paid ledger concurrent debit fixture passed
