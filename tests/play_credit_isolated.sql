@@ -55,3 +55,68 @@ end $deleted$;
 reset role;
 rollback;
 \echo Play credit SQL regression passed
+
+-- Candidate paid ledger: disposable fixture, not a hosted migration.
+begin;
+create schema paid_fixture;
+create table paid_fixture.wallet(account uuid primary key, available bigint not null default 0 check(available>=0), debt bigint not null default 0 check(debt>=0));
+create table paid_fixture.receipt(token text primary key, account uuid not null references paid_fixture.wallet, amount bigint not null check(amount>0), refunded boolean not null default false);
+create table paid_fixture.spend(account uuid references paid_fixture.wallet, operation uuid, amount bigint not null check(amount>0), effect jsonb not null, primary key(account,operation));
+create function paid_fixture.credit(a uuid,t text,n bigint) returns void language plpgsql set search_path='' as $f$
+declare old paid_fixture.receipt%rowtype;
+begin
+ if a is null or t is null or t='' or n is null or n not in (100,250,500,1650) then raise exception 'invalid credit'; end if;
+ insert into paid_fixture.wallet(account) values(a) on conflict do nothing;
+ perform 1 from paid_fixture.wallet where account=a for update;
+ insert into paid_fixture.receipt(token,account,amount) values(t,a,n) on conflict do nothing;
+ if found then
+  update paid_fixture.wallet set available=available+greatest(n-debt,0),debt=greatest(debt-n,0) where account=a;
+ else
+  select * into strict old from paid_fixture.receipt where token=t;
+  if old.account<>a or old.amount<>n then raise exception 'receipt conflict'; end if;
+ end if;
+end $f$;
+create function paid_fixture.debit(a uuid,o uuid,n bigint,e jsonb) returns jsonb language plpgsql set search_path='' as $f$
+declare w paid_fixture.wallet%rowtype; old paid_fixture.spend%rowtype;
+begin
+ if a is null or o is null or n is null or n<=0 or e is null then raise exception 'invalid spend'; end if;
+ select * into strict w from paid_fixture.wallet where account=a for update;
+ select * into old from paid_fixture.spend where account=a and operation=o;
+ if found then
+  if old.amount<>n or old.effect<>e then raise exception 'operation conflict'; end if;
+  return old.effect;
+ end if;
+ if w.debt>0 or w.available<n then raise exception 'insufficient paid balance'; end if;
+ insert into paid_fixture.spend values(a,o,n,e);
+ update paid_fixture.wallet set available=available-n where account=a;
+ return e;
+end $f$;
+create function paid_fixture.refund(t text) returns void language plpgsql set search_path='' as $f$
+declare r paid_fixture.receipt%rowtype;
+begin
+ select * into strict r from paid_fixture.receipt where token=t;
+ perform 1 from paid_fixture.wallet where account=r.account for update;
+ update paid_fixture.receipt set refunded=true where token=t and not refunded;
+ if found then
+  update paid_fixture.wallet set debt=debt+greatest(r.amount-available,0),available=greatest(available-r.amount,0) where account=r.account;
+ end if;
+end $f$;
+do $test$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; o uuid:='10000000-0000-0000-0000-000000000001'; o2 uuid:='10000000-0000-0000-0000-000000000002'; e jsonb:='{"fixture":"case-result"}';
+begin
+ perform paid_fixture.credit(a,'p1',100);
+ perform paid_fixture.credit(a,'p1',100);
+ perform paid_fixture.credit(b,'p2',250);
+ begin perform paid_fixture.credit(b,'p1',100); raise exception 'expected receipt conflict'; exception when raise_exception then if sqlerrm<>'receipt conflict' then raise; end if; end;
+ if paid_fixture.debit(a,o,80,e)<>e or paid_fixture.debit(a,o,80,e)<>e then raise exception 'unstable result'; end if;
+ begin perform paid_fixture.debit(a,o,81,e); raise exception 'expected operation conflict'; exception when raise_exception then if sqlerrm<>'operation conflict' then raise; end if; end;
+ begin perform paid_fixture.debit(a,o2,21,e); raise exception 'expected insufficient'; exception when raise_exception then if sqlerrm<>'insufficient paid balance' then raise; end if; end;
+ perform paid_fixture.refund('p1'); perform paid_fixture.refund('p1'); perform paid_fixture.credit(a,'p1',100);
+ if not exists(select 1 from paid_fixture.wallet where account=a and available=0 and debt=80) then raise exception 'refund debt mismatch'; end if;
+ perform paid_fixture.credit(a,'p3',100);
+ if not exists(select 1 from paid_fixture.wallet where account=a and available=20 and debt=0) then raise exception 'debt reconciliation mismatch'; end if;
+ perform paid_fixture.refund('p2');
+ if not exists(select 1 from paid_fixture.wallet where account=b and available=0 and debt=0) or (select count(*) from paid_fixture.spend)<>1 then raise exception 'isolation or replay failure'; end if;
+end $test$;
+rollback;
+\echo Paid ledger sequential fixture passed
