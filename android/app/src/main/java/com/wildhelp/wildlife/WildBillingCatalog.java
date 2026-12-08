@@ -49,6 +49,43 @@ final class WildBillingCatalog implements AutoCloseable {
         }
     }
 
+    // Checkout remains disabled until paid balance delivery is authoritative.
+    private static final boolean CHECKOUT_ENABLED = false;
+    private boolean launching;
+    void prepareCheckout(String productId, String owner, java.util.function.BooleanSupplier stillEligible) {
+        if (!CHECKOUT_ENABLED || closed || launching || !client.isReady()
+                || owner == null || owner.length() != 36 || stillEligible == null
+                || !stillEligible.getAsBoolean()) return;
+        boolean allowed = false;
+        for (String id : IDS) if (id.equals(productId)) allowed = true;
+        if (!allowed) return;
+        launching = true;
+        QueryProductDetailsParams.Product requested = QueryProductDetailsParams.Product.newBuilder()
+            .setProductId(productId).setProductType(BillingClient.ProductType.INAPP).build();
+        client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder()
+            .setProductList(java.util.Collections.singletonList(requested)).build(),
+            (result, details) -> activity.runOnUiThread(() -> {
+                launching = false;
+                if (closed || activity.isFinishing() || activity.isDestroyed()
+                        || !client.isReady() || !stillEligible.getAsBoolean()
+                        || result.getResponseCode() != BillingClient.BillingResponseCode.OK
+                        || details == null) return;
+                for (ProductDetails product : details.getProductDetailsList()) {
+                    if (!productId.equals(product.getProductId())) continue;
+                    ProductDetails.OneTimePurchaseOfferDetails offer = product.getOneTimePurchaseOfferDetails();
+                    if (offer == null) return;
+                    BillingFlowParams.ProductDetailsParams.Builder item =
+                        BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product);
+                    String offerToken = offer.getOfferToken();
+                    if (offerToken != null && !offerToken.isEmpty()) item.setOfferToken(offerToken);
+                    client.launchBillingFlow(activity, BillingFlowParams.newBuilder()
+                        .setProductDetailsParamsList(java.util.Collections.singletonList(item.build()))
+                        .setObfuscatedAccountId(owner).build());
+                    return;
+                }
+            }));
+    }
+
     String getSnapshot() { return snapshot; }
     void refresh() {
         activity.runOnUiThread(() -> {
