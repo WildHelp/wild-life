@@ -415,6 +415,49 @@
     try{return !!a.connected && !!a.accountId && bridge.paidCaseAvailable()===true &&
       typeof bridge.requestPaidCaseState==='function';}catch(_){return false;}
   }
+  // Persist the intent before dispatch; ambiguous failures reuse the same ID.
+  const paidPendingKey=owner=>'wild.paid.pending.v1.'+owner;
+  const paidUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+  function paidPending(owner){
+    const raw=localStorage.getItem(paidPendingKey(owner));
+    if(raw===null)return null;
+    const v=JSON.parse(raw);
+    if(!v||v.owner!==owner||!paidUuid(v.operation)||!['buy','open','claim'].includes(v.action))throw new Error('Invalid pending action');
+    if(v.action==='buy'&&(!['premium','equipment'].includes(v.target)||![1,5,10].includes(v.quantity)))throw new Error('Invalid purchase');
+    if(v.action==='open'&&!paidUuid(v.target))throw new Error('Invalid batch');
+    return v;
+  }
+  function paidNewId(){
+    const b=new Uint8Array(16);crypto.getRandomValues(b);b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;
+    const h=Array.from(b,x=>x.toString(16).padStart(2,'0')).join('');
+    return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);
+  }
+  function dispatchPaid(action,target,quantity){
+    const a=state();
+    if(!paidAvailable(a)||a.busy||typeof bridge.requestPaidCaseAction!=='function')return;
+    try{
+      let p=paidPending(a.accountId);
+      if(!p){
+        if(!action)return;
+        p={owner:a.accountId,action,target:action==='claim'?'':target,quantity:quantity||0,operation:action==='claim'?target:paidNewId()};
+        if(!paidUuid(p.operation))throw new Error('Invalid id');
+        const raw=JSON.stringify(p);localStorage.setItem(paidPendingKey(a.accountId),raw);
+        if(localStorage.getItem(paidPendingKey(a.accountId))!==raw)throw new Error('Journal unavailable');
+      } else if(action)return;
+      bridge.requestPaidCaseAction(p.owner,p.action,p.operation,p.target,p.quantity);
+    }catch(_){paidSnapshot=null;projectPaid(a);}
+  }
+  window.wildReceivePaidCaseAction=function(raw){
+    const a=state();
+    if(!paidAvailable(a))return;
+    try{
+      const v=JSON.parse(raw),p=paidPending(a.accountId);
+      if(!p||v.accountId!==a.accountId||v.operationId!==p.operation||v.action!==p.action)return;
+      if(v.ok===true){localStorage.removeItem(paidPendingKey(a.accountId));paidSnapshot=null;}
+      projectPaid(a);
+      if(v.ok===true&&!a.busy)bridge.requestPaidCaseState(a.accountId);
+    }catch(_){paidSnapshot=null;projectPaid(a);}
+  };
   function projectPaid(a){
     if(!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId)paidSnapshot=null;
     const dialog=document.getElementById('wlAccountDialog');
@@ -427,12 +470,28 @@
       const info=document.createElement('p');info.dataset.wlPaidInfo='';info.setAttribute('role','status');
       const button=document.createElement('button');button.type='button';button.textContent='Оновити серверні нагороди';
       button.onclick=()=>{const current=state();if(paidAvailable(current)&&!current.busy)bridge.requestPaidCaseState(current.accountId);};
-      panel.append(heading,info,button);
+      const actions=document.createElement('div');actions.dataset.wlPaidActions='';actions.className='wlAccountActions';
+      panel.append(heading,info,button,actions);
       dialog.querySelector('.wlAccountActions')?.before(panel);
     }
     panel.hidden=!paidAvailable(a);
     panel.querySelector('button').disabled=!!a.busy;
     const info=panel.querySelector('[data-wl-paid-info]');
+    const actions=panel.querySelector('[data-wl-paid-actions]');
+    actions.replaceChildren();
+    const add=(label,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!!a.busy||disabled;b.onclick=fn;actions.append(b);};
+    try{
+      if(!paidAvailable(a))return;
+      if(paidPending(a.accountId)){
+        add('Повторити незавершену операцію',()=>dispatchPaid());
+      }else if(paidSnapshot){
+        for(const [kind,price,label] of [['premium',100,'Золотий'],['equipment',500,'Фіолетовий']]){
+          for(const q of [1,5,10])add(label+' ×'+q+' · '+price*q+' монет',()=>dispatchPaid('buy',kind,q),paidSnapshot.debt>0||paidSnapshot.balance<price*q);
+        }
+        for(const b of paidSnapshot.batches.filter(b=>b.remaining>0))add('Відкрити кейс · '+(b.kind==='premium'?'золотий':'фіолетовий')+' ('+b.remaining+')',()=>dispatchPaid('open',b.operation_id,0));
+        for(const o of paidSnapshot.unclaimed)add('Отримати нагороду · '+(o.outcome.kind==='premium'?'золотий':'фіолетовий'),()=>dispatchPaid('claim',o.opening_id,0));
+      }
+    }catch(_){info.textContent='Потрібне відновлення журналу операцій.';return;}
     if(!paidSnapshot){info.textContent='Серверний баланс ще не завантажено.';return;}
     const v=paidSnapshot;
     info.textContent='Монети: '+v.balance.toLocaleString('uk-UA')+
@@ -451,7 +510,7 @@
       let cases=0,xp=0,items=0;
       const ids=new Set();
       for(const row of v.batches){
-        if(!paidInt(row.remaining)||![1,5,10].includes(row.quantity)||row.remaining>row.quantity)throw new Error('Invalid case');
+        if(!paidUuid(row.operation_id)||!['premium','equipment'].includes(row.kind)||!paidInt(row.remaining)||![1,5,10].includes(row.quantity)||row.remaining>row.quantity)throw new Error('Invalid case');
         cases+=row.remaining;
       }
       for(const row of v.claims){
@@ -460,7 +519,9 @@
         ids.add(row.opening_id);xp+=e.xp_credited;if(e.item!==null&&typeof e.item==='object')items++;
       }
       if(![cases,xp,items].every(paidInt))throw new Error('Invalid totals');
-      paidSnapshot={accountId:a.accountId,balance:v.wallet.available,debt:v.wallet.debt,cases,xp,items};
+      const unclaimed=v.openings.filter(o=>!ids.has(o.opening_id));
+      if(unclaimed.some(o=>!paidUuid(o.opening_id)||!['premium','equipment'].includes(o.outcome?.kind)))throw new Error('Invalid opening');
+      paidSnapshot={accountId:a.accountId,balance:v.wallet.available,debt:v.wallet.debt,cases,xp,items,batches:v.batches,unclaimed};
     }catch(_){paidSnapshot=null;}
     projectPaid(a);
   };
