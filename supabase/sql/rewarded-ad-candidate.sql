@@ -69,6 +69,75 @@ begin
  update public.wild_ad_attempts set completed_at=p_event_at,effect=e where id=p_attempt_id;
  return jsonb_build_object('status','recorded','effect',e);
 end $complete$;
+-- Apply after paid-wallet-candidate.sql and existing cloud save schema.
+-- Preserve independent server-owned ad delivery lineage through ordinary backups.
+alter table wild_internal.game_saves
+ add column ad_reward_sequence bigint not null default 0 check(ad_reward_sequence>=0),
+ add column ad_reward_last uuid,
+ add constraint wild_game_save_ad_lineage check((
+   not (payload ? 'adRewardPending550') and (
+     (ad_reward_sequence=0 and ad_reward_last is null and not (payload ? 'adRewardRevision550') and not (payload ? 'adRewardOwner550') and not (payload ? 'adRewardLast550'))
+     or (ad_reward_sequence>0 and ad_reward_last is not null and payload->'adRewardRevision550'=to_jsonb(ad_reward_sequence)
+      and payload->>'adRewardOwner550'=user_id::text and payload->>'adRewardLast550'=ad_reward_last::text)
+   )
+ ) is true);
+create table public.wild_ad_deliveries(
+ attempt_id uuid primary key references public.wild_ad_attempts(id) on delete cascade,
+ revision bigint not null check(revision>0),
+ payload jsonb not null check(jsonb_typeof(payload)='object' and octet_length(payload::text)<=262144)
+);
+alter table public.wild_ad_deliveries enable row level security;
+revoke all on public.wild_ad_deliveries from public,anon,authenticated;
+grant select,insert on public.wild_ad_deliveries to service_role;
+grant usage on schema wild_internal to service_role;
+grant select,update on wild_internal.game_saves to service_role;
+create function public.wild_ad_deliver(p_user_id uuid,p_attempt_id uuid,p_revision bigint,p_payload jsonb)
+returns jsonb language plpgsql security invoker set search_path='' as $deliver$
+declare v public.wild_ad_attempts%rowtype; saved wild_internal.game_saves%rowtype; prior public.wild_ad_deliveries%rowtype; next_payload jsonb; k text; slot integer; val bigint; path text[];
+begin
+ if p_user_id is null or p_attempt_id is null or p_revision is null or p_revision<1 or p_payload is null or jsonb_typeof(p_payload)<>'object' or octet_length(p_payload::text)>262144 then raise exception 'Invalid delivery'; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_user_id::text,551));
+ select * into v from public.wild_ad_attempts where id=p_attempt_id and user_id=p_user_id and completed_at is not null;
+ if not found or v.effect->>'kind'='golden_progress' then raise exception 'Reward unavailable'; end if;
+ select * into saved from wild_internal.game_saves where user_id=p_user_id for update;
+ select * into prior from public.wild_ad_deliveries where attempt_id=p_attempt_id;
+ if found then
+   if saved.ad_reward_sequence is not distinct from (prior.payload->>'adRewardRevision550')::bigint and saved.ad_reward_last is not distinct from p_attempt_id and p_revision+1=prior.revision then
+     return jsonb_build_object('status','delivered','attempt_id',p_attempt_id,'revision',prior.revision,'payload',prior.payload);
+   end if;
+   return jsonb_build_object('status','recovery_required','attempt_id',p_attempt_id,'revision',saved.revision);
+ end if;
+ if saved.revision is distinct from p_revision or saved.payload is distinct from p_payload then return jsonb_build_object('status','save_conflict','attempt_id',p_attempt_id); end if;
+ if saved.payload->>'hero' is null or saved.payload->>'hero' not in ('0','1','2','3','4','5') then raise exception 'Invalid save'; end if;
+ k:=v.effect->>'kind';
+ if k='free_coins' then path:=array['coins'];
+ elsif k='golden_case' then path:=array['cases'];
+ elsif k='temporary_item' then
+  slot:=case v.item when 'shoes' then 0 when 'textbook' then 1 when 'calculator' then 2 when 'notebook' then 3 when 'headphones' then 4 when 'watch' then 5 end;
+  if slot is null or jsonb_typeof(saved.payload->'temp510') is distinct from 'array' or jsonb_array_length(saved.payload->'temp510')<>6 then raise exception 'Invalid inventory'; end if;
+  path:=array['temp510',slot::text,'1'];
+ else raise exception 'Invalid reward'; end if;
+ if jsonb_typeof(saved.payload#>path) is distinct from 'number' or (saved.payload#>>path) !~ '^[0-9]{1,12}
+returns jsonb language sql stable security invoker set search_path='' as $state$
+ select jsonb_build_object('day',(now() at time zone 'UTC')::date,'counts',
+  coalesce((select jsonb_object_agg(case when placement='temporary' then item else placement end,n)
+  from (select placement,item,count(*) n from public.wild_ad_attempts where user_id=p_user_id and reward_day=(now() at time zone 'UTC')::date and completed_at is not null group by placement,item) c),'{}'::jsonb),
+  'rewards',coalesce((select jsonb_agg(jsonb_build_object('id',id,'effect',effect) order by completed_at,id) from (select a.id,a.effect,a.completed_at from public.wild_ad_attempts a left join public.wild_ad_deliveries d on d.attempt_id=a.id where a.user_id=p_user_id and a.completed_at is not null and a.effect->>'kind'<>'golden_progress' and d.attempt_id is null order by a.completed_at,a.id limit 100) r),'[]'::jsonb),
+  'pending', (select jsonb_build_object('placement',placement,'item',item,'expires_at',expires_at) from public.wild_ad_attempts where user_id=p_user_id and completed_at is null and expires_at>now() order by issued_at desc limit 1));
+$state$;
+revoke all on function public.wild_ad_issue(uuid,text,text),public.wild_ad_complete(uuid,text,timestamptz),public.wild_ad_state(uuid) from public,anon,authenticated;
+grant execute on function public.wild_ad_issue(uuid,text,text),public.wild_ad_complete(uuid,text,timestamptz),public.wild_ad_state(uuid) to service_role;
+commit;
+ then raise exception 'Invalid save value'; end if;
+ val:=(saved.payload#>>path)::bigint+case when k='free_coins' then 10 else 1 end;
+ next_payload:=jsonb_set(saved.payload,path,to_jsonb(val),false)||jsonb_build_object('adRewardRevision550',saved.ad_reward_sequence+1,'adRewardOwner550',p_user_id::text,'adRewardLast550',p_attempt_id::text);
+ if octet_length(next_payload::text)>262144 then raise exception 'Invalid save'; end if;
+ update wild_internal.game_saves set revision=revision+1,payload=next_payload,ad_reward_sequence=ad_reward_sequence+1,ad_reward_last=p_attempt_id,updated_at=now() where user_id=p_user_id returning revision into saved.revision;
+ insert into public.wild_ad_deliveries(attempt_id,revision,payload) values(p_attempt_id,saved.revision,next_payload);
+ return jsonb_build_object('status','delivered','attempt_id',p_attempt_id,'revision',saved.revision,'payload',next_payload);
+end $deliver$;
+revoke all on function public.wild_ad_deliver(uuid,uuid,bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.wild_ad_deliver(uuid,uuid,bigint,jsonb) to service_role;
 create function public.wild_ad_state(p_user_id uuid)
 returns jsonb language sql stable security invoker set search_path='' as $state$
  select jsonb_build_object('day',(now() at time zone 'UTC')::date,'counts',
