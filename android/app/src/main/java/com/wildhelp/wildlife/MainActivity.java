@@ -138,6 +138,19 @@ public class MainActivity extends Activity implements SensorEventListener {
     }
 
     public class AccountBridge {
+        @JavascriptInterface public void openAccountDeletion() {
+            runOnUiThread(() -> {
+                if (game == null || !trustedGameUrl(game.getUrl())) return;
+                try {
+                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://wildhelp.github.io/wild-legend-studios/delete-account.html")));
+                } catch (android.content.ActivityNotFoundException e) {
+                    android.widget.Toast.makeText(MainActivity.this,
+                        "Не вдалося відкрити браузер. Скористайтеся сайтом WILD LEGEND STUDIOS.",
+                        android.widget.Toast.LENGTH_LONG).show();
+                }
+            });
+        }
         @JavascriptInterface public String getState() {
             return auth == null ? "{}" : auth.getState();
         }
