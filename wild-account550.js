@@ -492,6 +492,14 @@
       if(paidPending(a.accountId)){
         add('Повторити незавершену операцію',()=>dispatchPaid());
       }else if(paidSnapshot){
+        const odds=document.createElement('button');odds.type='button';odds.textContent='Шанси випадіння нагород';
+        odds.onclick=()=>{
+          const d=document.createElement('dialog');
+          const h=document.createElement('h3');h.textContent='Шанси серверних кейсів';
+          const details=document.createElement('p');details.style.whiteSpace='pre-line';
+          details.textContent='Золотий (100 монет): XP 1–10: 50%; 11–20: 30%; 21–35: 15%; 36–50: 5%.\\nНезалежний шанс предмета: немає 65%; звичайний 20%; рідкісний 10%; золотий 4,5%; легендарний 0,5%.\\nФіолетовий (500 монет): XP 35%; 50–75 монет 20%; звичайний предмет 15%; 100–200 монет 10%; рідкісний предмет 10%; 700 монет 4%; золотий предмет 5%; 1500 монет 0,5%; легендарний предмет 0,5%.\\nТип предмета в межах рідкості рівноймовірний (6 або 7 типів відповідно).';
+          const close=document.createElement('button');close.type='button';close.textContent='Закрити';close.onclick=()=>d.close();d.addEventListener('close',()=>d.remove(),{once:true});d.append(h,details,close);document.body.append(d);d.showModal();
+        };actions.append(odds);
         for(const [kind,price,label] of [['premium',100,'Золотий'],['equipment',500,'Фіолетовий']]){
           for(const q of [1,5,10])add(label+' ×'+q+' · '+price*q+' монет',()=>dispatchPaid('buy',kind,q),paidSnapshot.debt>0||paidSnapshot.balance<price*q);
         }
@@ -541,7 +549,7 @@
           if(e.item.kind==='equipment'){
             const {rarity,slot}=e.item;
             if(!paidUuid(row.opening_id)||![0,1,2,3].includes(rarity)||!paidInt(slot)||slot>6)throw new Error('Invalid equipment');
-            const price=rarity===0?Math.min(200,Math.floor([350,250,150,800,600,450,450][slot]*.35)):[0,350,600,1400][rarity];
+            const price=rarity===0?Math.min(200,Math.floor([350,250,150,800,600,450,450][slot]*35/100)):[0,350,600,1400][rarity];
             sellable.push({id:row.opening_id,rarity,slot,price});
           }
         }
