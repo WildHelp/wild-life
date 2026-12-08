@@ -195,4 +195,41 @@ do $$ begin
  begin perform public.wild_credit_paid_purchase('00000000-0000-0000-0000-000000000002','wild_coins_100','test-wild_coins_100'); raise exception 'Deleted receipt replay'; exception when raise_exception then if sqlerrm<>'Receipt conflict' then raise; end if; end;
 end $$;
 reset role;
+-- Isolated account: full refund, spent refund, duplicate, before-credit,
+-- deleted owner, cross-account replay, and compensation by new paid credit.
+insert into auth.users values ('00000000-0000-0000-0000-000000000003'),('00000000-0000-0000-0000-000000000004');
+do $ begin
+ if has_function_privilege('anon','public.wild_void_paid_purchase(text,timestamptz)','execute') or has_function_privilege('authenticated','public.wild_void_paid_purchase(text,timestamptz)','execute') or has_table_privilege('authenticated','public.wild_paid_voids','insert') then raise exception 'Void privilege leak'; end if;
+end $;
+set role service_role;
+do $refund$
+declare a uuid:='00000000-0000-0000-0000-000000000003'; b uuid:='00000000-0000-0000-0000-000000000004'; t timestamptz:='2026-12-08T00:00:00Z'; v jsonb;
+begin
+ perform public.wild_credit_paid_purchase(a,'wild_coins_250','refund-spent');
+ perform public.wild_buy_paid_case_batch(a,'80000000-0000-0000-0000-000000000001','premium',1);
+ v:=public.wild_void_paid_purchase('refund-spent',t);
+ if v is distinct from '{"status":"recorded","coins_reversed":250}'::jsonb then raise exception 'Refund result incorrect'; end if;
+ if not exists(select 1 from public.wild_paid_wallets where user_id=a and available=0 and debt=100) then raise exception 'Spent refund balance incorrect'; end if;
+ if public.wild_void_paid_purchase('refund-spent',t)->>'status' is distinct from 'already_recorded' then raise exception 'Refund replay'; end if;
+ if not exists(select 1 from public.wild_paid_wallets where user_id=a and available=0 and debt=100) then raise exception 'Refund twice'; end if;
+ begin perform public.wild_credit_paid_purchase(a,'wild_coins_250','refund-spent'); raise exception 'Expected void rejection'; exception when raise_exception then if sqlerrm<>'Receipt voided' then raise; end if; end;
+ begin perform public.wild_credit_paid_purchase(b,'wild_coins_250','refund-spent'); raise exception 'Expected cross-account rejection'; exception when raise_exception then if sqlerrm<>'Receipt voided' then raise; end if; end;
+ begin perform public.wild_buy_paid_case_batch(a,'80000000-0000-0000-0000-000000000002','premium',1); raise exception 'Expected debt rejection'; exception when raise_exception then if sqlerrm<>'Insufficient paid balance' then raise; end if; end;
+ perform public.wild_credit_paid_purchase(a,'wild_coins_100','refund-offset');
+ if not exists(select 1 from public.wild_paid_wallets where user_id=a and available=0 and debt=0) then raise exception 'Debt compensation incorrect'; end if;
+ perform public.wild_credit_paid_purchase(a,'wild_coins_500','refund-unspent');
+ perform public.wild_void_paid_purchase('refund-unspent',t);
+ if not exists(select 1 from public.wild_paid_wallets where user_id=a and available=0 and debt=0) then raise exception 'Unspent refund incorrect'; end if;
+ if public.wild_void_paid_purchase('before-credit',t)->>'coins_reversed' is distinct from '0' then raise exception 'Unknown void incorrect'; end if;
+ begin perform public.wild_credit_paid_purchase(b,'wild_coins_100','before-credit'); raise exception 'Expected before-credit rejection'; exception when raise_exception then if sqlerrm<>'Receipt voided' then raise; end if; end;
+ perform public.wild_credit_paid_purchase(b,'wild_coins_100','deleted-refund');
+end $refund$;
+reset role;
+delete from auth.users where id='00000000-0000-0000-0000-000000000004';
+set role service_role;
+do $ begin
+ if public.wild_void_paid_purchase('deleted-refund',now())->>'status' is distinct from 'recorded' then raise exception 'Deleted owner void incorrect'; end if;
+ begin perform public.wild_credit_paid_purchase('00000000-0000-0000-0000-000000000003','wild_coins_100','deleted-refund'); raise exception 'Expected tombstone'; exception when raise_exception then if sqlerrm<>'Receipt voided' then raise; end if; end;
+end $;
+reset role;
 \echo Actual paid wallet candidate passed
