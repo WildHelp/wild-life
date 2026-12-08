@@ -598,9 +598,14 @@ final class WildAuth {
                 JSONObject result=authenticatedPost(current,
                     "https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/",
                     "paid-case-action",payload);
-                if(result.optJSONObject("result")==null)throw new Exception("Invalid paid response");
-                raw=new JSONObject().put("ok",true).put("accountId",owner)
-                    .put("operationId",operation).put("action",action).put("result",result.getJSONObject("result")).toString();
+                if(result.optBoolean("rejected",false)) {
+                    raw=new JSONObject().put("ok",false).put("rejected",true).put("accountId",owner)
+                        .put("operationId",operation).put("action",action).put("reason",result.optString("reason","")).toString();
+                } else {
+                    if(result.optJSONObject("result")==null)throw new Exception("Invalid paid response");
+                    raw=new JSONObject().put("ok",true).put("accountId",owner)
+                        .put("operationId",operation).put("action",action).put("result",result.getJSONObject("result")).toString();
+                }
             } catch(Exception ignored) {
                 try { raw=new JSONObject().put("ok",false).put("accountId",owner)
                     .put("operationId",operation).put("action",action).toString(); }
