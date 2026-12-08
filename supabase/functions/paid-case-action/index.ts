@@ -15,6 +15,12 @@ Deno.serve(async (req) => {
     let body;
     try { body=await req.json(); } catch { return reply({error:"Invalid request"},400); }
     if(!body || typeof body !== "object" || Array.isArray(body)) return reply({error:"Invalid request"},400);
+    if(body.action === "checkout_ready") {
+      if(Deno.env.get("WILD_VOID_RECONCILE_ENABLED")!=="true")return reply({ready:false});
+      const {data,error}=await db.rpc("wild_paid_checkout_ready");
+      if(error)return reply({error:"Checkout unavailable"},503);
+      return reply({ready:data===true});
+    }
     if(body.action === "state") {
       const {data,error}=await db.rpc("wild_paid_case_state",{p_user_id:user.id});
       if(error||!data) return reply({error:"State unavailable"},503);
