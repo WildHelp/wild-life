@@ -11,7 +11,7 @@ final class WildBillingCatalog implements AutoCloseable {
     private static final String[] IDS = {"wild_coins_100","wild_coins_250","wild_coins_500","wild_coins_1650"};
     private final Activity activity;
     private final BillingClient client;
-    private boolean closed, connecting, querying;
+    private boolean closed, connecting, querying, recovering;
     private volatile String snapshot = "{}";
 
     WildBillingCatalog(Activity activity) {
@@ -53,14 +53,14 @@ final class WildBillingCatalog implements AutoCloseable {
     void refresh() {
         activity.runOnUiThread(() -> {
             if (closed || connecting || querying) return;
-            if (client.isReady()) { query(); return; }
+            if (client.isReady()) { query(); recoverOwnedPurchases(); return; }
             connecting = true;
             client.startConnection(new BillingClientStateListener() {
                 @Override public void onBillingSetupFinished(BillingResult result) {
                     activity.runOnUiThread(() -> {
                         connecting = false;
                         if (closed) return;
-                        if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) query();
+                        if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) { query(); recoverOwnedPurchases(); }
                         else snapshot = "{}";
                     });
                 }
@@ -69,6 +69,19 @@ final class WildBillingCatalog implements AutoCloseable {
                 }
             });
         });
+    }
+    // Google Play retains completed, unconsumed purchases across app restarts.
+    // Query again on connection/refresh; the server remains responsible for
+    // verification and idempotency. Pending purchases are filtered by inspection.
+    private void recoverOwnedPurchases() {
+        if (closed || recovering || !client.isReady()) return;
+        recovering = true;
+        client.queryPurchasesAsync(QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.INAPP).build(),
+            (result, purchases) -> activity.runOnUiThread(() -> {
+                recovering = false;
+                if (!closed) inspectPurchases(result, purchases);
+            }));
     }
     private void query() {
         if (closed || querying) return;
