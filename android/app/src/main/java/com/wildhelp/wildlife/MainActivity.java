@@ -158,6 +158,17 @@ public class MainActivity extends Activity implements SensorEventListener {
                 });
             });
         }
+        @JavascriptInterface public void requestPaidXpDelivery(String owner,String opening,long revision,String localRaw) {
+            runOnUiThread(() -> {
+                if(auth == null || game == null || !trustedGameUrl(game.getUrl())) return;
+                auth.requestPaidXpDelivery(owner,opening,revision,localRaw,raw -> {
+                    if(game == null || auth == null || !trustedGameUrl(game.getUrl())
+                        || !auth.matchesPlayReceiptOwner(owner)) return;
+                    game.evaluateJavascript("if(typeof window.wildReceivePaidXpDelivery==='function')window.wildReceivePaidXpDelivery("
+                        + org.json.JSONObject.quote(raw) + ");",null);
+                });
+            });
+        }
         @JavascriptInterface public void requestPaidCaseState(String owner) {
             runOnUiThread(() -> {
                 if (auth == null || game == null || !trustedGameUrl(game.getUrl())) return;
