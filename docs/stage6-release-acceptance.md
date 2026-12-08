@@ -47,3 +47,46 @@ Deployment sequence (controlled test only):
 4. Deploy reviewed server functions with readiness false and explicit internal allowlist; only rewarded-ad callback and other documented webhook endpoints may bypass gateway JWT, and each must independently authenticate its intended caller. Check unauthorized/invalid requests fail closed.
 5. Configure server-only credentials, Google refund reconciliation/RTDN, SSV, real unit and test device hash; validate with test tools before opening checkout or ad attempts. No production activation.
 6. Recovery before any test transaction: disable readiness, restore original legacy endpoint/grants as needed and revert only reviewed schema additions after confirming no new records. After any transaction, disable readiness and reconcile instead of deleting receipt/reward history or blindly reverting a database snapshot. Never overwrite a newer cloud save.
+
+
+## Signed 55005 device acceptance record — 2026-12-08
+Candidate: 5.5.0-TEST, versionCode 55005, CI 48122740167 attempt 2 SUCCESS. Play Console accepted the bundle and showed only the deobfuscation warning; actual availability/install from the internal track is not yet evidenced. Do not create a new build merely to retry Google permissions.
+
+Read-only hosted audit PASS: all 16 paid/ad tables have RLS and no direct INSERT/UPDATE/DELETE for anon/authenticated; all nine inspected ad/credit/void/checkout RPC names deny anon/authenticated EXECUTE. Checkout readiness false, paid receipts/ad attempts/ad transactions/ad deliveries all zero, hourly refund job inactive. These checks do not substitute for runtime acceptance. Google Publisher API still returns 401 permissionDenied with verified identity; retry after propagation, no broad admin grants.
+
+### Entry gates (all must pass before testing the corresponding feature)
+- Confirm installed Play version 55005, exact Google Play license tester account and exact allowlisted Supabase account. Stop if a real payment method or non-test checkout is shown. Do not share credentials, order tokens, or screenshots containing payment details.
+- For payments: verify successful authenticated Publisher read, complete reconciliation heartbeat, reviewed internal-only functions and readiness configuration; activate scheduler only after verified secure transport and appropriate server configuration. Confirm the non-allowlisted account remains denied.
+- For ads: confirm current privacy policy and disclosures, exact 5.5.0-TEST app-level AdMob testing remains enabled, valid consent/age configuration, and reviewed server-only reward path. Stop if ad is not explicitly marked Test Ad/Test Mode; do not click advertising links. Google console signature probe passed but actual device unit/reward callback is still unverified.
+- Record initial ordinary coins, paid coins, XP, inventory, save revision and server counts using minimal aggregate evidence. Do not clear or overwrite the existing player save.
+
+### Purchase matrix (all PENDING runtime)
+| ID | Action | Expected |
+|---|---|---|
+| P1 | Open catalog with eligible test account | Four products and Play localized checkout prices; compare UA intended 89/150/300/900 UAH, do not use hardcoded prices as evidence |
+| P2 | Successful license-test purchase 100 | Paid coins +100 once, verified owner/product/quantity and consumption |
+| P3 | Successful license-test purchase 250 | Paid coins +250 once |
+| P4 | Successful license-test purchase 500 | Paid coins +500 once |
+| P5 | Successful license-test purchase 1650 | Paid coins +1650 once |
+| P6 | Cancel / declined test instrument / pending test payment | No credit until verified completed purchase |
+| P7 | Network interruption after payment, retry and restart | Recover same receipt exactly once; consumed token cannot create fresh credit |
+| P8 | Spend paid coins, equip/sell item, deliver paid XP; restart | Authoritative paid wallet/inventory and cloud delivery agree; ordinary balances isolated |
+| P9 | Refund selected license-test order via approved Play test workflow | Google void scan records once; paid balance or debt reflects refund, ordinary currency unchanged |
+| P10 | Switch account / sign out / restore | No cross-account credit, inventory or entitlement leakage |
+
+### Rewarded ad matrix (all PENDING runtime)
+Current hosted SQL explicitly defines coins: 10 ordinary coins per completion, cap 5/day; golden: progress for first two completions, one golden case on third, cap 3/day; temporary: one tier-1 item per completion, cap 5/day per item (six supported item types). Day is UTC. These are observed implementation values, not a newly approved balance change. Confirm intended limits before production; do not silently substitute earlier brainstorming values.
+| ID | Action | Expected |
+|---|---|---|
+| A1 | Voluntarily select coin ad, verify Test label and complete | +10 ordinary coins only after verified SSV and one delivery |
+| A2 | Close early / no fill / consent unavailable | No completed reward or local credit |
+| A3 | Restart/network interruption during delivery | Same attempt restores at most once |
+| A4 | Reach five coin completions in same UTC day | Sixth request denied by server cap |
+| A5 | Complete three golden placements | Progress 1/3, 2/3, one case on third; fourth denied |
+| A6 | Complete temporary placement for each of six item types | Correct tier-1 item, cap enforced per type |
+| A7 | Duplicate/tampered callback, incorrect unit or expired event | No extra credit; validate through isolated automated fixtures, never fabricate Google callbacks against hosted endpoint |
+| A8 | Switch account while reward is pending | No cross-account delivery; server verifies ownership |
+| A9 | Earn ordinary ad reward alongside paid purchase and restore | Independent lineage; no duplicate XP/coins/items |
+| A10 | Privacy options and test-ad age treatment | No forced ads, G rating and conservative under-age treatment retained; no ad requests if unavailable |
+
+Stop on unexpected balance, absent test marker, real-payment offer or wrong identity. Record PASS/FAIL and minimal evidence before next step. Final release remains blocked until actual device tests and policy review pass.
