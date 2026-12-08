@@ -335,4 +335,51 @@ begin
 end $xp$;
 revoke all on function public.wild_redeem_paid_xp(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.wild_redeem_paid_xp(uuid,uuid) to service_role;
+
+-- Atomic delivery into the existing revision-checked cloud backup. The
+-- client must restore the returned canonical payload, not add XP itself.
+-- A changed revision after a lost response requires explicit recovery.
+create table public.wild_paid_xp_deliveries (
+ user_id uuid not null,
+ opening_id uuid not null,
+ revision bigint not null check(revision>0),
+ payload jsonb not null check(jsonb_typeof(payload)='object' and octet_length(payload::text)<=262144),
+ primary key(user_id,opening_id),
+ foreign key(user_id,opening_id) references public.wild_paid_xp_redemptions(user_id,opening_id) on delete cascade
+);
+alter table public.wild_paid_xp_deliveries enable row level security;
+revoke all on public.wild_paid_xp_deliveries from public,anon,authenticated;
+grant select,insert on public.wild_paid_xp_deliveries to service_role;
+grant usage on schema wild_internal to service_role;
+grant select,update on wild_internal.game_saves to service_role;
+create function public.wild_deliver_paid_xp(p_user_id uuid,p_opening_id uuid,p_revision bigint,p_payload jsonb)
+returns jsonb language plpgsql security invoker set search_path='' as $delivery$
+declare saved wild_internal.game_saves%rowtype; prior public.wild_paid_xp_deliveries%rowtype; n integer; reserve bigint; next_payload jsonb;
+begin
+ if p_user_id is null or p_opening_id is null or p_revision is null or p_revision<1 or p_payload is null or jsonb_typeof(p_payload)<>'object' or octet_length(p_payload::text)>262144 then raise exception 'Invalid XP delivery'; end if;
+ perform 1 from public.wild_paid_wallets where user_id=p_user_id for update;
+ if not found then raise exception 'XP unavailable'; end if;
+ select * into saved from wild_internal.game_saves where user_id=p_user_id for update;
+ select * into prior from public.wild_paid_xp_deliveries where user_id=p_user_id and opening_id=p_opening_id;
+ if found then
+  if saved.revision is not distinct from prior.revision and saved.payload is not distinct from prior.payload then
+   return jsonb_build_object('status','delivered','opening_id',p_opening_id,'revision',prior.revision,'payload',prior.payload);
+  end if;
+  return jsonb_build_object('status','recovery_required','opening_id',p_opening_id);
+ end if;
+ if saved.revision is distinct from p_revision or saved.payload is distinct from p_payload then
+  return jsonb_build_object('status','save_conflict','opening_id',p_opening_id);
+ end if;
+ if jsonb_typeof(saved.payload->'hero') is distinct from 'number' or saved.payload->>'hero' not in ('0','1','2','3') or jsonb_typeof(saved.payload->'caseXP') is distinct from 'number' or (saved.payload->>'caseXP') !~ '^[0-9]{1,12}$' then raise exception 'Invalid XP save'; end if;
+ if exists(select 1 from public.wild_paid_xp_redemptions where user_id=p_user_id and opening_id=p_opening_id) then raise exception 'XP requires reconciliation'; end if;
+ reserve:=(saved.payload->>'caseXP')::bigint;
+ n:=(public.wild_redeem_paid_xp(p_user_id,p_opening_id)->>'xp')::integer;
+ next_payload:=jsonb_set(saved.payload,'{caseXP}',to_jsonb(reserve+n),false);
+ if octet_length(next_payload::text)>262144 then raise exception 'Invalid XP save'; end if;
+ update wild_internal.game_saves set revision=revision+1,payload=next_payload,updated_at=now() where user_id=p_user_id returning revision into saved.revision;
+ insert into public.wild_paid_xp_deliveries(user_id,opening_id,revision,payload) values(p_user_id,p_opening_id,saved.revision,next_payload);
+ return jsonb_build_object('status','delivered','opening_id',p_opening_id,'revision',saved.revision,'payload',next_payload);
+end $delivery$;
+revoke all on function public.wild_deliver_paid_xp(uuid,uuid,bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.wild_deliver_paid_xp(uuid,uuid,bigint,jsonb) to service_role;
 commit;
