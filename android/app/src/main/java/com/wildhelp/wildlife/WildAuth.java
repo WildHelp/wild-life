@@ -544,6 +544,32 @@ final class WildAuth {
     // Paid case state is separate from the mutable local save. No rollout yet.
     private static final boolean PAID_CASE_ROLLOUT = false;
     boolean paidCaseAvailable() { return PAID_CASE_ROLLOUT; }
+
+    // Only the native account session can request a checkout readiness check.
+    boolean checkoutRolloutEnabled() { return PAID_RECEIPT_ROLLOUT && PAID_CASE_ROLLOUT; }
+    void checkCheckoutReady(String owner, java.util.function.Consumer<Boolean> delivery) {
+        if (!checkoutRolloutEnabled() || !matchesPlayReceiptOwner(owner) || delivery == null) return;
+        final JSONObject current=session;
+        busy=true; label();
+        worker.execute(() -> {
+            boolean ready=false;
+            try {
+                JSONObject response=authenticatedPost(current,
+                    "https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/",
+                    "paid-case-action",new JSONObject().put("action","checkout_ready"));
+                ready=response.optBoolean("ready",false);
+            } catch(Exception ignored) {}
+            final boolean result=ready;
+            activity.runOnUiThread(() -> {
+                if(closed||session!=current)return;
+                busy=false;
+                message=result?"":"Покупки тимчасово недоступні. Спробуйте пізніше.";
+                label();
+                if(matchesPlayReceiptOwner(owner))delivery.accept(result);
+            });
+        });
+    }
+
     void requestPaidCaseState(String owner, java.util.function.Consumer<String> delivery) {
         if (!PAID_CASE_ROLLOUT || !matchesPlayReceiptOwner(owner) || delivery == null) return;
         final JSONObject current = session;
