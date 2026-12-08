@@ -1,0 +1,44 @@
+name: WILD SUPPORT - Regression
+on:
+  push:
+    branches: [integration/google-auth]
+    paths:
+      - 'supabase/sql/wild_support_candidate.sql'
+      - 'supabase/functions/wild-support/**'
+      - 'tests/wild_support_isolated.sql'
+      - '.github/workflows/wild-support-test.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  support:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: isolated_test_only
+          POSTGRES_DB: support_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d support_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test isolated support database
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: isolated_test_only
+          PGDATABASE: support_test
+        run: psql -X -v ON_ERROR_STOP=1 -f tests/wild_support_isolated.sql
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Typecheck Telegram webhook
+        run: deno check supabase/functions/wild-support/index.ts
