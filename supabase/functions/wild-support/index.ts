@@ -28,7 +28,7 @@ async function rpc(name:string, args:Record<string,unknown>){
  if(!res.ok) throw new Error("Support database request failed");
  return await res.json();
 }
-Deno.serve(async req=>{
+export async function handleWebhook(req: Request): Promise<Response> {
  if(req.method!=="POST") return new Response("Method not allowed",{status:405});
  if(!secret || !token) return new Response("Not configured",{status:503});
  if(!equal(req.headers.get("X-Telegram-Bot-Api-Secret-Token")??"",secret)) return new Response("Forbidden",{status:403});
@@ -153,4 +153,5 @@ Deno.serve(async req=>{
   // Never log update contents, personal details or credentials.
   return new Response("Temporary error",{status:502});
  }
-});
+}
+if (import.meta.main) Deno.serve(handleWebhook);
