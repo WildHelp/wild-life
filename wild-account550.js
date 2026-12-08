@@ -409,7 +409,7 @@
   };
   // Read-only, account-scoped projection. Never merge these values into s,
   // the local inventory, or a restorable cloud save.
-  let paidSnapshot=null;
+  let paidSnapshot=null, paidNotice=null;
   const paidInt=n=>Number.isSafeInteger(n)&&n>=0;
   function paidAvailable(a){
     try{return !!a.connected && !!a.accountId && bridge.paidCaseAvailable()===true &&
@@ -453,13 +453,20 @@
     try{
       const v=JSON.parse(raw),p=paidPending(a.accountId);
       if(!p||v.accountId!==a.accountId||v.operationId!==p.operation||v.action!==p.action)return;
-      if(v.ok===true){localStorage.removeItem(paidPendingKey(a.accountId));paidSnapshot=null;}
+      const terminal=v.ok===true||v.rejected===true;
+      if(terminal){
+        localStorage.removeItem(paidPendingKey(a.accountId));
+        paidSnapshot=null;
+      }
+      const messages={'Insufficient paid balance':'Недостатньо придбаних монет.','Invalid case selection':'Неприпустимий вибір кейса.','Operation conflict':'Операція конфліктує із записом сервера.','Case unavailable':'Кейс недоступний.','Opening conflict':'Відкриття конфліктує із записом сервера.','Opening unavailable':'Нагорода недоступна.'};
+      paidNotice={owner:a.accountId,text:v.ok===true?'Операцію виконано.':v.rejected===true?(messages[v.reason]||'Операцію відхилено сервером.'):'Результат невідомий. Повторіть ту саму операцію.'};
       projectPaid(a);
-      if(v.ok===true&&!a.busy)bridge.requestPaidCaseState(a.accountId);
+      if(terminal&&!a.busy)bridge.requestPaidCaseState(a.accountId);
     }catch(_){paidSnapshot=null;projectPaid(a);}
   };
   function projectPaid(a){
     if(!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId)paidSnapshot=null;
+    if(!paidAvailable(a)||paidNotice?.owner!==a.accountId)paidNotice=null;
     const dialog=document.getElementById('wlAccountDialog');
     if(!dialog)return;
     let panel=dialog.querySelector('[data-wl-paid-panel]');
@@ -492,12 +499,12 @@
         for(const o of paidSnapshot.unclaimed)add('Отримати нагороду · '+(o.outcome.kind==='premium'?'золотий':'фіолетовий'),()=>dispatchPaid('claim',o.opening_id,0));
       }
     }catch(_){info.textContent='Потрібне відновлення журналу операцій.';return;}
-    if(!paidSnapshot){info.textContent='Серверний баланс ще не завантажено.';return;}
+    if(!paidSnapshot){info.textContent=(paidNotice?.text?paidNotice.text+' ':'')+'Серверний баланс ще не завантажено.';return;}
     const v=paidSnapshot;
     info.textContent='Монети: '+v.balance.toLocaleString('uk-UA')+
       ' · Кейси: '+v.cases+' · Нагороди XP: '+v.xp+
       ' · Предмети: '+v.items+(v.debt?' · Борг: '+v.debt:'')+
-      '. XP та предмети поки не застосовані до персонажа.';
+      '. XP та предмети поки не застосовані до персонажа.'+(paidNotice?.text?' '+paidNotice.text:'');
   }
   window.wildReceivePaidCaseState=function(raw){
     const a=state();
