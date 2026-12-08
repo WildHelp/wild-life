@@ -409,7 +409,7 @@
   };
   // Read-only, account-scoped projection. Never merge these values into s,
   // the local inventory, or a restorable cloud save.
-  let paidSnapshot=null, paidNotice=null;
+  let paidSnapshot=null, paidNotice=null, paidAutoOwner=null, paidAutoAt=0;
   const paidInt=n=>Number.isSafeInteger(n)&&n>=0;
   function paidAvailable(a){
     try{return !!a.connected && !!a.accountId && bridge.paidCaseAvailable()===true &&
@@ -606,6 +606,14 @@
     document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):(a.connected?'● Акаунт ›':'Акаунт ›');el.classList.toggle('wlConnected551',!!a.connected);el.onclick=open;});
     if(rewardPending())document.querySelectorAll('[data-wl-undo],[data-wl-restore],[data-wl-backup],[data-wl-prepare],[data-wl-confirm]').forEach(el=>el.disabled=true);
     tryAutomaticReward(a);
+    // Refresh once on sign-in and periodically, without recursively requesting
+    // state from the native busy/idle notification.
+    if(!paidAvailable(a)){paidAutoOwner=null;paidAutoAt=0;}
+    else if(!a.busy&&(paidAutoOwner!==a.accountId||Date.now()-paidAutoAt>=60000)){
+      paidAutoOwner=a.accountId;paidAutoAt=Date.now();
+      const owner=a.accountId;
+      setTimeout(()=>{const current=state();if(paidAvailable(current)&&current.accountId===owner&&!current.busy)bridge.requestPaidCaseState(owner);},0);
+    }
   }
   window.wildOpenAccount550=open;
   window.wildAccountChanged=refresh;
