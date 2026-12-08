@@ -378,5 +378,39 @@ begin
  if (select count(*) from paid_fixture.case_reward)<>1 then raise exception 'duplicate reward grant'; end if;
 end $test$;
 \echo Paid case reward claim prototype passed
+
+-- Trusted server outcome persistence boundary; inputs here represent internal service calls only.
+create function paid_fixture.persist_case_outcome(a uuid,o uuid,b uuid,result jsonb) returns jsonb language plpgsql set search_path='' as $f$
+declare prior paid_fixture.case_open%rowtype; k text;
+begin
+ if a is null or o is null or b is null then raise exception 'invalid opening'; end if;
+ perform 1 from paid_fixture.wallet where account=a for update;
+ select * into prior from paid_fixture.case_open where account=a and operation=o;
+ if found then
+  if prior.batch<>b then raise exception 'opening conflict'; end if;
+  return prior.outcome;
+ end if;
+ select kind into k from paid_fixture.case_batch where account=a and operation=b and remaining>0;
+ if not found then raise exception 'no available case'; end if;
+ if result is null or jsonb_typeof(result)<>'object' or result->>'kind' is distinct from k or jsonb_typeof(result->'reward') is distinct from 'object' then raise exception 'invalid trusted outcome'; end if;
+ update paid_fixture.case_batch set remaining=remaining-1 where account=a and operation=b;
+ insert into paid_fixture.case_open values(a,o,b,result);
+ return result;
+end $f$;
+do $test$
+declare a uuid:='00000000-0000-0000-0000-000000000007'; b uuid:='00000000-0000-0000-0000-000000000004'; batch uuid:='30000000-0000-0000-0000-000000000001'; o uuid:='30000000-0000-0000-0000-000000000002'; o2 uuid:='30000000-0000-0000-0000-000000000003'; first jsonb:='{"kind":"equipment","reward":{"type":"coins","rarity":3,"amount":1500}}'; second jsonb:='{"kind":"equipment","reward":{"type":"xp","rarity":0,"amount":25}}';
+begin
+ perform paid_fixture.credit(a,'persist-outcome',500);
+ perform paid_fixture.buy_case_batch(a,batch,'equipment',1);
+ begin perform paid_fixture.persist_case_outcome(a,o,batch,'{"kind":"premium","reward":{}}'); raise exception 'expected invalid outcome'; exception when raise_exception then if sqlerrm<>'invalid trusted outcome' then raise; end if; end;
+ if (select remaining from paid_fixture.case_batch where account=a and operation=batch)<>1 then raise exception 'invalid outcome consumed case'; end if;
+ if paid_fixture.persist_case_outcome(a,o,batch,first) is distinct from first then raise exception 'first outcome mismatch'; end if;
+ if paid_fixture.persist_case_outcome(a,o,batch,second) is distinct from first then raise exception 'retry rerolled outcome'; end if;
+ begin perform paid_fixture.persist_case_outcome(b,o,batch,second); raise exception 'expected ownership rejection'; exception when raise_exception then if sqlerrm<>'no available case' then raise; end if; end;
+ begin perform paid_fixture.persist_case_outcome(a,o2,batch,second); raise exception 'expected exhaustion'; exception when raise_exception then if sqlerrm<>'no available case' then raise; end if; end;
+ if (select count(*) from paid_fixture.case_open where account=a)<>1 or (select remaining from paid_fixture.case_batch where account=a and operation=batch)<>0 then raise exception 'duplicate persisted outcome'; end if;
+end $test$;
+\echo Trusted outcome persistence fixture passed
+
 drop schema paid_fixture cascade;
 \echo Paid ledger concurrent debit fixture passed
