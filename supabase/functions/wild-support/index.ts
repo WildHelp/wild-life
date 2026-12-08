@@ -36,6 +36,15 @@ export async function handleWebhook(req: Request): Promise<Response> {
   const raw=await req.text();
   if(raw.length>65536) return new Response("Too large",{status:413});
   const update=JSON.parse(raw);
+  // Authenticated, fixed-destination activation; no credentials in the response.
+  if(update?.operation==="register_wild_support_webhook"){
+   if(!Number.isSafeInteger(admin)||admin<=0||!/^[A-Za-z0-9_-]{32,256}$/.test(secret)) return new Response("Invalid configuration",{status:422});
+   const identity=await fetch("https://api.telegram.org/bot"+token+"/getMe",{method:"POST",signal:AbortSignal.timeout(10000)});
+   const info=await identity.json();
+   if(!identity.ok||info.ok!==true||info.result?.username?.toLowerCase()!=="wildlegendsupportbot") return new Response("Bot identity check failed",{status:422});
+   await telegram("setWebhook",{url:"https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/wild-support",secret_token:secret,allowed_updates:["message","callback_query"],drop_pending_updates:false});
+   return new Response("Webhook registered",{status:200});
+  }
   const callback=update?.callback_query;
   const message=callback?.message ?? update?.message;
   if(message?.chat?.type!=="private" || !Number.isSafeInteger(message.chat.id) || message.chat.id<=0) return new Response("OK");
