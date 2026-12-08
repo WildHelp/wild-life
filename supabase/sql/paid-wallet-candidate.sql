@@ -207,6 +207,39 @@ create table public.wild_paid_item_sales (
 alter table public.wild_paid_item_sales enable row level security;
 revoke all on public.wild_paid_item_sales from public,anon,authenticated;
 grant select,insert on public.wild_paid_item_sales to service_role;
+-- Server-owned equipped slots; never copy these items into the local save.
+create table public.wild_paid_equipped (
+ user_id uuid not null,
+ slot integer not null check(slot between 0 and 6),
+ opening_id uuid not null,
+ primary key(user_id,slot),
+ unique(user_id,opening_id),
+ foreign key(user_id,opening_id) references public.wild_paid_case_claims(user_id,opening_id) on delete cascade
+);
+alter table public.wild_paid_equipped enable row level security;
+revoke all on public.wild_paid_equipped from public,anon,authenticated;
+grant select,insert,update,delete on public.wild_paid_equipped to service_role;
+create function public.wild_set_paid_equipped(p_user_id uuid,p_opening_id uuid,p_equip boolean)
+returns jsonb language plpgsql security invoker set search_path='' as $equip$
+declare item jsonb; v_slot integer;
+begin
+ if p_equip is null then raise exception 'Invalid equip action'; end if;
+ perform 1 from public.wild_paid_wallets where user_id=p_user_id for update;
+ if not found then raise exception 'Item unavailable'; end if;
+ select effect->'item' into item from public.wild_paid_case_claims where user_id=p_user_id and opening_id=p_opening_id;
+ if not found or item->>'kind' is distinct from 'equipment' or exists(select 1 from public.wild_paid_item_sales where user_id=p_user_id and opening_id=p_opening_id) then raise exception 'Item unavailable'; end if;
+ v_slot:=(item->>'slot')::integer;
+ if v_slot is null or v_slot not between 0 and 6 then raise exception 'Item unavailable'; end if;
+ if p_equip then
+  insert into public.wild_paid_equipped values(p_user_id,v_slot,p_opening_id)
+   on conflict(user_id,slot) do update set opening_id=excluded.opening_id;
+ else
+  delete from public.wild_paid_equipped where user_id=p_user_id and opening_id=p_opening_id;
+ end if;
+ return jsonb_build_object('opening_id',p_opening_id,'slot',v_slot,'equipped',p_equip);
+end $equip$;
+revoke all on function public.wild_set_paid_equipped(uuid,uuid,boolean) from public,anon,authenticated;
+grant execute on function public.wild_set_paid_equipped(uuid,uuid,boolean) to service_role;
 create function public.wild_sell_paid_equipment(p_user_id uuid,p_opening_id uuid)
 returns jsonb language plpgsql security invoker set search_path='' as $sale$
 declare item jsonb; n integer; rarity integer; slot integer;
@@ -215,6 +248,7 @@ begin
  if not found then raise exception 'Item unavailable'; end if;
  select coins into n from public.wild_paid_item_sales where user_id=p_user_id and opening_id=p_opening_id;
  if found then return jsonb_build_object('opening_id',p_opening_id,'coins',n); end if;
+ if exists(select 1 from public.wild_paid_equipped where user_id=p_user_id and opening_id=p_opening_id) then raise exception 'Item equipped'; end if;
  select effect->'item' into item from public.wild_paid_case_claims where user_id=p_user_id and opening_id=p_opening_id;
  if not found or item->>'kind' is distinct from 'equipment' then raise exception 'Item unavailable'; end if;
  rarity:=(item->>'rarity')::integer;
@@ -235,7 +269,7 @@ returns jsonb language sql stable security invoker set search_path='' as $state$
   'wallet',coalesce((select jsonb_build_object('available',available,'debt',debt) from public.wild_paid_wallets where user_id=p_user_id),'{"available":0,"debt":0}'::jsonb),
   'batches',coalesce((select jsonb_agg(to_jsonb(b) order by b.operation_id) from (select operation_id,kind,quantity,remaining from public.wild_paid_case_batches where user_id=p_user_id order by operation_id limit 1000) b),'[]'::jsonb),
   'openings',coalesce((select jsonb_agg(to_jsonb(o) order by o.opening_id) from (select opening_id,batch_id,outcome from public.wild_paid_case_openings where user_id=p_user_id order by opening_id limit 1000) o),'[]'::jsonb),
-  'claims',coalesce((select jsonb_agg(to_jsonb(c) order by c.opening_id) from (select c.opening_id,c.effect,s.coins as sold_for from public.wild_paid_case_claims c left join public.wild_paid_item_sales s on s.user_id=c.user_id and s.opening_id=c.opening_id where c.user_id=p_user_id order by c.opening_id limit 1000) c),'[]'::jsonb),
+  'claims',coalesce((select jsonb_agg(to_jsonb(c) order by c.opening_id) from (select c.opening_id,c.effect,s.coins as sold_for, (e.opening_id is not null) as equipped from public.wild_paid_case_claims c left join public.wild_paid_item_sales s on s.user_id=c.user_id and s.opening_id=c.opening_id left join public.wild_paid_equipped e on e.user_id=c.user_id and e.opening_id=c.opening_id where c.user_id=p_user_id order by c.opening_id limit 1000) c),'[]'::jsonb),
   'limit',1000
  );
 $state$;
