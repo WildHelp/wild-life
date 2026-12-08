@@ -40,10 +40,15 @@ Deno.serve(async (req) => {
       const {data,error}=await db.rpc("wild_open_paid_case",{p_user_id:user.id,p_opening_id:body.operation_id,p_batch_id:body.batch_id,p_outcome:outcome});
       return error?rejected(error,["Case unavailable","Opening conflict"]):reply({result:data});
     }
+    if(body.action === "equip" || body.action === "unequip") {
+      if(!uuid(body.operation_id)||!uuid(body.opening_id)) return reply({error:"Invalid equip action"},400);
+      const {data,error}=await db.rpc("wild_apply_paid_equip",{p_user_id:user.id,p_operation_id:body.operation_id,p_opening_id:body.opening_id,p_equip:body.action==="equip"});
+      return error?rejected(error,["Item unavailable","Operation conflict","Invalid equip action"]):reply({result:data});
+    }
     if(body.action === "sell") {
       if(!uuid(body.opening_id)) return reply({error:"Invalid sale"},400);
       const {data,error}=await db.rpc("wild_sell_paid_equipment",{p_user_id:user.id,p_opening_id:body.opening_id});
-      return error?rejected(error,["Item unavailable"]):reply({result:data});
+      return error?rejected(error,["Item unavailable","Item equipped"]):reply({result:data});
     }
     if(body.action === "claim") {
       if(!uuid(body.opening_id)) return reply({error:"Invalid claim"},400);
