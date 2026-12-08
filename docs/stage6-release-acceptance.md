@@ -90,3 +90,10 @@ Current hosted SQL explicitly defines coins: 10 ordinary coins per completion, c
 | A10 | Privacy options and test-ad age treatment | No forced ads, G rating and conservative under-age treatment retained; no ad requests if unavailable |
 
 Stop on unexpected balance, absent test marker, real-payment offer or wrong identity. Record PASS/FAIL and minimal evidence before next step. Final release remains blocked until actual device tests and policy review pass.
+
+
+### Advertising policy and release stop gate — 2026-12-08
+- Current Android source uses GMA Next-Gen SDK `com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0`, G max content rating and conservative TFUA treatment. Google official test-ad guide explicitly supports app-level test mode: https://developers.google.com/admob/android/next-gen/test-ads . Actual Test Ad label remains a device acceptance gate.
+- The official Families self-certified list https://support.google.com/googleplay/android-developer/answer/12955712 explicitly lists `com.google.android.gms:play-services-ads` (legacy), not the Next-Gen Maven artifact. Do not infer that Next-Gen is certified merely from the AdMob name. With declared audience 13–15, assess actual applicable child age rules and Play audience scope; if Families applies, verify exact SDK certification or use certified SDK/no ads to children with compliant age handling. G/TFUA alone does not prove Families compliance. Keep public ad rollout closed pending resolution. This is a conditional production policy gate, not a finding that 55005 is rejected.
+- Verified privacy.html source in studio repository main, blob 321d5647dfbb90b29bf92bcef6abf2e83e3dac48, includes AdMob and UMP. Public URL could not be fetched through web verification; owner should confirm it opens publicly and displays current text before advertising activation.
+- Client code review: checkout uses native session ownership and server `checkout_ready`, Play purchase request sets obfuscated account ID, receipt processing gates on matching owner. No new code defect confirmed in this focused review. No new AAB needed for these documentation checks.
