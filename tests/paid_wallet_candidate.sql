@@ -104,6 +104,24 @@ begin
  if v is distinct from '{"wallet":{"available":0,"debt":0},"batches":[],"openings":[],"claims":[],"limit":1000}'::jsonb then raise exception 'Snapshot account isolation failed'; end if;
 end $snapshot_test$;
 reset role;
+do $sale_grants$ begin
+ if has_function_privilege('authenticated','public.wild_sell_paid_equipment(uuid,uuid)','execute') or has_function_privilege('anon','public.wild_sell_paid_equipment(uuid,uuid)','execute') then raise exception 'Unsafe resale permission'; end if;
+end $sale_grants$;
+set role service_role;
+do $sale_test$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; batch uuid:='50000000-0000-0000-0000-000000000001'; op uuid:='50000000-0000-0000-0000-000000000002'; v jsonb;
+begin
+ perform public.wild_buy_paid_case_batch(a,batch,'equipment',1);
+ perform public.wild_open_paid_case(a,op,batch,'{"kind":"equipment","reward":{"type":"item","rarity":0,"slot":0}}');
+ perform public.wild_claim_paid_case(a,op);
+ v:=public.wild_sell_paid_equipment(a,op);
+ if (v->>'coins')::integer is distinct from 122 then raise exception 'Resale price mismatch'; end if;
+ if public.wild_sell_paid_equipment(a,op) is distinct from v then raise exception 'Resale replay mismatch'; end if;
+ if (select available from public.wild_paid_wallets where user_id=a) is distinct from 1072::bigint then raise exception 'Resale balance mismatch'; end if;
+ begin perform public.wild_sell_paid_equipment(b,op); raise exception 'Expected isolation'; exception when raise_exception then if sqlerrm<>'Item unavailable' then raise; end if; end;
+ begin perform public.wild_sell_paid_equipment(a,'40000000-0000-0000-0000-000000000002'); raise exception 'Expected premium rejection'; exception when raise_exception then if sqlerrm<>'Item unavailable' then raise; end if; end;
+end $sale_test$;
+reset role;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
 set role service_role;
 do $$ begin
