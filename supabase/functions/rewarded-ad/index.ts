@@ -36,6 +36,13 @@ export async function handleAdReward(req:Request){
       const {data,error}=await client.rpc("wild_ad_issue",{p_user_id:user.id,p_placement:body.placement,p_item:item});
       return error?reply({error:"Attempt unavailable"},503):reply(data);
     }
+    if(body.action==="deliver"){
+      if(typeof body.attempt_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.attempt_id)||
+        !Number.isSafeInteger(body.revision)||body.revision<1||!body.payload||typeof body.payload!=="object"||Array.isArray(body.payload)||
+        new TextEncoder().encode(JSON.stringify(body.payload)).length>262144)return reply({error:"Invalid delivery"},400);
+      const {data,error}=await client.rpc("wild_ad_deliver",{p_user_id:user.id,p_attempt_id:body.attempt_id,p_revision:body.revision,p_payload:body.payload});
+      return error?reply({error:"Reward delivery uncertain; retry the same request"},503):reply({result:data});
+    }
     return reply({error:"Invalid action"},400);
   }catch{return reply({error:"Reward service unavailable"},503);}
 }
