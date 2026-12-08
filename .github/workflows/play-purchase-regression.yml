@@ -1,0 +1,19 @@
+name: WILD LIFE - Play purchase regression
+on:
+  push:
+    branches: [integration/google-auth]
+    paths:
+      - 'supabase/functions/verify-play-purchase/**'
+      - '.github/workflows/play-purchase-regression.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/verify-play-purchase/index.ts
+      - run: deno test supabase/functions/verify-play-purchase/finalize_test.ts
