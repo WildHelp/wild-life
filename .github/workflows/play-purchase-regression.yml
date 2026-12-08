@@ -5,6 +5,7 @@ on:
     paths:
       - 'supabase/functions/verify-play-purchase/**'
       - '.github/workflows/play-purchase-regression.yml'
+      - 'tests/play_credit_isolated.sql'
 permissions:
   contents: read
 jobs:
@@ -17,3 +18,22 @@ jobs:
           deno-version: v2.x
       - run: deno check supabase/functions/verify-play-purchase/index.ts
       - run: deno test supabase/functions/verify-play-purchase/finalize_test.ts
+  sql:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/play_credit_isolated.sql
+        env:
+          PGPASSWORD: test
