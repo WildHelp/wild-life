@@ -306,4 +306,33 @@ returns jsonb language sql stable security invoker set search_path='' as $state$
 $state$;
 revoke all on function public.wild_paid_case_state(uuid) from public,anon,authenticated;
 grant execute on function public.wild_paid_case_state(uuid) to service_role;
+
+-- Server-owned XP redemption ledger. A claim can fund only one redemption.
+-- This does not authorize a client to edit the canonical gameplay save.
+create table public.wild_paid_xp_redemptions (
+ user_id uuid not null,
+ opening_id uuid not null,
+ xp integer not null check(xp>0),
+ redeemed_at timestamptz not null default now(),
+ primary key(user_id,opening_id),
+ foreign key(user_id,opening_id) references public.wild_paid_case_claims(user_id,opening_id) on delete cascade
+);
+alter table public.wild_paid_xp_redemptions enable row level security;
+revoke all on public.wild_paid_xp_redemptions from public,anon,authenticated;
+grant select,insert on public.wild_paid_xp_redemptions to service_role;
+create function public.wild_redeem_paid_xp(p_user_id uuid,p_opening_id uuid)
+returns jsonb language plpgsql security invoker set search_path='' as $xp$
+declare n integer;
+begin
+ perform 1 from public.wild_paid_wallets where user_id=p_user_id for update;
+ if not found then raise exception 'XP unavailable'; end if;
+ select xp into n from public.wild_paid_xp_redemptions where user_id=p_user_id and opening_id=p_opening_id;
+ if found then return jsonb_build_object('opening_id',p_opening_id,'xp',n); end if;
+ select (effect->>'xp_credited')::integer into n from public.wild_paid_case_claims where user_id=p_user_id and opening_id=p_opening_id;
+ if not found or n is null or n<=0 then raise exception 'XP unavailable'; end if;
+ insert into public.wild_paid_xp_redemptions(user_id,opening_id,xp) values(p_user_id,p_opening_id,n);
+ return jsonb_build_object('opening_id',p_opening_id,'xp',n);
+end $xp$;
+revoke all on function public.wild_redeem_paid_xp(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.wild_redeem_paid_xp(uuid,uuid) to service_role;
 commit;
