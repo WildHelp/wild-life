@@ -39,4 +39,19 @@ class InternalBuild(unittest.TestCase):
    self.assertIn(APP,(root/FILES[1]).read_text())
    self.assertNotIn("3940256099942544",code)
    self.assertEqual(before,{name:Path(name).read_bytes() for name in FILES})
+ def test_explicit_app_level_configuration(self):
+  with tempfile.TemporaryDirectory() as directory:
+   root=Path(directory)
+   for name in FILES:
+    dest=root/name;dest.parent.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(name,dest)
+   configure(root,APP,UNIT,None,app_test_mode=True)
+   code=(root/FILES[4]).read_text()
+   self.assertIn('5.5.0-TEST".equals',code)
+   self.assertIn('java.util.Collections.emptyList()',code)
+   self.assertIn('Test Ad label',code)
+   self.assertNotIn('if(!config.isTestDevice(activity))return;',code)
+   self.assertIn("versionName '5.5.0-TEST'",(root/FILES[0]).read_text())
+   self.assertIn('TAG_FOR_UNDER_AGE_OF_CONSENT_TRUE',code)
+   self.assertIn('if(!config.isTestDevice(activity))return;',Path(FILES[4]).read_text())
 if __name__=="__main__":unittest.main()
