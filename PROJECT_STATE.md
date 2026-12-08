@@ -759,3 +759,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 08.12.2026 — WILD SUPPORT SQL/typecheck CI 48003784292 completed/success. Exported webhook handler for isolated testing (228de13c34eaaeb86fdb696046fe7bde617b1918), added mocked security/menu/ownership tests (b8d86a099f2a18cb78d509b94e4224d775dfa578), wired deno test --allow-env with no network permission in CI (157a193b9bbe02de7af35cea0cc4ee4bc3f093b2). Current CI snapshot: [{"id":48004168425,"name":"WILD SUPPORT - Regression","status":"in_progress","conclusion":null},{"id":48004168379,"name":"WILD LIFE - Google Auth Test","status":"in_progress","conclusion":null}]. Next verify mocked test results; then prepare secure deployment, privacy/retention updates and owner secret configuration. No hosted DB modifications or bot activation; LIVE unchanged.
+
+
+08.12.2026 — WILD SUPPORT CI 48004168425 completed/success at 157a193b9bbe02de7af35cea0cc4ee4bc3f093b2. SQL regression, TypeScript check and mocked webhook test workflow passed. Progress 5/7 on latest checklist. Next prepare deployment and secret setup, verify data retention/disclosures and hosted isolation; bot not active. Real Telegram delivery and administrator reply lifecycle not verified. No hosted DB or LIVE changes.
