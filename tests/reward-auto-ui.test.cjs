@@ -43,11 +43,13 @@ test('paid snapshot validates premium ownership and never mutates local progress
  const ctx={a,s,window,bridge,document,state:()=>a};
  const api=vm.runInNewContext(ui.slice(start,end)+'\n({snapshot:()=>paidSnapshot})',ctx);
  const id='00000000-0000-0000-0000-000000000001';
- const row={opening_id:id,equipped:false,sold_for:null,effect:{opening_id:id,xp_credited:25,item:{kind:'premium',tier:2,item:'shoes'}}};
+ const row={opening_id:id,equipped:false,sold_for:null,xp_delivered:false,effect:{opening_id:id,xp_credited:25,item:{kind:'premium',tier:2,item:'shoes'}}};
  const payload={accountId:a.accountId,wallet:{available:0,debt:0},batches:[],openings:[],claims:[row],limit:1000};
  const receive=()=>window.wildReceivePaidCaseState(JSON.stringify(payload));
  receive();assert.equal(api.snapshot().premium.length,1);assert.equal(api.snapshot().xp,25);assert.equal(s.caseXP,5);
  receive();assert.equal(api.snapshot().premium.length,1);assert.equal(s.caseXP,5);
+ row.xp_delivered=true;receive();assert.equal(api.snapshot().xpRewards.length,0);assert.equal(api.snapshot().xp,25);
+ row.xp_delivered=false;receive();assert.equal(api.snapshot().xpRewards.length,1);
  row.effect.item.tier=9;receive();assert.equal(api.snapshot(),null);
  row.effect.item.tier=2;payload.claims.push(row);receive();assert.equal(api.snapshot(),null);
  payload.claims=[row];payload.accountId='account-b';receive();assert.equal(api.snapshot(),null);
@@ -63,7 +65,7 @@ test('paid XP delivery restores exact reserve once and retains journal on change
   const calls=[],window={},bridge={paidCaseAvailable:()=>true,requestPaidCaseState:()=>{},requestPaidXpDelivery:(...v)=>calls.push(v)};
   const ctx={s,a,window,bridge,localStorage,SAVE_KEY:'wildlife1',RECOVERY_KEY:'insurance',document:{getElementById:()=>null},state:()=>a,validRestore:()=>{}};
   const api=vm.runInNewContext(ui.slice(start,end)+'\n({requestPaidXp,paidXpPending})',ctx);
-  window.wildReceivePaidCaseState(JSON.stringify({accountId:a.accountId,wallet:{available:0,debt:0},batches:[],openings:[],claims:[{opening_id:id,equipped:false,sold_for:null,effect:{opening_id:id,xp_credited:25,item:null}}],limit:1000}));
+  window.wildReceivePaidCaseState(JSON.stringify({accountId:a.accountId,wallet:{available:0,debt:0},batches:[],openings:[],claims:[{opening_id:id,equipped:false,sold_for:null,xp_delivered:false,effect:{opening_id:id,xp_credited:25,item:null}}],limit:1000}));
   const reply=(extra={})=>window.wildReceivePaidXpDelivery(JSON.stringify({accountId:a.accountId,openingId:id,result:{status:'delivered',opening_id:id,revision:2,payload:{hero:0,level:1,coins:20,caseXP:30}},...extra}));
   return {s,a,calls,localStorage,api,reply};
  }
