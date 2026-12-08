@@ -173,7 +173,7 @@ test('verified ad entitlements credit actual game fields exactly once',()=>{
 });
 test('earned native event never grants, invalid snapshots and wrong account fail closed',()=>{
  const f=adFixture({kind:'free_coins',coins:10});
- f.window.wildAdEvent550(f.a.accountId,'awaiting_verification');assert.equal(f.s.coins,20);assert.equal(f.timers.length,1);
+ const queued=f.timers.length;f.window.wildAdEvent550(f.a.accountId,'awaiting_verification');assert.equal(f.s.coins,20);assert.equal(f.timers.length,queued+1);
  f.receive({counts:{coins:6}});assert.equal(f.api.snapshot(),null);f.api.adRequestDelivery(f.id);assert.equal(f.calls.length,0);
  f.receive({accountId:'other'});assert.equal(f.api.snapshot(),null);
  f.receive();f.api.adRequestDelivery(f.id);f.s.coins=22;delete f.s.adRewardPending550;f.localStorage.setItem('wildlife1',JSON.stringify(f.s));f.reply();assert.equal(f.s.coins,22);assert.ok(f.api.adPending(f.a.accountId));
@@ -186,4 +186,14 @@ test('ad save conflict clears pending marker; confirmed recovery permits only cu
  g.reply({result:{status:'recovery_required',attempt_id:g.id}});assert.ok(g.api.adRewardRecovery(g.a));
  const p=g.api.adPending(g.a.accountId);assert.equal(g.api.adRewardCanRestore(p.raw,g.a.accountId),false);
  assert.equal(g.api.adRewardCanRestore(JSON.stringify(g.api.adExpected(p)),g.a.accountId),true);
+});
+
+test('verified state auto-claims once without overwriting conflicting cloud progress',()=>{
+ const f=adFixture({kind:'free_coins',coins:10});
+ assert.equal(f.s.coins,20);assert.equal(f.calls.length,0);assert.equal(f.timers.length,1);
+ f.timers.shift()();assert.equal(f.calls.length,1);assert.equal(f.s.coins,20);
+ f.receive();while(f.timers.length)f.timers.shift()();assert.equal(f.calls.length,1);
+ f.reply({result:{status:'save_conflict',attempt_id:f.id}});
+ f.receive();while(f.timers.length)f.timers.shift()();assert.equal(f.calls.length,1);assert.equal(f.s.coins,20);
+ f.a.cloudRevision=2;f.receive();f.timers.shift()();assert.equal(f.calls.length,2);
 });
