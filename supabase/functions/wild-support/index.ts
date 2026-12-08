@@ -112,13 +112,17 @@ export async function handleWebhook(req: Request): Promise<Response> {
      const saved=await rpc("wild_support_finish_notice",{p_ticket_id:ticket.id,p_attempt:attempt,p_sent:true});
      if(saved!==true) throw new Error("Notification receipt not recorded");
     }
-    await telegram("sendMessage",{chat_id:message.chat.id,text:(lang==="uk"?"Звернення зареєстровано. №":"Ticket registered. #")+ticket.id+(lang==="uk"?"\nЦе не підтвердження видалення.\nДля уточнення: /msg "+ticket.id+" текст. Не надсилайте паролі або коди. /tickets — активні звернення.":"\nThis does not confirm deletion.\nTo send details: /msg "+ticket.id+" text. Never send passwords or codes. /tickets — active tickets.")});
+    await telegram("sendMessage",{chat_id:message.chat.id,text:(lang==="uk"?"WILD SUPPORT — звернення":"WILD SUPPORT — ticket")+"\n#"+ticket.id+"\n\n"+(lang==="uk"?"Звернення зареєстровано. Напишіть уточнення у відповідь на це повідомлення — текст буде передано адміністратору. Не надсилайте паролі або коди. Це не підтвердження видалення.":"Ticket registered. Reply to this message to send details to support. Never send passwords or codes. This does not confirm deletion."),reply_markup:{force_reply:true,input_field_placeholder:lang==="uk"?"Опишіть проблему":"Describe the issue"}});
     return new Response("OK");
    }
    if(!command) return new Response("OK");
   } else {
    const text=typeof message.text==="string"?message.text.trim():"";
-   const detail=/^\/msg(?:@WildLegendSupportBot)?\s+(\d+)\s+([\s\S]+)$/i.exec(text);
+   const original=message.reply_to_message;
+   const botId=Number(token.split(":")[0]);
+   const replyTicket=original?.from?.id===botId && original.from.is_bot===true && typeof original.text==="string"
+    ? /^(?:WILD SUPPORT — звернення|WILD SUPPORT — ticket|WILD SUPPORT — відповідь адміністратора|WILD SUPPORT — administrator reply)\n#(\d+)(?:\n|$)/.exec(original.text) : null;
+   const detail=/^\/msg(?:@WildLegendSupportBot)?\s+(\d+)\s+([\s\S]+)$/i.exec(text) ?? (replyTicket && text && !text.startsWith("/") ? ["",replyTicket[1],text] : null);
    if(detail){
     const id=Number(detail[1]), body=detail[2].trim();
     if(!Number.isSafeInteger(id)||id<=0||!body||body.length>3000){
@@ -148,7 +152,7 @@ export async function handleWebhook(req: Request): Promise<Response> {
    reply.reply_markup.inline_keyboard.unshift([{text:lang==="uk"?"Підтверджую передачу Telegram ID":"Confirm sharing my Telegram ID",callback_data:lang+":"+(command==="delete"?"request_delete":"request_support")}]);
    reply.text=command==="delete"
     ? (lang==="uk"?"Подайте запит кнопкою нижче. Ваш Telegram ID буде передано адміністратору для зв’язку. Адміністратор перевірить власника через прив’язану пошту. Видалення незворотне; бот не видаляє акаунти. Не надсилайте паролі або коди входу.":"Submit a request below to share your Telegram ID with support. Support will verify ownership through your linked email. Deletion is irreversible; the bot does not delete accounts. Never send passwords or login codes.")+"\nhttps://wildhelp.github.io/wild-legend-studios/privacy.html"
-    : (lang==="uk"?"Натискаючи кнопку, ви передаєте адміністратору свій Telegram ID для відповіді. Інші повідомлення не пересилаються.":"Press the button to share your Telegram ID with support so we can respond. Other messages are not forwarded.")+"\nhttps://wildhelp.github.io/wild-legend-studios/privacy.html";
+    : (lang==="uk"?"Натискаючи кнопку, ви передаєте адміністратору свій Telegram ID для відповіді. Адміністратор отримає також текст, який ви надішлете у відповідь на повідомлення про звернення. Інші повідомлення не пересилаються.":"Press the button to share your Telegram ID with support so we can respond. Support also receives text you send in reply to the ticket message. Other messages are not forwarded.")+"\nhttps://wildhelp.github.io/wild-legend-studios/privacy.html";
   }
   if(callback && Number.isSafeInteger(message.message_id) && message.message_id>0){
    await telegram("editMessageText",{chat_id:message.chat.id,message_id:message.message_id,...reply,link_preview_options:{is_disabled:true}});
