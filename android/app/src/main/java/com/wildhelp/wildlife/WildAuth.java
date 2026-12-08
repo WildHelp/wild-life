@@ -483,6 +483,13 @@ final class WildAuth {
     private JSONObject sessionRpc(JSONObject current, String path, JSONObject data) throws Exception {
         return authenticatedPost(current, REST, path, data);
     }
+    // Must be called on the UI thread. Reject receipts for a different account
+    // or while authentication is changing. This does not authorize checkout.
+    boolean matchesPlayReceiptOwner(String owner) {
+        if (closed || busy || session == null || owner == null || owner.isEmpty()) return false;
+        JSONObject user = session.optJSONObject("user");
+        return user != null && owner.equals(user.optString("id", ""));
+    }
     // Native-only transport for a future verified purchase callback.
     // No WebView exposure, local credit or checkout activation.
     private JSONObject verifyPlayReceipt(JSONObject current, String product, String token) throws Exception {
