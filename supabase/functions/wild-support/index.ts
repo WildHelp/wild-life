@@ -50,7 +50,7 @@ export async function handleWebhook(req: Request): Promise<Response> {
   // Authenticated, fixed-destination activation; no credentials in the response.
   if(update?.operation==="register_wild_support_webhook"){
    if(!Number.isSafeInteger(admin)||admin<=0) return new Response("Invalid administrator ID",{status:422});
-   if(!/^[A-Za-z0-9_-]{32,256}$/.test(secret)) return new Response("Invalid webhook secret format",{status:422});
+   if(!/^[A-Za-z0-9_-]{32,256}$/.test(secret)) return new Response(JSON.stringify({error:"Invalid webhook secret format",length:secret.length,allowedCharacters:/^[A-Za-z0-9_-]+$/.test(secret),trimmedLength:secret.trim().length}),{status:422,headers:{"Content-Type":"application/json"}});
    const identity=await fetch("https://api.telegram.org/bot"+token+"/getMe",{method:"POST",signal:AbortSignal.timeout(10000)});
    const info=await identity.json();
    if(!identity.ok||info.ok!==true||info.result?.username?.toLowerCase()!=="wildlegendsupportbot") return new Response("Bot identity check failed",{status:422});
