@@ -180,6 +180,7 @@ begin
  if public.wild_deliver_paid_xp(b,op,1,p)->>'status' is distinct from 'recovery_required' then raise exception 'Stale replay should require recovery'; end if;
  if (select payload->>'caseXP' from wild_internal.game_saves where user_id=b) is distinct from '27' then raise exception 'XP applied twice'; end if;
  if (select count(*) from public.wild_paid_xp_deliveries where user_id=b)<>1 then raise exception 'Duplicate delivery'; end if;
+ if not exists(select 1 from jsonb_array_elements(public.wild_paid_case_state(b)->'claims') c where c->>'opening_id'=op::text and (c->>'xp_delivered')::boolean) then raise exception 'XP delivery snapshot missing'; end if;
 end $delivery_test$;
 reset role;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
