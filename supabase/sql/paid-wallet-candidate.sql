@@ -50,4 +50,38 @@ revoke all on function public.wild_credit_paid_purchase(uuid,text,text) from pub
 grant execute on function public.wild_credit_paid_purchase(uuid,text,text) to service_role;
 -- Prevent the retired legacy credit RPC from creating new receipts after cutover.
 revoke execute on function public.wild_credit_purchase(uuid,text,text) from public,anon,authenticated,service_role;
+-- Trusted server-side spending primitive. No client-supplied prices or effects
+-- may reach this function; a future action resolver supplies both.
+create table public.wild_paid_operations (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ operation_id uuid not null,
+ amount bigint not null check(amount>0),
+ effect jsonb not null check(jsonb_typeof(effect)='object'),
+ created_at timestamptz not null default now(),
+ primary key(user_id,operation_id)
+);
+alter table public.wild_paid_operations enable row level security;
+revoke all on public.wild_paid_operations from public,anon,authenticated;
+grant select,insert on public.wild_paid_operations to service_role;
+create function public.wild_debit_paid_operation(p_user_id uuid,p_operation_id uuid,p_amount bigint,p_effect jsonb)
+returns jsonb language plpgsql security invoker set search_path='' as $fn$
+declare w public.wild_paid_wallets%rowtype; prior public.wild_paid_operations%rowtype;
+begin
+ if p_user_id is null or p_operation_id is null or p_amount is null or p_amount<=0 or p_effect is null or jsonb_typeof(p_effect)<>'object' then
+  raise exception 'Invalid paid operation';
+ end if;
+ select * into w from public.wild_paid_wallets where user_id=p_user_id for update;
+ if not found then raise exception 'Insufficient paid balance'; end if;
+ select * into prior from public.wild_paid_operations where user_id=p_user_id and operation_id=p_operation_id;
+ if found then
+  if prior.amount is distinct from p_amount or prior.effect is distinct from p_effect then raise exception 'Operation conflict'; end if;
+  return prior.effect;
+ end if;
+ if w.debt>0 or w.available<p_amount then raise exception 'Insufficient paid balance'; end if;
+ insert into public.wild_paid_operations(user_id,operation_id,amount,effect) values(p_user_id,p_operation_id,p_amount,p_effect);
+ update public.wild_paid_wallets set available=available-p_amount,updated_at=now() where user_id=p_user_id;
+ return p_effect;
+end $fn$;
+revoke all on function public.wild_debit_paid_operation(uuid,uuid,bigint,jsonb) from public,anon,authenticated;
+grant execute on function public.wild_debit_paid_operation(uuid,uuid,bigint,jsonb) to service_role;
 commit;
