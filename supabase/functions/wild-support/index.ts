@@ -34,12 +34,19 @@ export async function handleWebhook(req: Request): Promise<Response> {
  const webhookAuthorized=equal(req.headers.get("X-Telegram-Bot-Api-Secret-Token")??"",secret);
  const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
  const serviceAuthorized=!!serviceKey && equal(req.headers.get("Authorization")??"","Bearer "+serviceKey);
- if(!webhookAuthorized && !serviceAuthorized) return new Response("Forbidden",{status:403});
+ const proof=req.headers.get("X-Wild-Support-Activation")??"";
+ const hasProof=/^[a-f0-9]{64}$/.test(proof);
+ if(!webhookAuthorized && !serviceAuthorized && !hasProof) return new Response("Forbidden",{status:403});
  try {
   const raw=await req.text();
   if(raw.length>65536) return new Response("Too large",{status:413});
   const update=JSON.parse(raw);
   if(!webhookAuthorized && update?.operation!=="register_wild_support_webhook") return new Response("Forbidden",{status:403});
+  if(!webhookAuthorized && !serviceAuthorized){
+   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(proof));
+   const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+   if(await rpc("wild_support_consume_activation",{p_hash:hash})!==true) return new Response("Forbidden",{status:403});
+  }
   // Authenticated, fixed-destination activation; no credentials in the response.
   if(update?.operation==="register_wild_support_webhook"){
    if(!Number.isSafeInteger(admin)||admin<=0||!/^[A-Za-z0-9_-]{32,256}$/.test(secret)) return new Response("Invalid configuration",{status:422});
