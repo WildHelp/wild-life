@@ -195,6 +195,38 @@ begin
 end $fn$;
 revoke all on function public.wild_claim_paid_case(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.wild_claim_paid_case(uuid,uuid) to service_role;
+-- Equipment resale uses the existing fixed eqSale510 catalog.
+-- Premium resale remains disabled until authoritative trade skill is available.
+create table public.wild_paid_item_sales (
+ user_id uuid not null,
+ opening_id uuid not null,
+ coins integer not null check(coins>0),
+ primary key(user_id,opening_id),
+ foreign key(user_id,opening_id) references public.wild_paid_case_claims(user_id,opening_id) on delete cascade
+);
+alter table public.wild_paid_item_sales enable row level security;
+revoke all on public.wild_paid_item_sales from public,anon,authenticated;
+grant select,insert on public.wild_paid_item_sales to service_role;
+create function public.wild_sell_paid_equipment(p_user_id uuid,p_opening_id uuid)
+returns jsonb language plpgsql security invoker set search_path='' as $sale$
+declare item jsonb; n integer; rarity integer; slot integer;
+begin
+ perform 1 from public.wild_paid_wallets where user_id=p_user_id for update;
+ if not found then raise exception 'Item unavailable'; end if;
+ select coins into n from public.wild_paid_item_sales where user_id=p_user_id and opening_id=p_opening_id;
+ if found then return jsonb_build_object('opening_id',p_opening_id,'coins',n); end if;
+ select effect->'item' into item from public.wild_paid_case_claims where user_id=p_user_id and opening_id=p_opening_id;
+ if not found or item->>'kind' is distinct from 'equipment' then raise exception 'Item unavailable'; end if;
+ rarity:=(item->>'rarity')::integer;
+ slot:=(item->>'slot')::integer;
+ if rarity is null or rarity not between 0 and 3 or slot is null or slot not between 0 and 6 then raise exception 'Invalid equipment reward'; end if;
+ n:=case rarity when 0 then least(200,((array[350,250,150,800,600,450,450])[slot+1]*35)/100) when 1 then 350 when 2 then 600 when 3 then 1400 end;
+ insert into public.wild_paid_item_sales values(p_user_id,p_opening_id,n);
+ update public.wild_paid_wallets set available=available+greatest(n-debt,0),debt=greatest(debt-n,0),updated_at=now() where user_id=p_user_id;
+ return jsonb_build_object('opening_id',p_opening_id,'coins',n);
+end $sale$;
+revoke all on function public.wild_sell_paid_equipment(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.wild_sell_paid_equipment(uuid,uuid) to service_role;
 -- One statement snapshot: all four collections share the same MVCC view.
 -- Fail closed above the client snapshot limit rather than silently omit assets.
 create function public.wild_paid_case_state(p_user_id uuid)
