@@ -158,7 +158,7 @@ revoke all on public.wild_paid_case_claims from public,anon,authenticated;
 grant select,insert on public.wild_paid_case_claims to service_role;
 create function public.wild_claim_paid_case(p_user_id uuid,p_opening_id uuid)
 returns jsonb language plpgsql security invoker set search_path='' as $fn$
-declare outcome jsonb; reward jsonb; v_effect jsonb; coins bigint:=0;
+declare outcome jsonb; reward jsonb; v_effect jsonb; coins bigint:=0; xp integer:=0; item jsonb:=null;
 begin
  if p_user_id is null or p_opening_id is null then raise exception 'Invalid claim'; end if;
  perform 1 from public.wild_paid_wallets where user_id=p_user_id for update;
@@ -171,8 +171,22 @@ begin
  if outcome->>'kind'='equipment' and reward->>'type'='coins' then
   coins:=(reward->>'amount')::bigint;
   if coins is null or not (coins between 50 and 75 or coins between 100 and 200 or coins in (700,1500)) then raise exception 'Invalid coin reward'; end if;
+ elsif outcome->>'kind'='equipment' and reward->>'type'='xp' then
+  xp:=(reward->>'amount')::integer;
+  if xp is null or xp not between 25 and 150 then raise exception 'Invalid XP reward'; end if;
+ elsif outcome->>'kind'='equipment' and reward->>'type'='item' then
+  if (reward->>'rarity')::integer is null or (reward->>'rarity')::integer not between 0 and 3 or (reward->>'slot')::integer is null or (reward->>'slot')::integer not between 0 and 6 then raise exception 'Invalid equipment reward'; end if;
+  item:=jsonb_build_object('kind','equipment','rarity',(reward->>'rarity')::integer,'slot',(reward->>'slot')::integer);
+ elsif outcome->>'kind'='premium' then
+  xp:=(reward->>'xp')::integer;
+  if xp is null or xp not between 1 and 50 or (reward->>'tier')::integer is null or (reward->>'tier')::integer not between 0 and 4 then raise exception 'Invalid premium reward'; end if;
+  if (reward->>'tier')::integer>0 then
+   if reward->>'item' is null or reward->>'item' not in ('shoes','textbook','calculator','notebook','headphones','watch') then raise exception 'Invalid premium item'; end if;
+   item:=jsonb_build_object('kind','premium','tier',(reward->>'tier')::integer,'item',reward->>'item');
+  elsif reward->>'item' is not null then raise exception 'Unexpected premium item'; end if;
+ else raise exception 'Invalid reward kind';
  end if;
- v_effect:=jsonb_build_object('opening_id',p_opening_id,'outcome',outcome,'coins_credited',coins);
+ v_effect:=jsonb_build_object('opening_id',p_opening_id,'outcome',outcome,'coins_credited',coins,'xp_credited',xp,'item',item);
  insert into public.wild_paid_case_claims(user_id,opening_id,effect) values(p_user_id,p_opening_id,v_effect);
  if coins>0 then
   update public.wild_paid_wallets set available=available+greatest(coins-debt,0),debt=greatest(debt-coins,0),updated_at=now() where user_id=p_user_id;
