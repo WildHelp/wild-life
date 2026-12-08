@@ -26,3 +26,17 @@ Deno.test("lost consume response remains recoverable", async () => {
     async () => { throw new Error("network"); });
   check(r.body.retry_required === true && r.body.success === true, "credit lost on network failure");
 });
+
+Deno.test("confirmed refund never credits or consumes again", async () => {
+  let consumed=0;
+  const r=await finalizePurchase(async()=>({data:null,error:{code:"P0001",message:"Receipt voided"}}),false,async()=>{consumed++;return true;});
+  check(r.status===200&&r.body.rejected===true&&r.body.reason==="receipt_voided"&&r.body.retry_required===false,"terminal refund response");
+  check(consumed===0,"voided purchase consumed");
+});
+Deno.test("ambiguous credit balance never consumes receipt",async()=>{
+  for(const data of [null,undefined,-1,1.5,Number.MAX_SAFE_INTEGER+1,"100",{}]){
+    let consumed=0;
+    const r=await finalizePurchase(async()=>({data,error:null}),false,async()=>{consumed++;return true;});
+    check(r.status===503&&consumed===0,"invalid balance consumed");
+  }
+});
