@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resolveCase} from '../supabase/functions/_shared/paid-case-candidate.mjs';
+import {resolveCase, secureDraw, resolveServerCase} from '../supabase/functions/_shared/paid-case-candidate.mjs';
 const run=(kind,values)=>resolveCase(kind,()=>values.shift()??0);
 test('premium exhaustive probability buckets',()=>{
  const xp={}, tiers={};
@@ -22,4 +22,18 @@ test('equipment exhaustive probability buckets',()=>{
 test('reject invalid input',()=>{
  assert.throws(()=>run('invalid',[0]));
  for(const x of [-1,10000,0.5,NaN])assert.throws(()=>run('premium',[x]));
+});
+
+test('secure random rejects biased tail',()=>{
+ const values=[4294967295,4294967290,12345]; let calls=0;
+ const random={getRandomValues(a){a[0]=values[calls++];return a;}};
+ assert.equal(secureDraw(10000,random),2345);assert.equal(calls,3);
+ for(const n of [0,-1,1.5,4294967297,NaN])assert.throws(()=>secureDraw(n,random));
+ assert.equal(secureDraw(1,{getRandomValues(a){a[0]=4294967295;return a;}}),0);
+});
+test('server resolver smoke test',()=>{
+ for(let i=0;i<100;i++){
+ const a=resolveServerCase('premium');assert.ok(a.xp>=1&&a.xp<=50);assert.ok([0,1,2,3,4].includes(a.tier));
+ const b=resolveServerCase('equipment');assert.ok(['xp','coins','item'].includes(b.type));
+ }
 });
