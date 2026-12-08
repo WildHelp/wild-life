@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
       if(!uuid(body.operation_id)||!uuid(body.batch_id)) return reply({error:"Invalid opening"},400);
       const {data:batch,error:readError}=await db.from("wild_paid_case_batches").select("kind").eq("user_id",user.id).eq("operation_id",body.batch_id).maybeSingle();
       if(readError) return reply({error:"Case unavailable"},503);
-      if(!batch) return reply({error:"Case unavailable"},404);
+      if(!batch) return reply({rejected:true,reason:"Case unavailable"});
       const outcome={kind:batch.kind,reward:resolveServerCase(batch.kind)};
       const {data,error}=await db.rpc("wild_open_paid_case",{p_user_id:user.id,p_opening_id:body.operation_id,p_batch_id:body.batch_id,p_outcome:outcome});
       return error?rejected(error,["Case unavailable","Opening conflict"]):reply({result:data});
