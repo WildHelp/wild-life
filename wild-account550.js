@@ -800,7 +800,7 @@
   const adNames=['Кросівки','Підручник','Калькулятор','Блокнот','Навушники','Годинник'];
   const adFields=['adRewardRevision550','adRewardOwner550','adRewardLast550'];
   const adKey=owner=>'wild.ad.pending.v1.'+owner;
-  let adSnapshot=null,adMessage='',adWatching=false;
+  let adSnapshot=null,adMessage='',adWatching=false,adWatchOwner=null;
   function adAvailable(a){try{return !!a.connected&&!!a.accountId&&bridge.rewardedAdsAvailable()===true&&typeof bridge.requestAdState==='function';}catch(_){return false;}}
   function adValidEffect(e){
     return !!e&&((e.kind==='free_coins'&&e.coins===10)||(e.kind==='golden_case'&&e.quantity===1)||(e.kind==='temporary_item'&&adItems.includes(e.item)&&e.tier===1&&e.quantity===1));
@@ -934,8 +934,8 @@
   };
   window.wildAdEvent550=function(owner,status){
     const a=state();if(owner!=='privacy'&&owner!==a.accountId)return;
-    if(status==='loading')adWatching=true;
-    else if(status!=='awaiting_verification')adWatching=false;
+    if(status==='loading'){adWatching=true;adWatchOwner=owner;}
+    else if(status!=='awaiting_verification'){adWatching=false;adWatchOwner=null;}
     adMessage=({loading:'Завантаження реклами…',awaiting_verification:'Перегляд завершено. Очікуємо підтвердження Google.',dismissed:'Перевіряємо нагороду. Якщо її ще немає — оновіть статус.',no_fill:'Реклама зараз недоступна.',unavailable:'Не вдалося показати рекламу.',privacy_updated:'Налаштування приватності оновлено.'})[status]||'';
     if(status==='dismissed'||status==='awaiting_verification')setTimeout(adRefresh,1200);
     projectAds();
@@ -943,6 +943,7 @@
   function projectAds(){
     if(typeof document==='undefined')return;
     const a=state(),dialog=document.getElementById('wlAdsDialog');
+    if(adWatchOwner&&adWatchOwner!==a.accountId){adWatching=false;adWatchOwner=null;adMessage='';}
     if(!adAvailable(a)||adSnapshot?.accountId!==a.accountId)adSnapshot=null;
     if(!dialog)return;
     const panel=dialog.querySelector('[data-wl-ad-content]');if(!panel)return;
@@ -960,7 +961,7 @@
     }
     if(!adSnapshot){line('Очікуємо серверні ліміти.');return;}
     const counts=adSnapshot.counts,blocked=a.busy||adWatching||!!adSnapshot.pending||adRewardBlocked(a)||paidXpBlocked()||rewardPending();
-    const watch=(placement,item)=>{const current=state();if(!adAvailable(current)||current.busy||adWatching)return;adWatching=true;projectAds();bridge.watchAd(current.accountId,placement,item);};
+    const watch=(placement,item)=>{const current=state();if(!adAvailable(current)||current.busy||adWatching)return;adWatching=true;adWatchOwner=current.accountId;projectAds();bridge.watchAd(current.accountId,placement,item);};
     const reset=new Date(adSnapshot.day+'T00:00:00Z');reset.setUTCDate(reset.getUTCDate()+1);
     line('Оновлення лімітів: '+reset.toLocaleString('uk-UA')+' (місцевий час).');
     line('Золотий кейс: три добровільні перегляди, випадкова нагорода зі звичайного золотого кейса.');
