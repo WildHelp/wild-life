@@ -19,3 +19,15 @@ export function resolveCase(kind, draw) {
   if(r<9950)return {type:"coins",rarity:3,amount:1500};
   return {type:"item",rarity:3,slot:pick(7)};
 }
+
+// Rejection sampling avoids modulo bias. Never accept a seed from the client.
+export function secureDraw(n, random = globalThis.crypto) {
+  if (!Number.isSafeInteger(n) || n < 1 || n > 0x100000000) throw new RangeError("invalid bound");
+  const limit = 0x100000000 - (0x100000000 % n);
+  const word = new Uint32Array(1);
+  do { random.getRandomValues(word); } while (word[0] >= limit);
+  return word[0] % n;
+}
+export function resolveServerCase(kind) {
+  return resolveCase(kind, n => secureDraw(n));
+}
