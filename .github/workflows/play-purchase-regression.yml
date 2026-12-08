@@ -9,6 +9,8 @@ on:
       - 'supabase/functions/reconcile-play-voids/**'
       - 'tests/voided-purchases.test.mjs'
       - 'tests/rewarded-ad-policy.test.mjs'
+      - 'tests/rewarded_ad_candidate.sql'
+      - 'supabase/sql/rewarded-ad-candidate.sql'
       - '.github/workflows/play-purchase-regression.yml'
       - 'tests/play_credit_isolated.sql'
       - 'tests/paid_wallet_candidate.sql'
@@ -48,5 +50,9 @@ jobs:
           PGPASSWORD: test
 
       - run: createdb -h localhost -U postgres paid_wallet_candidate && psql -h localhost -U postgres -d paid_wallet_candidate -v ON_ERROR_STOP=1 -f tests/paid_wallet_candidate.sql
+        env:
+          PGPASSWORD: test
+
+      - run: createdb -h localhost -U postgres rewarded_ad_candidate && psql -h localhost -U postgres -d rewarded_ad_candidate -v ON_ERROR_STOP=1 -f tests/rewarded_ad_candidate.sql
         env:
           PGPASSWORD: test
