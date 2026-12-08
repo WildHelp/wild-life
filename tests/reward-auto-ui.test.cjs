@@ -55,7 +55,7 @@ test('paid snapshot validates premium ownership and never mutates local progress
  payload.claims=[row];payload.accountId='account-b';receive();assert.equal(api.snapshot(),null);
 });
 
-test('paid XP delivery restores exact reserve once and retains journal on changed progress',()=>{
+test('paid XP delivery preserves changed progress, rejects stale rollback, and resumes once',()=>{
  const id='00000000-0000-0000-0000-000000000002';
  function setup(){
   const s={hero:0,level:1,coins:20,caseXP:5};
@@ -64,16 +64,18 @@ test('paid XP delivery restores exact reserve once and retains journal on change
   const localStorage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
   const calls=[],window={},bridge={paidCaseAvailable:()=>true,requestPaidCaseState:()=>{},requestPaidXpDelivery:(...v)=>calls.push(v)};
   const ctx={s,a,window,bridge,localStorage,SAVE_KEY:'wildlife1',RECOVERY_KEY:'insurance',document:{getElementById:()=>null},state:()=>a,validRestore:()=>{}};
-  const api=vm.runInNewContext(ui.slice(start,end)+'\n({requestPaidXp,paidXpPending})',ctx);
+  const api=vm.runInNewContext(ui.slice(start,end)+'\n({requestPaidXp,paidXpPending,paidXpBlocked,paidXpCanRestore})',ctx);
   window.wildReceivePaidCaseState(JSON.stringify({accountId:a.accountId,wallet:{available:0,debt:0},batches:[],openings:[],claims:[{opening_id:id,equipped:false,sold_for:null,xp_delivered:false,effect:{opening_id:id,xp_credited:25,item:null}}],limit:1000}));
-  const reply=(extra={})=>window.wildReceivePaidXpDelivery(JSON.stringify({accountId:a.accountId,openingId:id,result:{status:'delivered',opening_id:id,revision:2,payload:{hero:0,level:1,coins:20,caseXP:30}},...extra}));
+  const reply=(extra={})=>window.wildReceivePaidXpDelivery(JSON.stringify({accountId:a.accountId,openingId:id,result:{status:'delivered',opening_id:id,revision:2,payload:{hero:0,level:1,coins:20,caseXP:30,paidXpRevision550:1,paidXpOwner550:a.accountId,paidXpLast550:id}},...extra}));
   return {s,a,calls,localStorage,api,reply};
  }
  const f=setup();f.api.requestPaidXp(id);assert.equal(f.calls.length,1);f.api.requestPaidXp();assert.deepEqual(f.calls[0],f.calls[1]);
  f.reply();assert.equal(f.s.caseXP,30);assert.equal(JSON.parse(f.localStorage.getItem('wildlife1')).caseXP,30);assert.equal(f.api.paidXpPending(f.a.accountId),null);
  f.reply();assert.equal(f.s.caseXP,30);
- const g=setup();g.api.requestPaidXp(id);g.s.coins=21;g.localStorage.setItem('wildlife1',JSON.stringify(g.s));g.reply();assert.equal(g.s.caseXP,5);assert.equal(g.s.coins,21);assert.ok(g.api.paidXpPending(g.a.accountId));
- const h=setup();h.api.requestPaidXp(id);h.reply({result:{status:'save_conflict'}});assert.equal(h.s.caseXP,5);assert.equal(h.api.paidXpPending(h.a.accountId),null);
+ assert.equal(f.s.paidXpRevision550,1);assert.equal(f.s.paidXpPending550,undefined);assert.equal(f.api.paidXpCanRestore(JSON.stringify({hero:0,level:1,coins:20,caseXP:5}),f.a.accountId),false);
+ const g=setup();g.api.requestPaidXp(id);assert.equal(g.api.paidXpBlocked(),true);g.s.coins=21;g.s.caseXP=8;g.localStorage.setItem('wildlife1',JSON.stringify(g.s));g.reply();assert.equal(g.s.caseXP,33);assert.equal(g.s.coins,21);assert.equal(g.api.paidXpPending(g.a.accountId),null);assert.equal(g.api.paidXpBlocked(),false);g.reply();assert.equal(g.s.caseXP,33);
+ const k=setup();k.api.requestPaidXp(id);delete k.s.paidXpPending550;k.s.coins=22;k.localStorage.setItem('wildlife1',JSON.stringify(k.s));k.reply();assert.equal(k.s.caseXP,5);assert.ok(k.api.paidXpPending(k.a.accountId));
+ const h=setup();h.api.requestPaidXp(id);h.reply({result:{status:'save_conflict'}});assert.equal(h.s.caseXP,5);assert.equal(h.api.paidXpPending(h.a.accountId),null);assert.equal(h.s.paidXpPending550,undefined);
 });
 
 test('server premium abilities apply actual effects and share existing limits',()=>{
@@ -87,7 +89,7 @@ test('server premium abilities apply actual effects and share existing limits',(
   const window={},bridge={paidCaseAvailable:()=>true,requestPaidCaseState:()=>{}},document={getElementById:()=>null};
   let renders=0,answers=0,makes=0;
   const ctx={a,s,window,bridge,document,localStorage,state:()=>a,uses504:t=>[0,1,3,4,2][t],q:Object.assign(['Question','right'],{options:['right','wrong1','wrong2','wrong3'],hard:false}),mode:0,locked:false,usedItem:false,hidden:[],retry:false,double:false,feedback:'✓ Правильно!',remaining:()=>5,save:()=>{},shuffle:v=>v,answer:()=>{answers++;s.correct++;},make:()=>{makes++;},render:()=>renders++};
-  const staged= require('node:child_process').execFileSync('python3',['-c',"import sys;sys.path.insert(0,'tests');from xp550_stage_boot import stage_paid_premium;from pathlib import Path;s=stage_paid_premium(Path('wild-life.html').read_text());i=s.index('function effectivePremiumTier550(');j=s.index('\\n',s.index('function useItem(i){',i));print(s[i:j])"],{encoding:'utf8'});
+  const staged=stagedHandler;
   const api=vm.runInNewContext(ui.slice(start,end)+'\n'+staged+'\n({useItem,effectivePremiumTier550})',ctx);
   const rows=[4,2].map((tier,j)=>{const id='00000000-0000-0000-0000-00000000000'+(j+1);return {opening_id:id,equipped:false,sold_for:null,xp_delivered:false,effect:{opening_id:id,xp_credited:5,item:{kind:'premium',tier,item:names[i]}}};});
   window.wildReceivePaidCaseState(JSON.stringify({accountId:a.accountId,wallet:{available:0,debt:0},batches:[],openings:[],claims:rows,limit:1000}));
