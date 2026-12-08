@@ -76,6 +76,23 @@ test('paid XP delivery preserves changed progress, rejects stale rollback, and r
  const g=setup();g.api.requestPaidXp(id);assert.equal(g.api.paidXpBlocked(),true);g.s.coins=21;g.s.caseXP=8;g.localStorage.setItem('wildlife1',JSON.stringify(g.s));g.reply();assert.equal(g.s.caseXP,33);assert.equal(g.s.coins,21);assert.equal(g.api.paidXpPending(g.a.accountId),null);assert.equal(g.api.paidXpBlocked(),false);g.reply();assert.equal(g.s.caseXP,33);
  const k=setup();k.api.requestPaidXp(id);delete k.s.paidXpPending550;k.s.coins=22;k.localStorage.setItem('wildlife1',JSON.stringify(k.s));k.reply();assert.equal(k.s.caseXP,5);assert.ok(k.api.paidXpPending(k.a.accountId));
  const h=setup();h.api.requestPaidXp(id);h.reply({result:{status:'save_conflict'}});assert.equal(h.s.caseXP,5);assert.equal(h.api.paidXpPending(h.a.accountId),null);assert.equal(h.s.paidXpPending550,undefined);
+ const replay=setup();replay.api.requestPaidXp(id);
+ const journalKey='wild.paid.xp.pending.v1.'+replay.a.accountId;
+ const intent=replay.localStorage.getItem(journalKey);
+ replay.reply();replay.localStorage.setItem(journalKey,intent);
+ replay.s.caseXP=12;replay.s.coins=40;replay.localStorage.setItem('wildlife1',JSON.stringify(replay.s));
+ replay.api.requestPaidXp();replay.reply();assert.equal(replay.s.caseXP,12);assert.equal(replay.s.coins,40);assert.equal(replay.api.paidXpPending(replay.a.accountId),null);
+ const recovery=setup();recovery.api.requestPaidXp(id);recovery.reply({result:{status:'recovery_required',opening_id:id}});
+ assert.equal(recovery.api.paidXpPending(recovery.a.accountId).recovery,true);
+ assert.equal(recovery.api.paidXpBlocked(),true);assert.equal(recovery.s.caseXP,5);
+ const recovered={hero:0,level:1,coins:22,caseXP:30,paidXpRevision550:1,paidXpOwner550:recovery.a.accountId,paidXpLast550:id};
+ assert.equal(recovery.api.paidXpCanRestore(JSON.stringify(recovered),recovery.a.accountId),true);
+ assert.equal(recovery.api.paidXpCanRestore(JSON.stringify({...recovered,paidXpLast550:'00000000-0000-0000-0000-000000000099'}),recovery.a.accountId),false);
+ assert.equal(recovery.api.paidXpCanRestore(JSON.stringify({...recovered,paidXpRevision550:0}),recovery.a.accountId),false);
+ assert.equal(recovery.api.paidXpCanRestore(JSON.stringify({...recovered,paidXpOwner550:'other'}),recovery.a.accountId),false);
+ const bad=setup();bad.api.requestPaidXp(id);bad.reply({result:{status:'delivered',opening_id:id,revision:2,payload:{...recovered,coins:999}}});assert.equal(bad.s.caseXP,5);assert.ok(bad.api.paidXpPending(bad.a.accountId));
+ const uncertain=setup();uncertain.api.requestPaidXp(id);uncertain.reply({rejected:true,reason:'XP requires reconciliation',result:null});assert.ok(uncertain.api.paidXpPending(uncertain.a.accountId));assert.equal(uncertain.s.caseXP,5);
+
 });
 
 test('server premium abilities apply actual effects and share existing limits',()=>{
