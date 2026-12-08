@@ -1,0 +1,53 @@
+-- DEV candidate only. Not a deployed migration.
+begin;
+-- Refuse migration if legacy purchases need reconciliation.
+lock table public.wild_purchases in share row exclusive mode;
+do $$ begin
+ if exists(select 1 from public.wild_purchases) then
+  raise exception 'Legacy purchase reconciliation required';
+ end if;
+end $$;
+create table public.wild_paid_wallets (
+ user_id uuid primary key references auth.users(id) on delete cascade,
+ available bigint not null default 0 check(available>=0),
+ debt bigint not null default 0 check(debt>=0),
+ updated_at timestamptz not null default now()
+);
+create table public.wild_paid_receipts (
+ purchase_token text primary key,
+ user_id uuid references auth.users(id) on delete set null,
+ product_id text not null references public.wild_products(product_id),
+ coins integer not null check(coins>0),
+ credited_at timestamptz not null default now()
+);
+alter table public.wild_paid_wallets enable row level security;
+alter table public.wild_paid_receipts enable row level security;
+revoke all on public.wild_paid_wallets,public.wild_paid_receipts from public,anon,authenticated;
+grant select,insert,update on public.wild_paid_wallets,public.wild_paid_receipts to service_role;
+create function public.wild_credit_paid_purchase(p_user_id uuid,p_product_id text,p_purchase_token text)
+returns bigint language plpgsql security invoker set search_path='' as $fn$
+declare n integer; old public.wild_paid_receipts%rowtype; result bigint;
+begin
+ if p_user_id is null or p_purchase_token is null or length(trim(p_purchase_token))=0 or length(p_purchase_token)>4096 then
+  raise exception 'Invalid receipt';
+ end if;
+ n:=case p_product_id when 'wild_coins_100' then 100 when 'wild_coins_250' then 250 when 'wild_coins_500' then 500 when 'wild_coins_1650' then 1650 else null end;
+ if n is null or not exists(select 1 from public.wild_products where product_id=p_product_id and coins=n) then raise exception 'Invalid product'; end if;
+ if exists(select 1 from public.wild_purchases where purchase_token=p_purchase_token) then raise exception 'Legacy receipt requires reconciliation'; end if;
+ insert into public.wild_paid_wallets(user_id) values(p_user_id) on conflict do nothing;
+ perform 1 from public.wild_paid_wallets where user_id=p_user_id for update;
+ insert into public.wild_paid_receipts(purchase_token,user_id,product_id,coins) values(p_purchase_token,p_user_id,p_product_id,n) on conflict do nothing;
+ if found then
+  update public.wild_paid_wallets set available=available+greatest(n-debt,0),debt=greatest(debt-n,0),updated_at=now() where user_id=p_user_id;
+ else
+  select * into strict old from public.wild_paid_receipts where purchase_token=p_purchase_token;
+  if old.user_id is distinct from p_user_id or old.product_id is distinct from p_product_id or old.coins is distinct from n then raise exception 'Receipt conflict'; end if;
+ end if;
+ select available into strict result from public.wild_paid_wallets where user_id=p_user_id;
+ return result;
+end $fn$;
+revoke all on function public.wild_credit_paid_purchase(uuid,text,text) from public,anon,authenticated;
+grant execute on function public.wild_credit_paid_purchase(uuid,text,text) to service_role;
+-- Prevent the retired legacy credit RPC from creating new receipts after cutover.
+revoke execute on function public.wild_credit_purchase(uuid,text,text) from public,anon,authenticated,service_role;
+commit;
