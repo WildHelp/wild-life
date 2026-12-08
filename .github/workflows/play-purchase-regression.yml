@@ -10,6 +10,7 @@ on:
       - 'tests/voided-purchases.test.mjs'
       - 'tests/rewarded-ad-policy.test.mjs'
       - 'tests/rewarded_ad_candidate.sql'
+      - 'tests/monetization_combined.sql'
       - 'tests/admob-ssv_test.ts'
       - 'supabase/functions/rewarded-ad/**'
       - 'supabase/sql/rewarded-ad-candidate.sql'
@@ -56,5 +57,9 @@ jobs:
           PGPASSWORD: test
 
       - run: createdb -h localhost -U postgres rewarded_ad_candidate && psql -h localhost -U postgres -d rewarded_ad_candidate -v ON_ERROR_STOP=1 -f tests/rewarded_ad_candidate.sql
+        env:
+          PGPASSWORD: test
+
+      - run: createdb -h localhost -U postgres monetization_combined && psql -h localhost -U postgres -d monetization_combined -v ON_ERROR_STOP=1 -f tests/monetization_combined.sql
         env:
           PGPASSWORD: test
