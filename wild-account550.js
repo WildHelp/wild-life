@@ -529,7 +529,8 @@
       for(const row of v.claims){
         const e=row.effect;
         if(typeof row.opening_id!=='string'||ids.has(row.opening_id)||!e||e.opening_id!==row.opening_id||!paidInt(e.xp_credited))throw new Error('Invalid claim');
-        ids.add(row.opening_id);xp+=e.xp_credited;if(e.item!==null&&typeof e.item==='object')items++;
+        if(row.sold_for!==null&&(!paidInt(row.sold_for)||row.sold_for===0||e.item?.kind!=='equipment'))throw new Error('Invalid sale');
+        ids.add(row.opening_id);xp+=e.xp_credited;if(row.sold_for===null&&e.item!==null&&typeof e.item==='object')items++;
       }
       if(![cases,xp,items].every(paidInt))throw new Error('Invalid totals');
       const unclaimed=v.openings.filter(o=>!ids.has(o.opening_id));
