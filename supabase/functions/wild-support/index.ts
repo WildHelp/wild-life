@@ -49,7 +49,7 @@ export async function handleWebhook(req: Request): Promise<Response> {
    const original=message.reply_to_message;
    const botId=Number(token.split(":")[0]);
    const ticket=typeof original.text==="string" && original.from?.id===botId && original.from?.is_bot===true
-    ? /^WILD SUPPORT\nRequest #(\d+)\n(?:Account deletion \/ Видалення акаунта|General support \/ Підтримка)\nTelegram chat ID: (\d+)\nLanguage: (uk|en)\nContact via bot; ownership not verified\.$/.exec(original.text)
+    ? /^WILD SUPPORT\nRequest #(\d+)\n(?:Account deletion \/ Видалення акаунта|General support \/ Підтримка)\nTelegram chat ID: (\d+)\nLanguage: (uk|en)\nContact via bot; ownership not verified\.(?:\n\n[\s\S]+)?$/.exec(original.text)
     : null;
    const target=Number(ticket?.[2]??0);
    const body=typeof message.text==="string"?message.text.trim():"";
@@ -77,11 +77,13 @@ export async function handleWebhook(req: Request): Promise<Response> {
     }
     const id=Number(parts[1]);
     if(!Number.isSafeInteger(id)||id<=0) return new Response("OK");
+    const prior=await rpc("wild_support_active_ticket",{p_ticket_id:id,p_chat_id:null});
     const closed=await rpc("wild_support_close_ticket",{p_ticket_id:id});
     await telegram("answerCallbackQuery",{callback_query_id:callback.id,text:closed?"Звернення закрито":"Вже закрито або не знайдено"});
+    if(Number.isSafeInteger(message.message_id)&&message.message_id>0) await telegram("editMessageReplyMarkup",{chat_id:admin,message_id:message.message_id,reply_markup:{inline_keyboard:[]}});
     if(closed){
-     await telegram("sendMessage",{chat_id:closed.chat_id,text:(closed.lang==="uk"?"Звернення закрито. Це не підтверджує видалення акаунта. №":"Ticket closed. This does not confirm account deletion. #")+id});
-     await telegram("sendMessage",{chat_id:admin,text:"Звернення #"+id+" закрито."});
+     await telegram("sendMessage",{chat_id:closed.chat_id,text:(closed.lang==="uk"?"Звернення закрито. №":"Ticket closed. #")+id+(prior?.category==="delete"?(closed.lang==="uk"?"\nЦе не підтверджує видалення акаунта.":"\nThis does not confirm account deletion."):"")});
+     if(closed.chat_id!==admin) await telegram("sendMessage",{chat_id:admin,text:"Звернення #"+id+" закрито."});
     }
     return new Response("OK");
    }
@@ -112,7 +114,7 @@ export async function handleWebhook(req: Request): Promise<Response> {
      const saved=await rpc("wild_support_finish_notice",{p_ticket_id:ticket.id,p_attempt:attempt,p_sent:true});
      if(saved!==true) throw new Error("Notification receipt not recorded");
     }
-    await telegram("sendMessage",{chat_id:message.chat.id,text:(lang==="uk"?"WILD SUPPORT — звернення":"WILD SUPPORT — ticket")+"\n#"+ticket.id+"\n\n"+(lang==="uk"?"Звернення зареєстровано. Напишіть уточнення у відповідь на це повідомлення — текст буде передано адміністратору. Не надсилайте паролі або коди. Це не підтвердження видалення.":"Ticket registered. Reply to this message to send details to support. Never send passwords or codes. This does not confirm deletion."),reply_markup:{force_reply:true,input_field_placeholder:lang==="uk"?"Опишіть проблему":"Describe the issue"}});
+    await telegram("sendMessage",{chat_id:message.chat.id,text:(lang==="uk"?"WILD SUPPORT — звернення":"WILD SUPPORT — ticket")+"\n#"+ticket.id+"\n\n"+(lang==="uk"?"Звернення зареєстровано. Напишіть уточнення у відповідь на це повідомлення — текст буде передано адміністратору. Не надсилайте паролі або коди.":"Ticket registered. Reply to this message to send details to support. Never send passwords or codes."),reply_markup:{force_reply:true,input_field_placeholder:lang==="uk"?"Опишіть проблему":"Describe the issue"}});
     return new Response("OK");
    }
    if(!command) return new Response("OK");
@@ -133,8 +135,7 @@ export async function handleWebhook(req: Request): Promise<Response> {
      await telegram("sendMessage",{chat_id:message.chat.id,text:lang==="uk"?"Активне звернення не знайдено або підтримка недоступна.":"Active ticket not found or support unavailable."});return new Response("OK");
     }
     const category=active.category==="delete"?"Account deletion / Видалення акаунта":"General support / Підтримка";
-    await telegram("sendMessage",{chat_id:admin,text:"WILD SUPPORT\nRequest #"+id+"\n"+category+"\nTelegram chat ID: "+message.chat.id+"\nLanguage: "+active.lang+"\nContact via bot; ownership not verified.",reply_markup:{inline_keyboard:[[{text:"Закрити звернення",callback_data:"close:"+id}]]}});
-    await telegram("sendMessage",{chat_id:admin,text:"Уточнення до #"+id+"\n"+body,link_preview_options:{is_disabled:true}});
+    await telegram("sendMessage",{chat_id:admin,text:"WILD SUPPORT\nRequest #"+id+"\n"+category+"\nTelegram chat ID: "+message.chat.id+"\nLanguage: "+active.lang+"\nContact via bot; ownership not verified.\n\n"+body,link_preview_options:{is_disabled:true},reply_markup:{inline_keyboard:[[{text:"Закрити звернення",callback_data:"close:"+id}]]}});
     await telegram("sendMessage",{chat_id:message.chat.id,text:(lang==="uk"?"Уточнення надіслано. №":"Message sent. #")+id});
     return new Response("OK");
    }
