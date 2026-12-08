@@ -525,6 +525,7 @@ reset role;
 -- Account deletion regression. Use a savepoint to preserve the existing fixture.
 -- Match hosted FK actions for the three simplified fixture tables.
 savepoint account_deletion;
+create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id) on delete cascade);
 alter table public.wild_wallets drop constraint wild_wallets_user_id_fkey,
  add foreign key(user_id) references auth.users(id) on delete cascade;
 alter table auth.identities drop constraint identities_user_id_fkey,
@@ -537,11 +538,12 @@ declare
  u uuid := '00000000-0000-0000-0000-000000000091';
  v uuid := '00000000-0000-0000-0000-000000000092';
  op uuid := '00000000-0000-0000-0000-000000000093';
- payload jsonb := '{"hero":0,"level":1,"coins":40}'::jsonb;
+ payload jsonb := '{"hero":0,"level":7,"coins":40,"xp":235,"inventory":[{"id":"test-equipment","level":2}]}'::jsonb;
  other_snapshot jsonb;
 begin
  insert into auth.users values(u),(v);
  insert into auth.identities values(u,'google'),(v,'google');
+ insert into auth.sessions values('00000000-0000-0000-0000-000000000094',u),('00000000-0000-0000-0000-000000000095',v);
  perform set_config('request.jwt.claim.sub',u::text,true);
  perform wild_internal.claim_google_login_reward();
  perform wild_internal.auto_google_reward_candidate(op,0,payload);
@@ -551,13 +553,15 @@ begin
  perform wild_internal.claim_google_login_reward();
  perform wild_internal.put_game_save(0,payload);
  select to_jsonb(g) into other_snapshot from wild_internal.game_saves g where user_id=v;
+ if not exists(select 1 from wild_internal.game_saves where user_id=u and game_saves.payload->'inventory'=jsonb_build_array(jsonb_build_object('id','test-equipment','level',2))) then raise exception 'Inventory fixture missing'; end if;
  if not exists(select 1 from wild_internal.google_reward_transfers where user_id=u)
  or not exists(select 1 from wild_internal.game_saves where user_id=u)
  or not exists(select 1 from public.wild_wallets where user_id=u)
  or not exists(select 1 from wild_internal.google_login_rewards where user_id=u)
  then raise exception 'Deletion fixture incomplete'; end if;
  delete from auth.users where id=u;
- if exists(select 1 from auth.identities where user_id=u)
+ if exists(select 1 from auth.sessions where user_id=u)
+ or exists(select 1 from auth.identities where user_id=u)
  or exists(select 1 from public.wild_wallets where user_id=u)
  or exists(select 1 from wild_internal.game_saves where user_id=u)
  or exists(select 1 from wild_internal.google_login_rewards where user_id=u)
@@ -566,7 +570,8 @@ begin
  then raise exception 'Account data survived deletion'; end if;
  if not exists(select 1 from public.wild_purchases where purchase_token='deletion-test-only' and user_id is null)
  then raise exception 'Purchase retention differs from hosted FK'; end if;
- if (select to_jsonb(g) from wild_internal.game_saves g where user_id=v) is distinct from other_snapshot
+ if not exists(select 1 from auth.sessions where user_id=v) or not exists(select 1 from auth.identities where user_id=v)
+ or (select to_jsonb(g) from wild_internal.game_saves g where user_id=v) is distinct from other_snapshot
  or (select balance from public.wild_wallets where user_id=v) is distinct from 100::bigint
  then raise exception 'Unrelated account changed'; end if;
 end $deletion$;
