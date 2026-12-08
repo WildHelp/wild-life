@@ -747,3 +747,6 @@ Supabase + Google Sign-In. Зберегти робочу авторизацію,
 
 
 08.12.2026 — Account deletion stage 3C: added isolated PostgreSQL deletion regression in tests/wallet_purchase_isolated.sql, commit 60587cc15e652b46877b359eac4c77d31d28511a. Two synthetic users, hosted-style cascade and purchase SET NULL, verify other profile unchanged, stale identity cannot recreate wallet/save/reward rows. Uses disposable CI fixture with rollback, not hosted DB. CI at check: [{"id":47997074569,"status":"in_progress","conclusion":null}]. Next verify actual CI outcome, correct test if necessary, finalize ownership/manual workflow and privacy policy. Real auth session invalidation and end-to-end deletion not yet tested. No hosted or LIVE changes.
+
+
+08.12.2026 — Account deletion 3C CI verified: run 47997074569, job 147242941403, completed/success, source 60587cc15e652b46877b359eac4c77d31d28511a. Logs explicitly report Account deletion regression passed and Wallet sequential regression passed. Synthetic cascade, cross-account isolation and stale-subject persistence checks passed; actual Supabase Auth session invalidation and verified support request end-to-end not tested. Next define operational ownership verification and retention procedure, update published privacy policy, check Android build and physical button. No hosted or LIVE changes.
