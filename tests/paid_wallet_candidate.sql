@@ -119,7 +119,11 @@ begin
  if not exists(select 1 from jsonb_array_elements(public.wild_paid_case_state(a)->'claims') c where c->>'opening_id'=op::text and (c->>'equipped')::boolean) then raise exception 'Equipped state missing'; end if;
  begin perform public.wild_sell_paid_equipment(a,op); raise exception 'Expected equipped rejection'; exception when raise_exception then if sqlerrm<>'Item equipped' then raise; end if; end;
  begin perform public.wild_set_paid_equipped(b,op,true); raise exception 'Expected isolation'; exception when raise_exception then if sqlerrm<>'Item unavailable' then raise; end if; end;
- perform public.wild_set_paid_equipped(a,op,false);
+ perform public.wild_apply_paid_equip(a,'60000000-0000-0000-0000-000000000001',op,true);
+ perform public.wild_apply_paid_equip(a,'60000000-0000-0000-0000-000000000002',op,false);
+ perform public.wild_apply_paid_equip(a,'60000000-0000-0000-0000-000000000001',op,true);
+ if exists(select 1 from public.wild_paid_equipped where user_id=a and opening_id=op) then raise exception 'Delayed retry changed equipment'; end if;
+ begin perform public.wild_apply_paid_equip(a,'60000000-0000-0000-0000-000000000001',op,false); raise exception 'Expected operation conflict'; exception when raise_exception then if sqlerrm<>'Operation conflict' then raise; end if; end;
  v:=public.wild_sell_paid_equipment(a,op);
  begin perform public.wild_set_paid_equipped(a,op,true); raise exception 'Expected sold rejection'; exception when raise_exception then if sqlerrm<>'Item unavailable' then raise; end if; end;
  if (v->>'coins')::integer is distinct from 122 then raise exception 'Resale price mismatch'; end if;
