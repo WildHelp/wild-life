@@ -16,10 +16,14 @@ on:
         description: 'Internal monetization acceptance only (never publish this build)'
         type: boolean
         default: false
+      app_test_mode:
+        description: 'AdMob Test apps mode confirmed for 5.5.0-TEST (internal only)'
+        type: boolean
+        default: false
       version_code:
         description: 'Unused Play versionCode; verify in Play Console first'
         type: string
-        default: '55004'
+        default: '55005'
 
 permissions:
   contents: read
@@ -173,6 +177,7 @@ jobs:
           WILD_TEST_ADMOB_APP_ID: ${{ vars.WILD_TEST_ADMOB_APP_ID || 'ca-app-pub-9335462100556914~2524414809' }}
           WILD_TEST_ADMOB_UNIT_ID: ${{ vars.WILD_TEST_ADMOB_UNIT_ID || 'ca-app-pub-9335462100556914/9891448137' }}
           WILD_TEST_ADMOB_DEVICE_ID: ${{ secrets.WILD_TEST_ADMOB_DEVICE_ID }}
+          WILD_TEST_ADMOB_APP_MODE: ${{ inputs.app_test_mode == true && 'true' || 'false' }}
         run: python3 tests/configure_internal_monetization.py
       - name: Restore existing upload key
         env:
