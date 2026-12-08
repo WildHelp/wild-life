@@ -5,7 +5,18 @@ export async function finalizePurchase(
   consume: () => Promise<boolean>,
 ) {
   const { data: balance, error } = await credit();
-  if (error) return { status: 500, body: { error: "Credit operation failed" } };
+  if (error) {
+    // A verified server-side tombstone is terminal. Never consume or re-credit
+    // a revoked receipt; generic failures stay retryable.
+    const e = error as { code?: string; message?: string };
+    if (e?.code === "P0001" && e.message === "Receipt voided") {
+      return { status: 200, body: { success: false, rejected: true, reason: "receipt_voided", retry_required: false } };
+    }
+    return { status: 500, body: { error: "Credit operation failed" } };
+  }
+  if (typeof balance !== "number" || !Number.isSafeInteger(balance) || balance < 0) {
+    return { status: 503, body: { error: "Invalid credit result; retry" } };
+  }
   let consumed = alreadyConsumed;
   if (!consumed) {
     try { consumed = await consume(); } catch { /* recover on retry */ }
