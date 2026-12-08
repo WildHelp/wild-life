@@ -77,6 +77,8 @@ test('paid XP delivery restores exact reserve once and retains journal on change
 });
 
 test('server premium abilities apply actual effects and share existing limits',()=>{
+ const stagedHandler=require('node:child_process').execFileSync('python3',['-c',"import sys;sys.path.insert(0,'tests');from xp550_stage_boot import stage_paid_premium;from pathlib import Path;s=stage_paid_premium(Path('wild-life.html').read_text(encoding='utf-8'));print('\\n'.join(l for l in s.splitlines() if l.startswith(('function effectivePremiumTier550(','function useItem(i)'))))"],{encoding:'utf8'});
+ assert.ok(stagedHandler.includes('effectivePremiumTier550(i)'));
  const names=['shoes','textbook','calculator','notebook','headphones','watch'];
  function setup(i){
   const a={connected:true,accountId:'account-a',busy:false};
