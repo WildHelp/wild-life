@@ -366,7 +366,11 @@ begin
   if saved.paid_xp_sequence is not distinct from (prior.payload->>'paidXpRevision550')::bigint and saved.paid_xp_last is not distinct from p_opening_id and p_revision+1=prior.revision then
    return jsonb_build_object('status','delivered','opening_id',p_opening_id,'revision',prior.revision,'payload',prior.payload);
   end if;
-  return jsonb_build_object('status','recovery_required','opening_id',p_opening_id);
+  -- Never replay an old snapshot on top of a later paid delivery. The
+  -- active owner may explicitly restore the current canonical cloud save.
+  return jsonb_build_object('status','recovery_required','opening_id',p_opening_id,
+    'revision',saved.revision,'payload',saved.payload,
+    'delivered_sequence',(prior.payload->>'paidXpRevision550')::bigint);
  end if;
  if saved.revision is distinct from p_revision or saved.payload is distinct from p_payload then
   return jsonb_build_object('status','save_conflict','opening_id',p_opening_id);
