@@ -51,6 +51,8 @@ Deno.serve(async req=>{
    const target=Number(ticket?.[2]??0);
    const body=typeof message.text==="string"?message.text.trim():"";
    if(ticket && Number.isSafeInteger(target) && target>0 && target!==admin){
+    const active=await rpc("wild_support_active_ticket",{p_ticket_id:Number(ticket[1]),p_chat_id:target});
+    if(!active){await telegram("sendMessage",{chat_id:admin,text:"Звернення закрите або не знайдене."});return new Response("OK");}
     if(!body || body.length>3500){
      await telegram("sendMessage",{chat_id:admin,text:"Надішліть текстову відповідь до 3500 символів."});
      return new Response("OK");
@@ -107,11 +109,34 @@ Deno.serve(async req=>{
      const saved=await rpc("wild_support_finish_notice",{p_ticket_id:ticket.id,p_attempt:attempt,p_sent:true});
      if(saved!==true) throw new Error("Notification receipt not recorded");
     }
-    await telegram("sendMessage",{chat_id:message.chat.id,text:(lang==="uk"?"Звернення зареєстровано. №":"Ticket registered. #")+ticket.id+(lang==="uk"?"\nЦе не підтвердження видалення.":"\nThis does not confirm deletion.")});
+    await telegram("sendMessage",{chat_id:message.chat.id,text:(lang==="uk"?"Звернення зареєстровано. №":"Ticket registered. #")+ticket.id+(lang==="uk"?"\nЦе не підтвердження видалення.\nДля уточнення: /msg "+ticket.id+" текст. Не надсилайте паролі або коди. /tickets — активні звернення.":"\nThis does not confirm deletion.\nTo send details: /msg "+ticket.id+" text. Never send passwords or codes. /tickets — active tickets.")});
     return new Response("OK");
    }
    if(!command) return new Response("OK");
   } else {
+   const text=typeof message.text==="string"?message.text.trim():"";
+   const detail=/^\/msg(?:@WildLegendSupportBot)?\s+(\d+)\s+([\s\S]+)$/i.exec(text);
+   if(detail){
+    const id=Number(detail[1]), body=detail[2].trim();
+    if(!Number.isSafeInteger(id)||id<=0||!body||body.length>3000){
+     await telegram("sendMessage",{chat_id:message.chat.id,text:lang==="uk"?"Некоректне повідомлення. Максимум 3000 символів.":"Invalid message. Maximum 3000 characters."});return new Response("OK");
+    }
+    const active=await rpc("wild_support_active_ticket",{p_ticket_id:id,p_chat_id:message.chat.id});
+    if(!active || !Number.isSafeInteger(admin)||admin<=0){
+     await telegram("sendMessage",{chat_id:message.chat.id,text:lang==="uk"?"Активне звернення не знайдено або підтримка недоступна.":"Active ticket not found or support unavailable."});return new Response("OK");
+    }
+    const category=active.category==="delete"?"Account deletion / Видалення акаунта":"General support / Підтримка";
+    await telegram("sendMessage",{chat_id:admin,text:"WILD SUPPORT\nRequest #"+id+"\n"+category+"\nTelegram chat ID: "+message.chat.id+"\nLanguage: "+active.lang+"\nContact via bot; ownership not verified.",reply_markup:{inline_keyboard:[[{text:"Закрити звернення",callback_data:"close:"+id}]]}});
+    await telegram("sendMessage",{chat_id:admin,text:"Уточнення до #"+id+"\n"+body,link_preview_options:{is_disabled:true}});
+    await telegram("sendMessage",{chat_id:message.chat.id,text:(lang==="uk"?"Уточнення надіслано. №":"Message sent. #")+id});
+    return new Response("OK");
+   }
+   if(/^\/tickets(?:@WildLegendSupportBot)?$/i.test(text)){
+    const tickets=await rpc("wild_support_list_tickets",{p_chat_id:message.chat.id});
+    const lines=Array.isArray(tickets)?tickets.map(t=>"#"+t.id+" — "+(t.category==="delete"?(lang==="uk"?"Видалення":"Deletion"):(lang==="uk"?"Підтримка":"Support"))):[];
+    await telegram("sendMessage",{chat_id:message.chat.id,text:lines.length?lines.join("\n")+"\n\n"+(lang==="uk"?"Для уточнення: /msg НОМЕР текст. Не надсилайте паролі або коди.":"To send details: /msg NUMBER text. Never send passwords or codes."):(lang==="uk"?"Активних звернень немає.":"No active tickets.")});
+    return new Response("OK");
+   }
    command=typeof message.text==="string"?parseCommand(message.text):null;
    if(!command) command="start";
   }
