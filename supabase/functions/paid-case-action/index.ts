@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {internalTesterAllowed} from "../_shared/monetization-test-gate.mjs";
 import { resolveServerCase } from "../_shared/paid-case-candidate.mjs";
 
 const uuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
@@ -12,6 +13,7 @@ Deno.serve(async (req) => {
     const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {auth:{persistSession:false,autoRefreshToken:false}});
     const {data:{user},error:authError}=await db.auth.getUser(auth.slice(7));
     if(authError || !user) return reply({error:"Unauthorized"},401);
+    if(!internalTesterAllowed(Deno.env.get("WILD_MONETIZATION_MODE"),Deno.env.get("WILD_MONETIZATION_TEST_USER_IDS"),user.id))return reply({error:"Internal test account required"},403);
     let body;
     try { body=await req.json(); } catch { return reply({error:"Invalid request"},400); }
     if(!body || typeof body !== "object" || Array.isArray(body)) return reply({error:"Invalid request"},400);
