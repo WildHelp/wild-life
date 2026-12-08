@@ -25,10 +25,16 @@ Deno.serve(async (req) => {
       if(wallet.error || batches.error || openings.error || claims.error) return reply({error:"State unavailable"},503);
       return reply({wallet:wallet.data??{available:0,debt:0},batches:batches.data,openings:openings.data,claims:claims.data,limit:1000});
     }
+    // Only explicit database domain rejections are terminal. Return a structured
+    // result over HTTP 200, never infer terminal status from a transport failure.
+    const rejected = (error: {code?:string,message?:string}, messages:string[]) =>
+      error.code==="P0001" && messages.includes(error.message??"")
+        ? reply({rejected:true,reason:error.message})
+        : reply({error:"Operation status uncertain; retry the same ID"},503);
     if(body.action === "buy") {
       if(!uuid(body.operation_id) || !["premium","equipment"].includes(body.kind) || ![1,5,10].includes(body.quantity)) return reply({error:"Invalid case selection"},400);
       const {data,error}=await db.rpc("wild_buy_paid_case_batch",{p_user_id:user.id,p_operation_id:body.operation_id,p_kind:body.kind,p_quantity:body.quantity});
-      return error?reply({error:"Purchase rejected or unavailable"},409):reply({result:data});
+      return error?rejected(error,["Insufficient paid balance","Invalid case selection","Operation conflict"]):reply({result:data});
     }
     if(body.action === "open") {
       if(!uuid(body.operation_id)||!uuid(body.batch_id)) return reply({error:"Invalid opening"},400);
@@ -37,12 +43,12 @@ Deno.serve(async (req) => {
       if(!batch) return reply({error:"Case unavailable"},404);
       const outcome={kind:batch.kind,reward:resolveServerCase(batch.kind)};
       const {data,error}=await db.rpc("wild_open_paid_case",{p_user_id:user.id,p_opening_id:body.operation_id,p_batch_id:body.batch_id,p_outcome:outcome});
-      return error?reply({error:"Opening rejected or unavailable"},409):reply({result:data});
+      return error?rejected(error,["Case unavailable","Opening conflict"]):reply({result:data});
     }
     if(body.action === "claim") {
       if(!uuid(body.opening_id)) return reply({error:"Invalid claim"},400);
       const {data,error}=await db.rpc("wild_claim_paid_case",{p_user_id:user.id,p_opening_id:body.opening_id});
-      return error?reply({error:"Claim rejected or unavailable"},409):reply({result:data});
+      return error?rejected(error,["Opening unavailable"]):reply({result:data});
     }
     return reply({error:"Unknown action"},400);
   } catch { return reply({error:"Service unavailable"},503); }
