@@ -93,7 +93,7 @@
     try{
       const copy=readInsurance();
       if(!copy||copy.raw!==p.insurance||localStorage.getItem(SAVE_KEY)!==p.raw||JSON.stringify(s)!==p.live)throw new Error('changed');
-      if(copy.previous===p.raw||!paidXpCanRestore(copy.previous,state().accountId))throw new Error('Unsafe rollback');
+      if(copy.previous===p.raw||!paidXpCanRestore(copy.previous,state().accountId,true))throw new Error('Unsafe rollback');
       const before=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:p.raw});
       localStorage.setItem(UNDO_KEY,before);
       if(localStorage.getItem(UNDO_KEY)!==before)throw new Error('backup');
@@ -162,7 +162,8 @@
     const dialog=document.getElementById('wlAccountDialog'), a=state();
     if(!request||!dialog||!dialog.open||a.busy||!a.connected||a.email!==request.email||
        revision!==request.revision||a.cloudRevision!==revision) return;
-    if(rewardPending()||paidXpBlocked()){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
+    const recovery=paidXpRecovery(a);
+    if(rewardPending()||(paidXpBlocked()&&!recovery)){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
     let wrote=false;
     const previousSave=save;
     try {
@@ -174,6 +175,10 @@
       if(localStorage.getItem(RECOVERY_KEY)!==insurance) throw new Error('insurance');
       localStorage.setItem(SAVE_KEY,raw);wrote=true;
       if(localStorage.getItem(SAVE_KEY)!==raw) throw new Error('write');
+      if(recovery){
+        localStorage.removeItem(paidXpKey(recovery.owner));
+        if(localStorage.getItem(paidXpKey(recovery.owner))!==null)throw new Error('XP recovery journal');
+      }
       // Stop pending game callbacks from writing the old in-memory state before reload.
       save=function(){};
       window.location.reload();
@@ -181,6 +186,7 @@
       save=previousSave;
       if(wrote){
         try {
+          if(recovery)paidXpJournal(recovery);
           if(request.previous===null)localStorage.removeItem(SAVE_KEY);
           else localStorage.setItem(SAVE_KEY,request.previous);
           if(localStorage.getItem(SAVE_KEY)!==request.previous)throw new Error();
@@ -210,7 +216,7 @@
         const p=pendingBackup,a=state();
         cancelBackup();
         if(!p||a.busy)return;
-        if(rewardPending()||paidXpBlocked()){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
+        if(rewardPending()||(paidXpBlocked()&&!(p.restore&&paidXpRecovery(a)))){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
         if(p.undo){rollbackLocal(p,dialog);return;}
         if(p.reward){
           try {
@@ -484,6 +490,31 @@
       return !!(a.accountId&&paidXpPending(a.accountId));
     }catch(_){return true;}
   }
+  function paidXpBlocked(){return paidXpInProgress();}
+  function paidXpRecovery(a=state()){
+    try{
+      const p=paidXpPending(a.accountId);
+      return p?.recovery===true?p:null;
+    }catch(_){return null;}
+  }
+  // Reject older paid XP lineage even for local insurance/undo restores.
+  // A server-confirmed recovery may restore the current cloud copy only.
+  function paidXpCanRestore(raw,owner,localRollback=false){
+    try{
+      const next=JSON.parse(raw||'null');
+      const current=typeof s==='undefined'?null:s;
+      if(next?.paidXpPending550)return false;
+      const recovery=localRollback?null:paidXpRecovery({accountId:owner});
+      const floor=recovery?paidXpExpected(recovery):current;
+      if(!floor?.paidXpRevision550)return !recovery;
+      if(!localRollback&&!recovery&&floor.paidXpOwner550!==owner){
+        return !next?.paidXpRevision550||next.paidXpOwner550===owner;
+      }
+      return !!next&&next.paidXpOwner550===floor.paidXpOwner550&&paidInt(next.paidXpRevision550)&&
+        next.paidXpRevision550>=floor.paidXpRevision550&&paidUuid(next.paidXpLast550)&&
+        (next.paidXpRevision550!==floor.paidXpRevision550||next.paidXpLast550===floor.paidXpLast550);
+    }catch(_){return false;}
+  }
   function samePaidSave(a,b){
     if(a===b)return true;
     if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
@@ -619,6 +650,7 @@
       if(!paidAvailable(a))return;
       if(paidXpPending(a.accountId)){
         add('Повторити отримання XP',()=>requestPaidXp());
+        if(paidXpRecovery(a))add('Перевірити хмарну копію для відновлення',()=>bridge.previewCloudSave(),typeof bridge.previewCloudSave!=='function');
       }else if(paidPending(a.accountId)){
         add('Повторити незавершену операцію',()=>dispatchPaid());
       }else if(paidSnapshot){
@@ -760,7 +792,11 @@
     document.querySelectorAll('[data-wl-backup]').forEach(el=>{el.hidden=!a.connected||typeof bridge.backupLocalGame!=='function';el.disabled=!!a.busy||!a.cloudAvailable;});
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):(a.connected?'● Акаунт ›':'Акаунт ›');el.classList.toggle('wlConnected551',!!a.connected);el.onclick=open;});
-    if(rewardPending()||paidXpBlocked())document.querySelectorAll('[data-wl-undo],[data-wl-restore],[data-wl-backup],[data-wl-prepare],[data-wl-confirm]').forEach(el=>el.disabled=true);
+    if(rewardPending()||paidXpBlocked()){
+      const recovery=!rewardPending()&&paidXpRecovery(a);
+      const selector=recovery?'[data-wl-undo],[data-wl-backup],[data-wl-reward-transfer]':'[data-wl-undo],[data-wl-restore],[data-wl-backup],[data-wl-prepare],[data-wl-confirm],[data-wl-reward-transfer]';
+      document.querySelectorAll(selector).forEach(el=>el.disabled=true);
+    }
     tryAutomaticReward(a);
     // Refresh once on sign-in and periodically, without recursively requesting
     // state from the native busy/idle notification.
