@@ -182,6 +182,40 @@ do $$ begin
  if dblink_error_message('paid_b') not like '%insufficient paid balance%' then raise exception 'second debit not rejected'; end if;
  if (select available from paid_fixture.wallet)<>20 or (select count(*) from paid_fixture.spend)<>1 then raise exception 'concurrent double spend'; end if;
 end $$;
+
+-- Fresh connections after the expected remote error.
+select dblink_disconnect('paid_a');
+select dblink_disconnect('paid_b');
+select dblink_connect('paid_a','host=127.0.0.1 port=5432 dbname=postgres user=postgres password=test');
+select dblink_connect('paid_b','host=127.0.0.1 port=5432 dbname=postgres user=postgres password=test');
+-- Concurrent receipt retry must credit once.
+select dblink_exec('paid_a','begin');
+select * from dblink('paid_a',$q$select paid_fixture.credit('00000000-0000-0000-0000-000000000001','race-credit',250)::text$q$) as t(result text);
+select dblink_send_query('paid_b',$q$select paid_fixture.credit('00000000-0000-0000-0000-000000000001','race-credit',250)::text$q$);
+select dblink_exec('paid_a','commit');
+select * from dblink_get_result('paid_b') as t(result text);
+select * from dblink_get_result('paid_b') as t(result text);
+do $$ begin if (select available from paid_fixture.wallet)<>270 then raise exception 'duplicate credit race'; end if; end $$;
+-- Concurrent identical operation must return the same stored outcome.
+select dblink_exec('paid_a','begin');
+select * from dblink('paid_a',$q$select paid_fixture.debit('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003',100,'{"result":"retry"}')$q$) as t(effect jsonb);
+select dblink_send_query('paid_b',$q$select paid_fixture.debit('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003',100,'{"result":"retry"}')$q$);
+select dblink_exec('paid_a','commit');
+do $$ declare e jsonb; begin
+ select effect into strict e from dblink_get_result('paid_b') as t(effect jsonb);
+ if e is distinct from '{"result":"retry"}'::jsonb then raise exception 'unstable concurrent outcome'; end if;
+ if (select available from paid_fixture.wallet)<>170 or (select count(*) from paid_fixture.spend)<>2 then raise exception 'duplicate debit race'; end if;
+end $$;
+select * from dblink_get_result('paid_b') as t(effect jsonb);
+-- Refund replay with overlapping transactions must record the deficit once.
+select dblink_exec('paid_a','begin');
+select * from dblink('paid_a',$q$select paid_fixture.refund('race-credit')::text$q$) as t(result text);
+select dblink_send_query('paid_b',$q$select paid_fixture.refund('race-credit')::text$q$);
+select dblink_exec('paid_a','commit');
+select * from dblink_get_result('paid_b') as t(result text);
+select * from dblink_get_result('paid_b') as t(result text);
+do $$ begin if not exists(select 1 from paid_fixture.wallet where available=0 and debt=80) then raise exception 'refund race'; end if; end $$;
+\echo Paid ledger concurrent retries and refund fixture passed
 select dblink_disconnect('paid_a');
 select dblink_disconnect('paid_b');
 drop schema paid_fixture cascade;
