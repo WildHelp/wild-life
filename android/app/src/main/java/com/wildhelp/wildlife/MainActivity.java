@@ -159,7 +159,61 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
     }
 
+    private WildRewardedAds rewardedAds;
+    private boolean adEligible(String owner){return auth!=null&&game!=null&&trustedGameUrl(game.getUrl())&&!isFinishing()&&!isDestroyed()&&auth.matchesPlayReceiptOwner(owner);}
+    private static boolean validAdPlacement(String placement,String item){
+        if(item==null)return false;
+        if("coins".equals(placement)||"golden".equals(placement))return item.isEmpty();
+        return "temporary".equals(placement)&&java.util.Arrays.asList("shoes","textbook","calculator","notebook","headphones","watch").contains(item);
+    }
+    private void adResponse(String owner,String function,String raw){
+        if(!adEligible(owner))return;
+        game.evaluateJavascript("if(typeof window."+function+"==='function')window."+function+"("+org.json.JSONObject.quote(raw)+");",null);
+    }
+    private void adEvent(String owner,String status){
+        if(game==null||!trustedGameUrl(game.getUrl()))return;
+        game.evaluateJavascript("if(typeof window.wildAdEvent550==='function')window.wildAdEvent550("+org.json.JSONObject.quote(owner)+","+org.json.JSONObject.quote(status)+");",null);
+    }
     public class AccountBridge {
+        @JavascriptInterface public boolean rewardedAdsAvailable(){return rewardedAds!=null&&rewardedAds.available();}
+        @JavascriptInterface public boolean adPrivacyRequired(){return rewardedAds!=null&&rewardedAds.privacyRequired();}
+        @JavascriptInterface public void openAdPrivacy(){runOnUiThread(()->{if(rewardedAdsAvailable()&&game!=null&&trustedGameUrl(game.getUrl()))rewardedAds.privacy(v->adEvent("privacy",v));});}
+        @JavascriptInterface public void requestAdState(String owner){
+            runOnUiThread(()->{
+                if(!rewardedAdsAvailable()||!adEligible(owner))return;
+                try{auth.requestAdAction(owner,new org.json.JSONObject().put("action","state"),raw->adResponse(owner,"wildReceiveAdState550",raw));}catch(Exception ignored){}
+            });
+        }
+        @JavascriptInterface public void watchAd(String owner,String placement,String item){
+            runOnUiThread(()->{
+                if(!rewardedAdsAvailable()||!adEligible(owner))return;
+                if(!validAdPlacement(placement,item))return;
+                rewardedAds.watch(()->adEligible(owner),callback->{
+                    try{
+                        org.json.JSONObject payload=new org.json.JSONObject().put("action","issue").put("placement",placement).put("item",item);
+                        auth.requestAdAction(owner,payload,raw->{
+                            String attempt=null;
+                            try{org.json.JSONObject response=new org.json.JSONObject(raw);
+                                if(owner.equals(response.optString("accountId"))&&"issued".equals(response.optString("status")))attempt=response.optString("attempt_id",null);
+                            }catch(Exception ignored){}
+                            callback.accept(attempt);
+                        });
+                    }catch(Exception ignored){callback.accept(null);}
+                },status->adEvent(owner,status));
+            });
+        }
+        @JavascriptInterface public void requestAdDelivery(String owner,String attempt,long revision,String localRaw){
+            runOnUiThread(()->{
+                if(!rewardedAdsAvailable()||!adEligible(owner)||attempt==null||
+                    !attempt.matches("(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")||
+                    revision<1||revision>9007199254740991L||localRaw==null||localRaw.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>262144)return;
+                try{
+                    org.json.JSONObject payload=new org.json.JSONObject().put("action","deliver").put("attempt_id",attempt)
+                        .put("revision",revision).put("payload",new org.json.JSONObject(localRaw));
+                    auth.requestAdAction(owner,payload,raw->adResponse(owner,"wildReceiveAdDelivery550",raw));
+                }catch(Exception ignored){}
+            });
+        }
         @JavascriptInterface public boolean paidCaseAvailable() {
             return auth != null && auth.paidCaseAvailable();
         }
@@ -451,6 +505,8 @@ public class MainActivity extends Activity implements SensorEventListener {
             if (billingCatalog != null) billingCatalog.setReceiptReceiver((owner, product, token) -> {
                 if (auth != null) auth.dispatchPlayReceipt(owner, product, token);
             });
+            rewardedAds=new WildRewardedAds(this);
+            if(rewardedAds.available())rewardedAds.start();
             game.addJavascriptInterface(new AccountBridge(), "WildAccount");
         }
         setContentView(root);
@@ -467,6 +523,7 @@ public class MainActivity extends Activity implements SensorEventListener {
             registered = false;
         }
         if (billingCatalog != null) { billingCatalog.close(); billingCatalog = null; }
+        if (rewardedAds != null) { rewardedAds.close(); rewardedAds=null; }
         if (auth != null) auth.close();
         meganSpeechReady = false;
         stopMeganSpeech();
