@@ -132,6 +132,7 @@ returns jsonb language sql stable security invoker set search_path='' as $state$
  select jsonb_build_object('day',(now() at time zone 'UTC')::date,'counts',
   coalesce((select jsonb_object_agg(case when placement='temporary' then item else placement end,n)
   from (select placement,item,count(*) n from public.wild_ad_attempts where user_id=p_user_id and reward_day=(now() at time zone 'UTC')::date and completed_at is not null group by placement,item) c),'{}'::jsonb),
+  'rewards',coalesce((select jsonb_agg(jsonb_build_object('id',id,'effect',effect) order by completed_at,id) from (select a.id,a.effect,a.completed_at from public.wild_ad_attempts a left join public.wild_ad_deliveries d on d.attempt_id=a.id where a.user_id=p_user_id and a.completed_at is not null and a.effect->>'kind'<>'golden_progress' and d.attempt_id is null order by a.completed_at,a.id limit 100) r),'[]'::jsonb),
   'pending', (select jsonb_build_object('placement',placement,'item',item,'expires_at',expires_at) from public.wild_ad_attempts where user_id=p_user_id and completed_at is null and expires_at>now() order by issued_at desc limit 1));
 $state$;
 revoke all on function public.wild_ad_issue(uuid,text,text),public.wild_ad_complete(uuid,text,timestamptz),public.wild_ad_state(uuid) from public,anon,authenticated;
