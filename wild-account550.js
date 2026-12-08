@@ -87,13 +87,13 @@
     }catch(_){return null;}
   }
   function rollbackLocal(p,dialog){
-    if(rewardPending()||paidXpBlocked()){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
+    if(rewardPending()||paidXpBlocked()||adRewardBlocked()){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
     let wrote=false;
     const previousSave=save;
     try{
       const copy=readInsurance();
       if(!copy||copy.raw!==p.insurance||localStorage.getItem(SAVE_KEY)!==p.raw||JSON.stringify(s)!==p.live)throw new Error('changed');
-      if(copy.previous===p.raw||!paidXpCanRestore(copy.previous,state().accountId,true))throw new Error('Unsafe rollback');
+      if(copy.previous===p.raw||!paidXpCanRestore(copy.previous,state().accountId,true)||!adRewardCanRestore(copy.previous,state().accountId,true))throw new Error('Unsafe rollback');
       const before=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:p.raw});
       localStorage.setItem(UNDO_KEY,before);
       if(localStorage.getItem(UNDO_KEY)!==before)throw new Error('backup');
@@ -162,13 +162,13 @@
     const dialog=document.getElementById('wlAccountDialog'), a=state();
     if(!request||!dialog||!dialog.open||a.busy||!a.connected||a.email!==request.email||
        revision!==request.revision||a.cloudRevision!==revision) return;
-    const recovery=paidXpRecovery(a);
-    if(rewardPending()||(paidXpBlocked()&&!recovery)){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
+    const recovery=paidXpRecovery(a),adRecovery=adRewardRecovery(a);
+    if(rewardPending()||(paidXpBlocked()&&!recovery)||(adRewardBlocked(a)&&!adRecovery)){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
     let wrote=false;
     const previousSave=save;
     try {
       validRestore(raw,request.level);
-      if(!paidXpCanRestore(raw,a.accountId))throw new Error('Unsafe XP restore');
+      if(!paidXpCanRestore(raw,a.accountId)||!adRewardCanRestore(raw,a.accountId))throw new Error('Unsafe reward restore');
       if(localStorage.getItem(SAVE_KEY)!==request.previous||JSON.stringify(s)!==request.live) throw new Error('local changed');
       const insurance=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:request.previous});
       localStorage.setItem(RECOVERY_KEY,insurance);
@@ -179,6 +179,7 @@
         localStorage.removeItem(paidXpKey(recovery.owner));
         if(localStorage.getItem(paidXpKey(recovery.owner))!==null)throw new Error('XP recovery journal');
       }
+      if(adRecovery){localStorage.removeItem(adKey(adRecovery.owner));if(localStorage.getItem(adKey(adRecovery.owner))!==null)throw new Error('Ad recovery journal');}
       // Stop pending game callbacks from writing the old in-memory state before reload.
       save=function(){};
       window.location.reload();
@@ -187,6 +188,7 @@
       if(wrote){
         try {
           if(recovery)paidXpJournal(recovery);
+          if(adRecovery)adJournal(adRecovery);
           if(request.previous===null)localStorage.removeItem(SAVE_KEY);
           else localStorage.setItem(SAVE_KEY,request.previous);
           if(localStorage.getItem(SAVE_KEY)!==request.previous)throw new Error();
@@ -216,7 +218,7 @@
         const p=pendingBackup,a=state();
         cancelBackup();
         if(!p||a.busy)return;
-        if(rewardPending()||(paidXpBlocked()&&!(p.restore&&paidXpRecovery(a)))){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
+        if(rewardPending()||(paidXpBlocked()&&!(p.restore&&paidXpRecovery(a)))||(adRewardBlocked(a)&&!(p.restore&&adRewardRecovery(a)))){restoreMessage(dialog,'Спочатку завершіть отримання незавершеної нагороди.');return;}
         if(p.undo){rollbackLocal(p,dialog);return;}
         if(p.reward){
           try {
@@ -345,7 +347,7 @@
     try{return !!window.WildRewardJournal.read(localStorage);}catch(_){return true;}
   }
   function tryAutomaticReward(a){
-    if(!autoEnabled()||!a.connected||a.busy||!a.accountId||autoInFlight||Date.now()<autoRetryAt||paidXpBlocked())return;
+    if(!autoEnabled()||!a.connected||a.busy||!a.accountId||autoInFlight||Date.now()<autoRetryAt||paidXpBlocked()||adRewardBlocked(a))return;
     try{
       const journal=window.WildRewardJournal;
       let p=journal.read(localStorage);
@@ -563,7 +565,7 @@
     try{
       let p=paidXpPending(a.accountId);
       if(!p){
-        if(!opening||paidPending(a.accountId)||rewardPending()||paidXpInProgress(a)||!a.cloudAvailable||!paidInt(a.cloudRevision)||a.cloudRevision<1)return;
+        if(!opening||paidPending(a.accountId)||rewardPending()||paidXpInProgress(a)||adRewardBlocked(a)||!a.cloudAvailable||!paidInt(a.cloudRevision)||a.cloudRevision<1)return;
         const reward=paidSnapshot?.accountId===a.accountId&&paidSnapshot.xpRewards.find(x=>x.id===opening);
         const raw=localStorage.getItem(SAVE_KEY);
         if(!reward||!raw||JSON.stringify(s)!==raw||s.hero==null)return;
@@ -792,10 +794,211 @@
       bridge.requestPaidCaseState(owner);
     },0);
   }
+  // Rewarded ads: server owns attempts and grants; the native earned callback
+  // never credits local coins or inventory. A durable journal survives retries.
+  const adItems=['shoes','textbook','calculator','notebook','headphones','watch'];
+  const adNames=['Кросівки','Підручник','Калькулятор','Блокнот','Навушники','Годинник'];
+  const adFields=['adRewardRevision550','adRewardOwner550','adRewardLast550'];
+  const adKey=owner=>'wild.ad.pending.v1.'+owner;
+  let adSnapshot=null,adMessage='',adWatching=false;
+  function adAvailable(a){try{return !!a.connected&&!!a.accountId&&bridge.rewardedAdsAvailable()===true&&typeof bridge.requestAdState==='function';}catch(_){return false;}}
+  function adValidEffect(e){
+    return !!e&&((e.kind==='free_coins'&&e.coins===10)||(e.kind==='golden_case'&&e.quantity===1)||(e.kind==='temporary_item'&&adItems.includes(e.item)&&e.tier===1&&e.quantity===1));
+  }
+  function adPending(owner){
+    if(!owner)return null;
+    const raw=localStorage.getItem(adKey(owner));if(raw===null)return null;
+    const p=JSON.parse(raw);
+    if(!p||p.owner!==owner||!paidUuid(p.id)||!paidInt(p.revision)||p.revision<1||typeof p.raw!=='string'||!adValidEffect(p.effect))throw new Error('Invalid ad journal');
+    return p;
+  }
+  function adRewardBlocked(a=state()){
+    try{
+      if(typeof s!=='undefined'&&s?.adRewardPending550)return true;
+      return adAvailable(a)&&!!adPending(a.accountId);
+    }catch(_){return true;}
+  }
+  function adRewardRecovery(a=state()){
+    try{const p=adPending(a.accountId);return p?.recovery===true?p:null;}catch(_){return null;}
+  }
+  function adSequence(data,owner){
+    const present=adFields.some(k=>Object.hasOwn(data,k));
+    if(!present)return 0;
+    if(!paidInt(data.adRewardRevision550)||data.adRewardRevision550<1||data.adRewardOwner550!==owner||!paidUuid(data.adRewardLast550))throw new Error('Invalid ad lineage');
+    return data.adRewardRevision550;
+  }
+  function adApply(data,e){
+    const next=JSON.parse(JSON.stringify(data));
+    if(!adValidEffect(e))throw new Error('Invalid reward');
+    if(e.kind==='free_coins'){
+      if(!paidInt(next.coins)||!paidInt(next.coins+10))throw new Error('Invalid coins');
+      next.coins+=10;
+    }else if(e.kind==='golden_case'){
+      if(!paidInt(next.cases)||!paidInt(next.cases+1))throw new Error('Invalid cases');
+      next.cases++;
+    }else{
+      const i=adItems.indexOf(e.item);
+      if(!Array.isArray(next.temp510)||next.temp510.length!==6||!Array.isArray(next.temp510[i])||!paidInt(next.temp510[i][1])||!paidInt(next.temp510[i][1]+1))throw new Error('Invalid inventory');
+      next.temp510[i][1]++;
+    }
+    return next;
+  }
+  function adExpected(p){
+    const before=JSON.parse(p.raw);if(before.adRewardPending550)throw new Error('Pending reward');
+    return {...adApply(before,p.effect),adRewardRevision550:adSequence(before,p.owner)+1,adRewardOwner550:p.owner,adRewardLast550:p.id};
+  }
+  function adRewardCanRestore(raw,owner,localRollback=false){
+    try{
+      const next=JSON.parse(raw||'null');if(next?.adRewardPending550)return false;
+      const p=localRollback?null:adRewardRecovery({accountId:owner});
+      const floor=p?adExpected(p):(typeof s==='undefined'?null:s);
+      if(!floor?.adRewardRevision550)return !p&&(!next?.adRewardRevision550||adSequence(next,owner)>0);
+      if(!localRollback&&!p&&floor.adRewardOwner550!==owner)return !next?.adRewardRevision550||adSequence(next,owner)>0;
+      return !!next&&adSequence(next,floor.adRewardOwner550)>=floor.adRewardRevision550&&
+        (next.adRewardRevision550!==floor.adRewardRevision550||next.adRewardLast550===floor.adRewardLast550);
+    }catch(_){return false;}
+  }
+  function adMarker(p){return {owner:p.owner,id:p.id,revision:p.revision};}
+  function adLive(){const raw=localStorage.getItem(SAVE_KEY);if(!raw||JSON.stringify(s)!==raw)throw new Error('Local save changed');return JSON.parse(raw);}
+  function adWrite(next){
+    const raw=JSON.stringify(next);localStorage.setItem(SAVE_KEY,raw);
+    if(localStorage.getItem(SAVE_KEY)!==raw)throw new Error('Save failed');
+    for(const k of ['coins','cases','temp510',...adFields,'adRewardPending550']){
+      if(Object.hasOwn(next,k))s[k]=next[k];else delete s[k];
+    }
+  }
+  function adJournal(p){const raw=JSON.stringify(p);localStorage.setItem(adKey(p.owner),raw);if(localStorage.getItem(adKey(p.owner))!==raw)throw new Error('Journal failed');}
+  function adRequestDelivery(id){
+    const a=state();if(!adAvailable(a)||a.busy||typeof bridge.requestAdDelivery!=='function')return;
+    try{
+      let p=adPending(a.accountId);
+      if(!p){
+        if(!id||adRewardBlocked(a)||paidXpBlocked()||rewardPending()||!a.cloudAvailable||!paidInt(a.cloudRevision)||a.cloudRevision<1)return;
+        const reward=adSnapshot?.accountId===a.accountId&&adSnapshot.rewards.find(x=>x.id===id);
+        const raw=localStorage.getItem(SAVE_KEY);
+        if(!reward||!raw||JSON.stringify(s)!==raw||s.hero==null)return;
+        validRestore(raw,s.level);p={owner:a.accountId,id,revision:a.cloudRevision,effect:reward.effect,raw};
+        adExpected(p);adJournal(p);
+      }else if(id||p.recovery)return;
+      const live=adLive(),before=JSON.parse(p.raw);
+      if(!live.adRewardPending550&&samePaidSave(live,before))adWrite({...live,adRewardPending550:adMarker(p)});
+      else if(live.adRewardPending550&&!samePaidSave(live.adRewardPending550,adMarker(p)))throw new Error('Different reward pending');
+      bridge.requestAdDelivery(p.owner,p.id,p.revision,p.raw);
+    }catch(_){adMessage='Нагорода очікує безпечного отримання.';}
+    projectAds();
+  }
+  window.wildReceiveAdDelivery550=function(raw){
+    const a=state();if(!adAvailable(a))return;
+    try{
+      const v=JSON.parse(raw),p=adPending(a.accountId),r=v.result;
+      if(!p||v.accountId!==p.owner||r?.attempt_id!==p.id)return;
+      const current=adLive(),before=JSON.parse(p.raw);
+      if(r.status==='save_conflict'){
+        if(current.adRewardPending550&&!samePaidSave(current.adRewardPending550,adMarker(p)))throw new Error('Wrong pending reward');
+        delete current.adRewardPending550;adWrite(current);localStorage.removeItem(adKey(p.owner));
+        adMessage='Збережіть актуальний прогрес у хмару та повторіть отримання.';
+      }else if(r.status==='delivered'){
+        const expected=adExpected(p);
+        if(r.revision!==p.revision+1||!samePaidSave(expected,r.payload))throw new Error('Unexpected reward');
+        validRestore(JSON.stringify(r.payload),expected.level);
+        if(!current.adRewardPending550&&adFields.every(k=>current[k]===expected[k])){
+          localStorage.removeItem(adKey(p.owner));
+        }else{
+          if(!samePaidSave(current.adRewardPending550,adMarker(p))&&!samePaidSave(current,before))throw new Error('Missing ad lineage');
+          if(!adFields.every(k=>current[k]===before[k]))throw new Error('Ad lineage changed');
+          const next=adApply(current,p.effect);for(const k of adFields)next[k]=expected[k];delete next.adRewardPending550;
+          adWrite(next);localStorage.removeItem(adKey(p.owner));
+        }
+        adMessage='Нагороду отримано!';adSnapshot=null;
+        if(typeof render==='function')render();
+      }else if(r.status==='recovery_required'){
+        adJournal({...p,recovery:true});adMessage='Нагороду зараховано у хмарі. Відновіть актуальну копію через Акаунт.';
+      }else adMessage='Нагорода очікує підтвердження.';
+    }catch(_){adMessage='Нагорода очікує безпечного відновлення; прогрес не перезаписано.';}
+    projectAds();
+  };
+  function adRefresh(){
+    const a=state();if(adAvailable(a)&&!a.busy)bridge.requestAdState(a.accountId);
+  }
+  window.wildReceiveAdState550=function(raw){
+    const a=state();
+    try{
+      const v=JSON.parse(raw);
+      if(!adAvailable(a)||v.accountId!==a.accountId||typeof v.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v.day)||!v.counts||typeof v.counts!=='object'||Array.isArray(v.counts)||!Array.isArray(v.rewards)||v.rewards.length>100)throw new Error('Invalid state');
+      for(const [key,n] of Object.entries(v.counts))if(!['coins','golden',...adItems].includes(key)||!paidInt(n)||n>(key==='golden'?3:5))throw new Error('Invalid counter');
+      const ids=new Set();
+      for(const x of v.rewards){if(!x||!paidUuid(x.id)||ids.has(x.id)||!adValidEffect(x.effect))throw new Error('Invalid entitlement');ids.add(x.id);}
+      adSnapshot={accountId:a.accountId,day:v.day,counts:v.counts,rewards:v.rewards,pending:v.pending};
+    }catch(_){adSnapshot=null;}
+    projectAds();
+  };
+  window.wildAdEvent550=function(owner,status){
+    const a=state();if(owner!=='privacy'&&owner!==a.accountId)return;
+    adWatching=status==='loading'||status==='awaiting_verification';
+    adMessage=({loading:'Завантаження реклами…',awaiting_verification:'Перегляд завершено. Очікуємо підтвердження Google.',dismissed:'Перевіряємо нагороду. Якщо її ще немає — оновіть статус.',no_fill:'Реклама зараз недоступна.',unavailable:'Не вдалося показати рекламу.',privacy_updated:'Налаштування приватності оновлено.'})[status]||'';
+    if(status==='dismissed'||status==='awaiting_verification')setTimeout(adRefresh,1200);
+    projectAds();
+  };
+  function projectAds(){
+    if(typeof document==='undefined')return;
+    const a=state(),dialog=document.getElementById('wlAdsDialog');
+    if(!adAvailable(a)||adSnapshot?.accountId!==a.accountId)adSnapshot=null;
+    if(!dialog)return;
+    const panel=dialog.querySelector('[data-wl-ad-content]');if(!panel)return;
+    panel.replaceChildren();
+    const line=t=>{const p=document.createElement('p');p.textContent=t;panel.append(p);};
+    const button=(t,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.disabled=!!disabled;b.onclick=fn;panel.append(b);};
+    line(adMessage||'Реклама добровільна. Нагороду видає сервер після підтвердження Google.');
+    if(!adAvailable(a)){line('Увійдіть через Google або продовжуйте гру без реклами.');return;}
+    button('Оновити статус',adRefresh,a.busy||adWatching);
+    let p;try{p=adPending(a.accountId);}catch(_){line('Журнал нагород потребує відновлення.');return;}
+    if(p){
+      if(p.recovery)button('Відкрити акаунт для відновлення',()=>{dialog.close();open();});
+      else button('Повторити отримання нагороди',()=>adRequestDelivery(),a.busy);
+      return;
+    }
+    if(!adSnapshot){line('Очікуємо серверні ліміти.');return;}
+    const counts=adSnapshot.counts,blocked=a.busy||adWatching||!!adSnapshot.pending||adRewardBlocked(a)||paidXpBlocked()||rewardPending();
+    const watch=(placement,item)=>{const current=state();if(!adAvailable(current)||current.busy||adWatching)return;adWatching=true;projectAds();bridge.watchAd(current.accountId,placement,item);};
+    line('Ліміти оновлюються о 00:00 UTC.');
+    if(adSnapshot.pending)line('Попередній перегляд очікує підтвердження.');
+    button('🪙 +10 монет · '+(counts.coins||0)+'/5',()=>watch('coins',''),blocked||(counts.coins||0)>=5);
+    button('🎁 Золотий кейс · '+(counts.golden||0)+'/3 переглядів',()=>watch('golden',''),blocked||(counts.golden||0)>=3);
+    for(let i=0;i<adItems.length;i++)button(adNames[i]+' · '+(counts[adItems[i]]||0)+'/5',()=>watch('temporary',adItems[i]),blocked||(counts[adItems[i]]||0)>=5);
+    for(const x of adSnapshot.rewards){
+      const label=x.effect.kind==='free_coins'?'10 монет':x.effect.kind==='golden_case'?'золотий кейс':adNames[adItems.indexOf(x.effect.item)];
+      button('Отримати: '+label,()=>adRequestDelivery(x.id),a.busy||paidXpBlocked()||rewardPending()||!a.cloudAvailable||!a.cloudRevision);
+    }
+    if(adSnapshot.rewards.length&&!a.cloudRevision)line('Для перенесення нагороди створіть хмарну копію в меню Акаунт.');
+  }
+  function openAds(){
+    let d=document.getElementById('wlAdsDialog');
+    if(!d){d=document.createElement('dialog');d.id='wlAdsDialog';d.innerHTML='<h2>Безкоштовні нагороди</h2><div data-wl-ad-content></div><button type="button" data-wl-ad-close>Закрити</button>';d.querySelector('[data-wl-ad-close]').onclick=()=>d.close();document.body.append(d);}
+    if(!d.open)d.showModal();projectAds();adRefresh();
+  }
+  function projectAdEntry(){
+    try{
+      if(bridge.rewardedAdsAvailable()!==true)return;
+      const account=document.getElementById('wlAccountDialog');
+      const target=account?.querySelector('.wlAccountActions');
+      const a=state();
+      if(target&&!target.querySelector('[data-wl-ad-open]')){
+        const b=document.createElement('button');b.type='button';b.dataset.wlAdOpen='';b.textContent='🎁 Безкоштовні нагороди';b.onclick=()=>{account.close();openAds();};target.append(b);
+      }
+      if(target&&bridge.adPrivacyRequired()&&!target.querySelector('[data-wl-ad-privacy]')){
+        const b=document.createElement('button');b.type='button';b.dataset.wlAdPrivacy='';b.textContent='Приватність реклами';b.onclick=()=>bridge.openAdPrivacy();target.append(b);
+      }
+      const app=document.getElementById('app');
+      if(app&&typeof page!=='undefined'&&['shop','cases','inventory'].includes(page)&&!app.querySelector('[data-wl-ad-open]')){
+        const b=document.createElement('button');b.type='button';b.dataset.wlAdOpen='';b.className='g54';b.textContent='🎁 Нагороди за рекламу';b.onclick=openAds;app.querySelector('section')?.append(b);
+      }
+    }catch(_){}
+  }
   function refresh() {
     const a=state();
     refreshPaidSnapshot(a);
     projectPaid(a);
+    projectAdEntry();projectAds();
     if(autoInFlight&&!a.busy&&a.message)scheduleAutomaticRetry();
     const status=a.busy?'З’єднання…':a.connected?'Google підключено':'Гостьовий режим';
     document.querySelectorAll('[data-wl-status]').forEach(el=>el.textContent=status);
@@ -812,7 +1015,7 @@
     document.querySelectorAll('[data-wl-backup]').forEach(el=>{el.hidden=!a.connected||typeof bridge.backupLocalGame!=='function';el.disabled=!!a.busy||!a.cloudAvailable;});
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):(a.connected?'● Акаунт ›':'Акаунт ›');el.classList.toggle('wlConnected551',!!a.connected);el.onclick=open;});
-    if(rewardPending()||paidXpBlocked()){
+    if(rewardPending()||paidXpBlocked()||adRewardBlocked(a)){
       const recovery=!rewardPending()&&paidXpRecovery(a);
       const selector=recovery?'[data-wl-undo],[data-wl-backup],[data-wl-reward-transfer]':'[data-wl-undo],[data-wl-restore],[data-wl-backup],[data-wl-prepare],[data-wl-confirm],[data-wl-reward-transfer]';
       document.querySelectorAll(selector).forEach(el=>el.disabled=true);
