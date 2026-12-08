@@ -29,6 +29,25 @@ Deno.serve(async req=>{
   if(message?.chat?.type!=="private" || !Number.isSafeInteger(message.chat.id) || message.chat.id<=0) return new Response("OK");
   const sender=callback?.from ?? message.from;
   if(sender?.id!==message.chat.id || sender?.is_bot) return new Response("OK");
+  // Only the configured administrator may reply to an original bot ticket.
+  if(!callback && Number.isSafeInteger(admin) && admin>0 && sender.id===admin && message.reply_to_message){
+   const original=message.reply_to_message;
+   const botId=Number(token.split(":")[0]);
+   const ticket=typeof original.text==="string" && original.from?.id===botId && original.from?.is_bot===true
+    ? /^WILD SUPPORT\nRequest #(\d+)\n(?:Account deletion \/ Видалення акаунта|General support \/ Підтримка)\nTelegram chat ID: (\d+)\nLanguage: (uk|en)\nContact via bot; ownership not verified\.$/.exec(original.text)
+    : null;
+   const target=Number(ticket?.[2]??0);
+   const body=typeof message.text==="string"?message.text.trim():"";
+   if(ticket && Number.isSafeInteger(target) && target>0 && target!==admin){
+    if(!body || body.length>3500){
+     await telegram("sendMessage",{chat_id:admin,text:"Надішліть текстову відповідь до 3500 символів."});
+     return new Response("OK");
+    }
+    await telegram("sendMessage",{chat_id:target,text:(ticket[3]==="uk"?"WILD SUPPORT — відповідь адміністратора":"WILD SUPPORT — administrator reply")+"\n#"+ticket[1]+"\n\n"+body,link_preview_options:{is_disabled:true}});
+    await telegram("sendMessage",{chat_id:admin,text:"Відповідь на звернення #"+ticket[1]+" надіслано."});
+    return new Response("OK");
+   }
+  }
   let lang:Lang=sender?.language_code?.startsWith("en")?"en":"uk";
   let command:Command|null=null;
   if(callback){
