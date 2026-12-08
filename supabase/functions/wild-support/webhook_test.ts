@@ -21,6 +21,14 @@ Deno.test("webhook security and menu routing", async () => {
   assert((await handleWebhook(request(message("/start"),"wrong"))).status===403,"Invalid secret accepted");
   assert(calls.length===0,"Unauthorized request performed network calls");
   const activation={operation:"register_wild_support_webhook",url:"https://untrusted.invalid"};
+  const serviceRequest=(body:unknown,key:string)=>new Request("https://example.invalid",{method:"POST",headers:{"Authorization":"Bearer "+key},body:JSON.stringify(body)});
+  assert((await handleWebhook(serviceRequest(activation,"fake-anon-key"))).status===403,"Non-service key accepted");
+  assert((await handleWebhook(serviceRequest(message("/start"),"fake-service-key"))).status===403,"Service key accepted for regular updates");
+  assert(calls.length===0,"Denied service requests made network calls");
+  assert((await handleWebhook(serviceRequest(activation,"fake-service-key"))).status===200,"Service activation failed");
+  assert(calls.some(c=>c.url.endsWith("/setWebhook")),"Service activation did not register");
+  calls.length=0;
+
   assert((await handleWebhook(request(activation,"wrong"))).status===403,"Unauthorized activation accepted");
   assert(calls.length===0,"Unauthorized activation made network calls");
   assert((await handleWebhook(request(activation))).status===200,"Activation failed");
