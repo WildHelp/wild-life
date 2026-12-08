@@ -141,7 +141,8 @@ def stage_knowledge_penalty_track(source):
 def stage_paid_premium(source):
     render_start = 'const oldRender=render;'
     render_end = 'function buy(i){'
-    i, j = source.index(render_start), source.index(render_end)
+    i = source.index(render_start)
+    j = source.index(render_end, i)
     fragment = source[i:j]
     quiz = fragment.index("if(page==='quiz')")
     prefix, suffix = fragment[:quiz], fragment[quiz:]
