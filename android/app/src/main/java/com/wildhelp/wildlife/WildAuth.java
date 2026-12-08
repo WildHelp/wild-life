@@ -586,6 +586,9 @@ final class WildAuth {
             } else if ("open".equals(action)) {
                 if (!validPaidId(target)) return;
                 payload.put("operation_id",operation).put("batch_id",target);
+            } else if ("equip".equals(action)||"unequip".equals(action)) {
+                if (!validPaidId(target)) return;
+                payload.put("operation_id",operation).put("opening_id",target);
             } else if ("claim".equals(action)||"sell".equals(action)) {
                 payload.put("opening_id",operation);
             } else return;
