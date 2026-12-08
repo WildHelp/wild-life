@@ -16,16 +16,19 @@ final class WildRewardedAds {
     private static final String UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
     private final Activity activity;
     private final ConsentInformation consent;
-    private boolean closed, consentChecked, initializing, initialized, busy;
+    private boolean closed, foreground, consentRequested, consentChecked, initializing, initialized, busy;
     WildRewardedAds(Activity activity) {
         this.activity=activity;
         consent=UserMessagingPlatform.getConsentInformation(activity);
     }
     boolean available(){return ROLLOUT&&!closed;}
     private boolean active(){return available()&&!activity.isFinishing()&&!activity.isDestroyed();}
-    private boolean canLoad(){return active()&&consentChecked&&consent.canRequestAds()&&initialized;}
-    void start(){
-        if(!active())return;
+    private boolean canLoad(){return active()&&foreground&&consentChecked&&consent.canRequestAds()&&initialized;}
+    void resume(){foreground=true;if(!consentRequested)start();}
+    void pause(){foreground=false;}
+    private void start(){
+        if(!active()||!foreground||consentRequested)return;
+        consentRequested=true;
         consent.requestConsentInfoUpdate(activity,new ConsentRequestParameters.Builder().build(),
             ()->UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity,error->{
                 if(!active())return;
@@ -45,7 +48,7 @@ final class WildRewardedAds {
     }
     boolean privacyRequired(){return available()&&consent.getPrivacyOptionsRequirementStatus()==ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED;}
     void privacy(Consumer<String> result){
-        if(!active()||busy||!privacyRequired()){result.accept("unavailable");return;}
+        if(!active()||!foreground||busy||!privacyRequired()){result.accept("unavailable");return;}
         busy=true;
         UserMessagingPlatform.showPrivacyOptionsForm(activity,error->{
             busy=false;
