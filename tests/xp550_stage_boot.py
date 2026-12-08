@@ -140,7 +140,7 @@ def stage_knowledge_penalty_track(source):
 # Inventory, shop, resale and saves continue to see the actual local bag.
 def stage_paid_premium(source):
     render_start = 'const oldRender=render;'
-    render_end = 'const oldPick=pick;'
+    render_end = 'function buy(i){'
     i, j = source.index(render_start), source.index(render_end)
     fragment = source[i:j]
     quiz = fragment.index("if(page==='quiz')")
