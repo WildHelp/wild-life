@@ -524,7 +524,7 @@
     info.textContent='Монети: '+v.balance.toLocaleString('uk-UA')+
       ' · Кейси: '+v.cases+' · Нагороди XP: '+v.xp+
       ' · Предмети: '+v.items+(v.debt?' · Борг: '+v.debt:'')+
-      '. XP та предмети поки не застосовані до персонажа.'+(paidNotice?.text?' '+paidNotice.text:'');
+      '. Бонуси одягненого спорядження враховуються; XP та преміальні предмети ще не застосовані.'+(paidNotice?.text?' '+paidNotice.text:'');
   }
   window.wildReceivePaidCaseState=function(raw){
     const a=state();
@@ -580,7 +580,10 @@
   eqBonus510=function(slot){
     const local=localEqBonus(slot);
     const a=state();
-    if(!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId||a.busy)return local;
+    if(!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId)return local;
+    // Native busy state alone must not remove a verified equipment bonus.
+    // A pending mutation may change equipment, so fail closed until refreshed.
+    try{if(paidPending(a.accountId))return local;}catch(_){return local;}
     const item=paidSnapshot.sellable.find(x=>x.equipped&&x.slot===slot);
     return item?Math.max(local,[1,3,5,8][item.rarity]):local;
   };
