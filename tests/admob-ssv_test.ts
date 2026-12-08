@@ -26,6 +26,6 @@ Deno.test("Google key cache only accepts fixed key origin and refreshes after on
  const keys=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
  const base64=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey("spki",keys.publicKey))));
  let now=0,calls=0;
- const load=makeGoogleKeyLoader(async(url:string)=>{assertEquals(url,"https://www.gstatic.com/admob/reward/verifier-keys.json");calls++;return Response.json({keys:[{keyId:123,base64}]});},()=>now);
+ const load=makeGoogleKeyLoader(async(url:RequestInfo|URL)=>{assertEquals(String(url),"https://www.gstatic.com/admob/reward/verifier-keys.json");calls++;return Response.json({keys:[{keyId:123,base64}]});},()=>now);
  if(!await load("123"))throw Error("No key");await load("123");assertEquals(calls,1);now=3600001;await load("123");assertEquals(calls,2);
 });
