@@ -170,8 +170,8 @@ jobs:
       - name: Configure internal-only monetization test
         if: ${{ inputs.internal_test == true }}
         env:
-          WILD_TEST_ADMOB_APP_ID: ${{ vars.WILD_TEST_ADMOB_APP_ID }}
-          WILD_TEST_ADMOB_UNIT_ID: ${{ vars.WILD_TEST_ADMOB_UNIT_ID }}
+          WILD_TEST_ADMOB_APP_ID: ${{ vars.WILD_TEST_ADMOB_APP_ID || 'ca-app-pub-9335462100556914~2524414809' }}
+          WILD_TEST_ADMOB_UNIT_ID: ${{ vars.WILD_TEST_ADMOB_UNIT_ID || 'ca-app-pub-9335462100556914/9891448137' }}
           WILD_TEST_ADMOB_DEVICE_ID: ${{ secrets.WILD_TEST_ADMOB_DEVICE_ID }}
         run: python3 tests/configure_internal_monetization.py
       - name: Restore existing upload key
