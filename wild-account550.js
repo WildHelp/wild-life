@@ -196,7 +196,7 @@
     if (!dialog) {
       dialog = document.createElement('dialog');
       dialog.id = 'wlAccountDialog';
-      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення замінює локальний прогрес після підтвердження та створення страхової копії. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-preview hidden>Перевірити хмарну копію</button><p data-wl-preview-info hidden></p><button type="button" data-wl-reward-transfer hidden>Перенести бонус Google +100</button><button type="button" data-wl-prepare hidden>Підготувати копію до відновлення</button><button type="button" data-wl-restore hidden>Відновити прогрес</button><button type="button" data-wl-undo hidden>Повернути попередній локальний прогрес</button><p data-wl-confirm-note hidden></p><button type="button" data-wl-confirm hidden>Підтвердити збереження</button><button type="button" data-wl-cancel hidden>Скасувати збереження</button><button type="button" data-wl-close>Продовжити гру</button></div>';
+      dialog.innerHTML = '<h2>Акаунт WILD LIFE</h2><p data-wl-status></p><p data-wl-email></p><p data-wl-wallet hidden></p><p data-wl-cloud hidden></p><p data-wl-message role="status"></p><p>Ігровий прогрес зберігається на цьому пристрої. Хмарна копія створюється вручну. Відновлення замінює локальний прогрес після підтвердження та створення страхової копії. Серверні монети поки відображаються окремо від ігрових. Вхід не є обов’язковим.</p><div class="wlAccountActions"><button type="button" class="wlPrimary" data-wl-action></button><button type="button" data-wl-backup hidden>Зберегти прогрес у хмару</button><button type="button" data-wl-preview hidden>Перевірити хмарну копію</button><p data-wl-preview-info hidden></p><button type="button" data-wl-reward-transfer hidden>Перенести бонус Google +100</button><button type="button" data-wl-prepare hidden>Підготувати копію до відновлення</button><button type="button" data-wl-restore hidden>Відновити прогрес</button><button type="button" data-wl-undo hidden>Повернути попередній локальний прогрес</button><p data-wl-confirm-note hidden></p><button type="button" data-wl-confirm hidden>Підтвердити збереження</button><button type="button" data-wl-cancel hidden>Скасувати збереження</button><button type="button" data-wl-delete style="color:#ffb5b5">Запит на видалення акаунта</button><button type="button" data-wl-close>Продовжити гру</button></div>';
       dialog.querySelector('[data-wl-action]').onclick = () => {cancelBackup();const a=state(); if(!a.busy) a.connected?bridge.signOut():bridge.signIn();};
       let pendingBackup=null;
       function cancelBackup(){
@@ -306,6 +306,13 @@
         note.textContent=question;note.hidden=false;
         dialog.querySelector('[data-wl-confirm]').hidden=false;
         dialog.querySelector('[data-wl-cancel]').hidden=false;
+      };
+      const deletionButton=dialog.querySelector('[data-wl-delete]');
+      deletionButton.hidden=typeof bridge.openAccountDeletion!=='function';
+      deletionButton.onclick=()=>{
+        if(typeof bridge.openAccountDeletion!=='function')return;
+        cancelBackup();
+        bridge.openAccountDeletion();
       };
       dialog.querySelector('[data-wl-close]').onclick = () => dialog.close();
       document.body.append(dialog);
