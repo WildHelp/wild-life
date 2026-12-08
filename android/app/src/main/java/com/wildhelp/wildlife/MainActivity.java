@@ -94,6 +94,12 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface public void stop() { runOnUiThread(() -> stopMeganSpeech()); }
     }
     private WildAuth auth;
+    private WildBillingCatalog billingCatalog;
+    public class BillingCatalogBridge {
+        @JavascriptInterface public String getPrices() { return billingCatalog == null ? "{}" : billingCatalog.getSnapshot(); }
+        @JavascriptInterface public void refresh() { runOnUiThread(() -> { if (billingCatalog != null && game != null && trustedGameUrl(game.getUrl())) billingCatalog.refresh(); }); }
+        @JavascriptInterface public boolean checkoutAvailable() { return false; }
+    }
     private static boolean trustedGameUrl(String url) {
         return ("file:///android_asset/wild-life.html" + (BuildConfig.DEV_MODE ? "?dev=1" : "")).equals(url);
     }
@@ -328,6 +334,10 @@ public class MainActivity extends Activity implements SensorEventListener {
         game.addJavascriptInterface(new StepBridge(), "WildSteps");
         game.addJavascriptInterface(new MeganBridge(), "WildMeganSpeech");
         initMeganSpeech();
+        if (!BuildConfig.DEV_MODE) {
+            billingCatalog = new WildBillingCatalog(this);
+            game.addJavascriptInterface(new BillingCatalogBridge(), "WildBillingCatalog");
+        }
 
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(game, new android.widget.FrameLayout.LayoutParams(-1, -1));
@@ -398,11 +408,13 @@ public class MainActivity extends Activity implements SensorEventListener {
             sensors.unregisterListener(this);
             registered = false;
         }
+        if (billingCatalog != null) { billingCatalog.close(); billingCatalog = null; }
         if (auth != null) auth.close();
         meganSpeechReady = false;
         stopMeganSpeech();
         if (meganSpeech != null) { meganSpeech.shutdown(); meganSpeech = null; }
         if (game != null) {
+            game.removeJavascriptInterface("WildBillingCatalog");
             game.removeJavascriptInterface("WildStartup");
             game.removeJavascriptInterface("WildSteps");
             game.removeJavascriptInterface("WildMeganSpeech");
