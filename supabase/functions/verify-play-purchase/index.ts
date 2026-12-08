@@ -106,6 +106,19 @@ export async function handlePurchase(req: Request) {
       return reply({ error: "Paid wallet unavailable; retry later" }, 503);
     }
 
+    if (purchase.consumptionState !== 0 && purchase.consumptionState !== 1) {
+      return reply({ error: "Invalid purchase state" }, 502);
+    }
+    // An already-consumed token can only recover an existing authoritative
+    // credit. It cannot create a new paid balance from a historical receipt.
+    if (purchase.consumptionState === 1) {
+      const { data: prior, error: priorError } = await supabase.from("wild_paid_receipts")
+        .select("user_id,product_id").eq("purchase_token",purchase_token).maybeSingle();
+      if (priorError) return reply({error:"Receipt recovery unavailable"},503);
+      if (!prior || prior.user_id !== user.id || prior.product_id !== product_id)
+        return reply({error:"Consumed receipt requires reconciliation"},409);
+    }
+
     const result = await finalizePurchase(
       async () => await supabase.rpc("wild_credit_paid_purchase", {
         p_user_id: user.id, p_product_id: product_id, p_purchase_token: purchase_token,
