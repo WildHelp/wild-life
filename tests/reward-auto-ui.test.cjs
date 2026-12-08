@@ -34,3 +34,21 @@ test('automatic reward preserves saved gameplay during server request',()=>{cons
 
 test('restart between journal creation and lineage attachment resumes original request',()=>{const f=fixture();const p=journal.begin(f.storage,f.a.accountId,'00000000-0000-0000-0000-000000000099',0);f.run(f.a);assert.equal(f.calls.length,1);assert.equal(f.calls[0][1],p.delivery);assert.equal(f.calls[0][3],p.raw);assert.ok(f.save.googleRewardPending);f.reply();assert.equal(f.save.coins,120);assert.equal(journal.read(f.storage),null);});
 test('already received clears local lineage without changing gameplay',()=>{const f=fixture();f.run(f.a);f.save.xp=9;f.storage.setItem('wildlife1',JSON.stringify(f.save));f.reply({status:'already_received'});assert.equal(f.save.googleRewardPending,undefined);assert.equal(JSON.parse(f.storage.getItem('wildlife1')).googleRewardPending,undefined);assert.equal(f.save.xp,9);assert.equal(f.save.coins,20);assert.equal(journal.read(f.storage),null);});
+
+test('paid snapshot validates premium ownership and never mutates local progress',()=>{
+ const a={connected:true,accountId:'account-a',busy:false};
+ const s={hero:0,coins:20,caseXP:5};
+ const window={},bridge={paidCaseAvailable:()=>true,requestPaidCaseState:()=>{}};
+ const document={getElementById:()=>null};
+ const ctx={a,s,window,bridge,document,state:()=>a};
+ const api=vm.runInNewContext(ui.slice(start,end)+'\n({snapshot:()=>paidSnapshot})',ctx);
+ const id='00000000-0000-0000-0000-000000000001';
+ const row={opening_id:id,equipped:false,sold_for:null,effect:{opening_id:id,xp_credited:25,item:{kind:'premium',tier:2,item:'shoes'}}};
+ const payload={accountId:a.accountId,wallet:{available:0,debt:0},batches:[],openings:[],claims:[row],limit:1000};
+ const receive=()=>window.wildReceivePaidCaseState(JSON.stringify(payload));
+ receive();assert.equal(api.snapshot().premium.length,1);assert.equal(api.snapshot().xp,25);assert.equal(s.caseXP,5);
+ receive();assert.equal(api.snapshot().premium.length,1);assert.equal(s.caseXP,5);
+ row.effect.item.tier=9;receive();assert.equal(api.snapshot(),null);
+ row.effect.item.tier=2;payload.claims.push(row);receive();assert.equal(api.snapshot(),null);
+ payload.claims=[row];payload.accountId='account-b';receive();assert.equal(api.snapshot(),null);
+});
