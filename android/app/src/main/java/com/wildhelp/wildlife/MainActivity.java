@@ -186,8 +186,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         }
         @JavascriptInterface public void watchAd(String owner,String placement,String item){
             runOnUiThread(()->{
-                if(!rewardedAdsAvailable()||!adEligible(owner))return;
-                if(!validAdPlacement(placement,item))return;
+                if(!rewardedAdsAvailable()||!adEligible(owner)||!validAdPlacement(placement,item)){adEvent(owner,"unavailable");return;}
                 rewardedAds.watch(()->adEligible(owner),callback->{
                     try{
                         org.json.JSONObject payload=new org.json.JSONObject().put("action","issue").put("placement",placement).put("item",item);
