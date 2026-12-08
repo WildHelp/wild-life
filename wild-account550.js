@@ -538,7 +538,7 @@
       if(v.accountId!==a.accountId||!paidInt(v.wallet?.available)||!paidInt(v.wallet?.debt)||
          !Array.isArray(v.batches)||!Array.isArray(v.openings)||!Array.isArray(v.claims)||
          !paidInt(v.limit)||v.limit===0||[v.batches,v.openings,v.claims].some(rows=>rows.length>=v.limit))throw new Error('Incomplete state');
-      let cases=0,xp=0,items=0;const sellable=[],premium=[];
+      let cases=0,xp=0,items=0;const sellable=[],premium=[],xpRewards=[];
       const ids=new Set();
       for(const row of v.batches){
         if(!paidUuid(row.operation_id)||!['premium','equipment'].includes(row.kind)||!paidInt(row.remaining)||![1,5,10].includes(row.quantity)||row.remaining>row.quantity)throw new Error('Invalid case');
@@ -550,6 +550,7 @@
         if(typeof row.equipped!=='boolean'||(row.equipped&&(row.sold_for!==null||e.item?.kind!=='equipment')))throw new Error('Invalid equipped state');
         if(row.sold_for!==null&&(!paidInt(row.sold_for)||row.sold_for===0||e.item?.kind!=='equipment'))throw new Error('Invalid sale');
         ids.add(row.opening_id);xp+=e.xp_credited;
+        if(e.xp_credited>0){if(e.xp_credited>150)throw new Error('Invalid XP reward');xpRewards.push({id:row.opening_id,amount:e.xp_credited});}
         if(row.sold_for===null&&e.item!==null&&typeof e.item==='object'){
           items++;
           if(e.item.kind==='equipment'){
@@ -577,7 +578,7 @@
         return r.type==='coins'&&paidInt(r.amount)&&((r.rarity===0&&r.amount>=50&&r.amount<=75)||(r.rarity===1&&r.amount>=100&&r.amount<=200)||(r.rarity===2&&r.amount===700)||(r.rarity===3&&r.amount===1500));
       };
       if(unclaimed.some(o=>!validReward(o)))throw new Error('Invalid opening');
-      paidSnapshot={accountId:a.accountId,balance:v.wallet.available,debt:v.wallet.debt,cases,xp,items,batches:v.batches,unclaimed,sellable,premium};
+      paidSnapshot={accountId:a.accountId,balance:v.wallet.available,debt:v.wallet.debt,cases,xp,items,batches:v.batches,unclaimed,sellable,premium,xpRewards};
     }catch(_){paidSnapshot=null;}
     projectPaid(a);
   };
