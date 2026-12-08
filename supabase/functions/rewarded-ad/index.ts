@@ -1,4 +1,5 @@
 import {createClient} from "npm:@supabase/supabase-js@2";
+import {internalTesterAllowed} from "../_shared/monetization-test-gate.mjs";
 import {makeGoogleKeyLoader,verifyAdCallback} from "../_shared/admob-ssv.mjs";
 const loadKey=makeGoogleKeyLoader();
 const reply=(body:unknown,status=200)=>Response.json(body,{status});
@@ -21,6 +22,7 @@ export async function handleAdReward(req:Request){
     const client=db();
     const {data:{user},error:authError}=await client.auth.getUser(auth.slice(7));
     if(authError||!user)return reply({error:"Unauthorized"},401);
+    if(!internalTesterAllowed(Deno.env.get("WILD_MONETIZATION_MODE"),Deno.env.get("WILD_MONETIZATION_TEST_USER_IDS"),user.id))return reply({error:"Internal test account required"},403);
     let body;
     try{body=await req.json();}catch{return reply({error:"Invalid request"},400);}
     if(!body||typeof body!=="object"||Array.isArray(body))return reply({error:"Invalid request"},400);
