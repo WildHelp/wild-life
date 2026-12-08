@@ -52,3 +52,24 @@ test('paid snapshot validates premium ownership and never mutates local progress
  row.effect.item.tier=2;payload.claims.push(row);receive();assert.equal(api.snapshot(),null);
  payload.claims=[row];payload.accountId='account-b';receive();assert.equal(api.snapshot(),null);
 });
+
+test('paid XP delivery restores exact reserve once and retains journal on changed progress',()=>{
+ const id='00000000-0000-0000-0000-000000000002';
+ function setup(){
+  const s={hero:0,level:1,coins:20,caseXP:5};
+  const a={connected:true,busy:false,accountId:'account-a',cloudAvailable:true,cloudRevision:1};
+  const map=new Map([['wildlife1',JSON.stringify(s)]]);
+  const localStorage={getItem:k=>map.has(k)?map.get(k):null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+  const calls=[],window={},bridge={paidCaseAvailable:()=>true,requestPaidCaseState:()=>{},requestPaidXpDelivery:(...v)=>calls.push(v)};
+  const ctx={s,a,window,bridge,localStorage,SAVE_KEY:'wildlife1',RECOVERY_KEY:'insurance',document:{getElementById:()=>null},state:()=>a,validRestore:()=>{}};
+  const api=vm.runInNewContext(ui.slice(start,end)+'\n({requestPaidXp,paidXpPending})',ctx);
+  window.wildReceivePaidCaseState(JSON.stringify({accountId:a.accountId,wallet:{available:0,debt:0},batches:[],openings:[],claims:[{opening_id:id,equipped:false,sold_for:null,effect:{opening_id:id,xp_credited:25,item:null}}],limit:1000}));
+  const reply=(extra={})=>window.wildReceivePaidXpDelivery(JSON.stringify({accountId:a.accountId,openingId:id,result:{status:'delivered',opening_id:id,revision:2,payload:{hero:0,level:1,coins:20,caseXP:30}},...extra}));
+  return {s,a,calls,localStorage,api,reply};
+ }
+ const f=setup();f.api.requestPaidXp(id);assert.equal(f.calls.length,1);f.api.requestPaidXp();assert.deepEqual(f.calls[0],f.calls[1]);
+ f.reply();assert.equal(f.s.caseXP,30);assert.equal(JSON.parse(f.localStorage.getItem('wildlife1')).caseXP,30);assert.equal(f.api.paidXpPending(f.a.accountId),null);
+ f.reply();assert.equal(f.s.caseXP,30);
+ const g=setup();g.api.requestPaidXp(id);g.s.coins=21;g.localStorage.setItem('wildlife1',JSON.stringify(g.s));g.reply();assert.equal(g.s.caseXP,5);assert.equal(g.s.coins,21);assert.ok(g.api.paidXpPending(g.a.accountId));
+ const h=setup();h.api.requestPaidXp(id);h.reply({result:{status:'save_conflict'}});assert.equal(h.s.caseXP,5);assert.equal(h.api.paidXpPending(h.a.accountId),null);
+});
