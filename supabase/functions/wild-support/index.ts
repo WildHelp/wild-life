@@ -66,6 +66,20 @@ Deno.serve(async req=>{
   let command:Command|null=null;
   if(callback){
    const parts=typeof callback.data==="string"?callback.data.split(":"):[];
+   if(parts[0]==="close"){
+    if(sender.id!==admin || admin<=0 || parts.length!==2 || !/^\d+$/.test(parts[1])){
+     await telegram("answerCallbackQuery",{callback_query_id:callback.id,text:"Access denied"});return new Response("OK");
+    }
+    const id=Number(parts[1]);
+    if(!Number.isSafeInteger(id)||id<=0) return new Response("OK");
+    const closed=await rpc("wild_support_close_ticket",{p_ticket_id:id});
+    await telegram("answerCallbackQuery",{callback_query_id:callback.id,text:closed?"Звернення закрито":"Вже закрито або не знайдено"});
+    if(closed){
+     await telegram("sendMessage",{chat_id:closed.chat_id,text:(closed.lang==="uk"?"Звернення закрито. Це не підтверджує видалення акаунта. №":"Ticket closed. This does not confirm account deletion. #")+id});
+     await telegram("sendMessage",{chat_id:admin,text:"Звернення #"+id+" закрито."});
+    }
+    return new Response("OK");
+   }
    if(parts.length===2 && (parts[0]==="uk"||parts[0]==="en") && commands.includes(parts[1] as Command)){
     lang=parts[0];command=parts[1] as Command;
     if(command==="start") await rpc("wild_support_language",{p_chat_id:message.chat.id,p_lang:lang});
@@ -81,10 +95,19 @@ Deno.serve(async req=>{
     const ticket=await rpc("wild_support_open_ticket",{p_chat_id:message.chat.id,p_category:kind,p_lang:lang});
     if(!Number.isSafeInteger(ticket?.id)||ticket.id<=0) throw new Error("Invalid ticket");
     const category=kind==="delete"?"Account deletion / Видалення акаунта":"General support / Підтримка";
-    // Until delivery receipts exist, retry notifications even for existing tickets.
-    // The stable ticket ID allows administrators to recognize duplicate notifications.
-    await telegram("sendMessage",{chat_id:admin,text:"WILD SUPPORT\nRequest #"+ticket.id+"\n"+category+"\nTelegram chat ID: "+message.chat.id+"\nLanguage: "+lang+"\nContact via bot; ownership not verified."});
-    await telegram("sendMessage",{chat_id:message.chat.id,text:lang==="uk"?"Звернення передано адміністратору. Це не підтвердження видалення.":"Request sent to the administrator. This does not confirm deletion."});
+    const attempt=crypto.randomUUID();
+    const claimed=await rpc("wild_support_claim_notice",{p_ticket_id:ticket.id,p_attempt:attempt});
+    if(claimed===true){
+     try{
+      await telegram("sendMessage",{chat_id:admin,text:"WILD SUPPORT\nRequest #"+ticket.id+"\n"+category+"\nTelegram chat ID: "+message.chat.id+"\nLanguage: "+lang+"\nContact via bot; ownership not verified.",reply_markup:{inline_keyboard:[[{text:"Закрити звернення",callback_data:"close:"+ticket.id}]]}});
+     }catch(error){
+      await rpc("wild_support_finish_notice",{p_ticket_id:ticket.id,p_attempt:attempt,p_sent:false});
+      throw error;
+     }
+     const saved=await rpc("wild_support_finish_notice",{p_ticket_id:ticket.id,p_attempt:attempt,p_sent:true});
+     if(saved!==true) throw new Error("Notification receipt not recorded");
+    }
+    await telegram("sendMessage",{chat_id:message.chat.id,text:(lang==="uk"?"Звернення зареєстровано. №":"Ticket registered. #")+ticket.id+(lang==="uk"?"\nЦе не підтвердження видалення.":"\nThis does not confirm deletion.")});
     return new Response("OK");
    }
    if(!command) return new Response("OK");
