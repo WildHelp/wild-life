@@ -283,6 +283,7 @@ public class MainActivity extends Activity implements SensorEventListener {
                 }
 
                 if (view == game && trustedGameUrl(url)) {
+                    if (billingCatalog != null) view.evaluateJavascript("(function(){if(window.__wildCatalog550||!window.WildBillingCatalog)return;window.__wildCatalog550=true;var packs={'89 грн':'wild_coins_100','150 грн':'wild_coins_250','300 грн':'wild_coins_500','900 грн':'wild_coins_1650'},active=false,ticks=0;function update(){var root=document.querySelector('#app[data-view54=\"coins\"]');if(!root){active=false;return;}if(!active){active=true;ticks=0;try{WildBillingCatalog.refresh()}catch(e){}}if(++ticks%60===0){try{WildBillingCatalog.refresh()}catch(e){}}var prices={};try{prices=JSON.parse(WildBillingCatalog.getPrices())||{}}catch(e){}root.querySelectorAll('button:disabled').forEach(function(b){var label=b.dataset.playFallback550||b.textContent.trim();if(!Object.prototype.hasOwnProperty.call(packs,label))return;b.dataset.playFallback550=label;var p=prices[packs[label]],next=typeof p==='string'&&p.length>0&&p.length<100?p:label;if(b.textContent!==next)b.textContent=next;});}setInterval(update,500);update();})();", null);
                     view.evaluateJavascript(
                     "(function(){\n" +
                     "  if(!window.WildAccount || window.wildStartAccount550) return;\n" +
