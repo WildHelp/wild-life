@@ -294,18 +294,6 @@ revoke all on function public.wild_sell_paid_equipment(uuid,uuid) from public,an
 grant execute on function public.wild_sell_paid_equipment(uuid,uuid) to service_role;
 -- One statement snapshot: all four collections share the same MVCC view.
 -- Fail closed above the client snapshot limit rather than silently omit assets.
-create function public.wild_paid_case_state(p_user_id uuid)
-returns jsonb language sql stable security invoker set search_path='' as $state$
- select jsonb_build_object(
-  'wallet',coalesce((select jsonb_build_object('available',available,'debt',debt) from public.wild_paid_wallets where user_id=p_user_id),'{"available":0,"debt":0}'::jsonb),
-  'batches',coalesce((select jsonb_agg(to_jsonb(b) order by b.operation_id) from (select operation_id,kind,quantity,remaining from public.wild_paid_case_batches where user_id=p_user_id order by operation_id limit 1000) b),'[]'::jsonb),
-  'openings',coalesce((select jsonb_agg(to_jsonb(o) order by o.opening_id) from (select opening_id,batch_id,outcome from public.wild_paid_case_openings where user_id=p_user_id order by opening_id limit 1000) o),'[]'::jsonb),
-  'claims',coalesce((select jsonb_agg(to_jsonb(c) order by c.opening_id) from (select c.opening_id,c.effect,s.coins as sold_for, (e.opening_id is not null) as equipped from public.wild_paid_case_claims c left join public.wild_paid_item_sales s on s.user_id=c.user_id and s.opening_id=c.opening_id left join public.wild_paid_equipped e on e.user_id=c.user_id and e.opening_id=c.opening_id where c.user_id=p_user_id order by c.opening_id limit 1000) c),'[]'::jsonb),
-  'limit',1000
- );
-$state$;
-revoke all on function public.wild_paid_case_state(uuid) from public,anon,authenticated;
-grant execute on function public.wild_paid_case_state(uuid) to service_role;
 
 -- Server-owned XP redemption ledger. A claim can fund only one redemption.
 -- This does not authorize a client to edit the canonical gameplay save.
@@ -370,7 +358,7 @@ begin
  if saved.revision is distinct from p_revision or saved.payload is distinct from p_payload then
   return jsonb_build_object('status','save_conflict','opening_id',p_opening_id);
  end if;
- if jsonb_typeof(saved.payload->'hero') is distinct from 'number' or saved.payload->>'hero' not in ('0','1','2','3') or jsonb_typeof(saved.payload->'caseXP') is distinct from 'number' or (saved.payload->>'caseXP') !~ '^[0-9]{1,12}$' then raise exception 'Invalid XP save'; end if;
+ if jsonb_typeof(saved.payload->'hero') is distinct from 'number' or saved.payload->>'hero' not in ('0','1','2','3','4','5') or jsonb_typeof(saved.payload->'caseXP') is distinct from 'number' or (saved.payload->>'caseXP') !~ '^[0-9]{1,12}$' then raise exception 'Invalid XP save'; end if;
  if exists(select 1 from public.wild_paid_xp_redemptions where user_id=p_user_id and opening_id=p_opening_id) then raise exception 'XP requires reconciliation'; end if;
  reserve:=(saved.payload->>'caseXP')::bigint;
  n:=(public.wild_redeem_paid_xp(p_user_id,p_opening_id)->>'xp')::integer;
@@ -382,4 +370,17 @@ begin
 end $delivery$;
 revoke all on function public.wild_deliver_paid_xp(uuid,uuid,bigint,jsonb) from public,anon,authenticated;
 grant execute on function public.wild_deliver_paid_xp(uuid,uuid,bigint,jsonb) to service_role;
+create function public.wild_paid_case_state(p_user_id uuid)
+returns jsonb language sql stable security invoker set search_path='' as $state$
+ select jsonb_build_object(
+  'wallet',coalesce((select jsonb_build_object('available',available,'debt',debt) from public.wild_paid_wallets where user_id=p_user_id),'{"available":0,"debt":0}'::jsonb),
+  'batches',coalesce((select jsonb_agg(to_jsonb(b) order by b.operation_id) from (select operation_id,kind,quantity,remaining from public.wild_paid_case_batches where user_id=p_user_id order by operation_id limit 1000) b),'[]'::jsonb),
+  'openings',coalesce((select jsonb_agg(to_jsonb(o) order by o.opening_id) from (select opening_id,batch_id,outcome from public.wild_paid_case_openings where user_id=p_user_id order by opening_id limit 1000) o),'[]'::jsonb),
+  'claims',coalesce((select jsonb_agg(to_jsonb(c) order by c.opening_id) from (select c.opening_id,c.effect,s.coins as sold_for, (e.opening_id is not null) as equipped, (d.opening_id is not null) as xp_delivered from public.wild_paid_case_claims c left join public.wild_paid_item_sales s on s.user_id=c.user_id and s.opening_id=c.opening_id left join public.wild_paid_equipped e on e.user_id=c.user_id and e.opening_id=c.opening_id left join public.wild_paid_xp_deliveries d on d.user_id=c.user_id and d.opening_id=c.opening_id where c.user_id=p_user_id order by c.opening_id limit 1000) c),'[]'::jsonb),
+  'limit',1000
+ );
+$state$;
+revoke all on function public.wild_paid_case_state(uuid) from public,anon,authenticated;
+grant execute on function public.wild_paid_case_state(uuid) to service_role;
+
 commit;
