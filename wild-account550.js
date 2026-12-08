@@ -606,7 +606,7 @@
     info.textContent='Монети: '+v.balance.toLocaleString('uk-UA')+
       ' · Кейси: '+v.cases+' · Нагороди XP: '+v.xp+
       ' · Предмети: '+v.items+(v.debt?' · Борг: '+v.debt:'')+
-      '. Бонуси одягненого спорядження враховуються; XP та преміальні предмети ще не застосовані.'+(paidNotice?.text?' '+paidNotice.text:'');
+      '. Бонуси спорядження враховуються; XP можна перенести у резерв. Преміальні здібності ще не підключено.'+(paidNotice?.text?' '+paidNotice.text:'');
   }
   window.wildReceivePaidCaseState=function(raw){
     const a=state();
@@ -628,7 +628,8 @@
         if(typeof row.equipped!=='boolean'||(row.equipped&&(row.sold_for!==null||e.item?.kind!=='equipment')))throw new Error('Invalid equipped state');
         if(row.sold_for!==null&&(!paidInt(row.sold_for)||row.sold_for===0||e.item?.kind!=='equipment'))throw new Error('Invalid sale');
         ids.add(row.opening_id);xp+=e.xp_credited;
-        if(e.xp_credited>0){if(e.xp_credited>150)throw new Error('Invalid XP reward');xpRewards.push({id:row.opening_id,amount:e.xp_credited});}
+        if(typeof row.xp_delivered!=='boolean'||(row.xp_delivered&&e.xp_credited===0))throw new Error('Invalid XP delivery state');
+        if(e.xp_credited>0){if(e.xp_credited>150)throw new Error('Invalid XP reward');if(!row.xp_delivered)xpRewards.push({id:row.opening_id,amount:e.xp_credited});}
         if(row.sold_for===null&&e.item!==null&&typeof e.item==='object'){
           items++;
           if(e.item.kind==='equipment'){
