@@ -1,6 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "npm:jose@5";
 
+import { finalizePurchase } from "./finalize.ts";
+
 const PACKAGE_NAME = "com.wildhelp.wildlife";
 const PRODUCTS = new Set(["wild_coins_100", "wild_coins_250", "wild_coins_500", "wild_coins_1650"]);
 
@@ -134,29 +136,16 @@ export async function handlePurchase(req: Request) {
       return reply({ error: "Unsupported quantity" }, 400);
     }
 
-    const { data: balance, error: creditError } =
-      await supabase.rpc("wild_credit_purchase", {
-        p_user_id: user.id,
-        p_product_id: product_id,
-        p_purchase_token: purchase_token,
-      });
-
-    if (creditError) {
-      return reply({ error: "Credit operation failed" }, 500);
-    }
-
-    // Credit is durable and idempotent before consumption. A failed or lost
-    // consume response must not undo credit; retry the same token safely.
-    let consumed = purchase.consumptionState === 1;
-    if (!consumed) {
-      try {
-        const result = await fetch(url + ":consume", {
-          method: "POST", headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        consumed = result.ok;
-      } catch { /* retry on next recovery */ }
-    }
-    return reply({ success: true, balance, consumed, retry_required: !consumed });
+    const result = await finalizePurchase(
+      async () => await supabase.rpc("wild_credit_purchase", {
+        p_user_id: user.id, p_product_id: product_id, p_purchase_token: purchase_token,
+      }),
+      purchase.consumptionState === 1,
+      async () => (await fetch(url + ":consume", {
+        method: "POST", headers: { Authorization: `Bearer ${accessToken}` },
+      })).ok,
+    );
+    return reply(result.body, result.status);
 
   } catch {
     return reply({ error: "Internal server error" }, 500);
