@@ -510,6 +510,10 @@
             if(window.confirm('Продати цей предмет за '+item.price+' монет? Повернути його після продажу не можна.'))dispatchPaid('sell',item.id,0);
           },item.equipped);
         }
+        for(const p of paidSnapshot.premium){
+          const names={shoes:'Кросівки',textbook:'Підручник',calculator:'Калькулятор',notebook:'Зошит',headphones:'Навушники',watch:'Годинник'};
+          const label=document.createElement('p');label.textContent=names[p.item]+' · клас '+p.tier+' · серверний інвентар';actions.append(label);
+        }
         for(const o of paidSnapshot.unclaimed){
           const r=o.outcome.reward;
           const names={shoes:'Кросівки',textbook:'Підручник',calculator:'Калькулятор',notebook:'Зошит',headphones:'Навушники',watch:'Годинник'};
@@ -534,7 +538,7 @@
       if(v.accountId!==a.accountId||!paidInt(v.wallet?.available)||!paidInt(v.wallet?.debt)||
          !Array.isArray(v.batches)||!Array.isArray(v.openings)||!Array.isArray(v.claims)||
          !paidInt(v.limit)||v.limit===0||[v.batches,v.openings,v.claims].some(rows=>rows.length>=v.limit))throw new Error('Incomplete state');
-      let cases=0,xp=0,items=0;const sellable=[];
+      let cases=0,xp=0,items=0;const sellable=[],premium=[];
       const ids=new Set();
       for(const row of v.batches){
         if(!paidUuid(row.operation_id)||!['premium','equipment'].includes(row.kind)||!paidInt(row.remaining)||![1,5,10].includes(row.quantity)||row.remaining>row.quantity)throw new Error('Invalid case');
@@ -542,7 +546,7 @@
       }
       for(const row of v.claims){
         const e=row.effect;
-        if(typeof row.opening_id!=='string'||ids.has(row.opening_id)||!e||e.opening_id!==row.opening_id||!paidInt(e.xp_credited))throw new Error('Invalid claim');
+        if(!paidUuid(row.opening_id)||ids.has(row.opening_id)||!e||e.opening_id!==row.opening_id||!paidInt(e.xp_credited))throw new Error('Invalid claim');
         if(typeof row.equipped!=='boolean'||(row.equipped&&(row.sold_for!==null||e.item?.kind!=='equipment')))throw new Error('Invalid equipped state');
         if(row.sold_for!==null&&(!paidInt(row.sold_for)||row.sold_for===0||e.item?.kind!=='equipment'))throw new Error('Invalid sale');
         ids.add(row.opening_id);xp+=e.xp_credited;
@@ -554,7 +558,11 @@
             const price=rarity===0?Math.min(200,Math.floor([350,250,150,800,600,450,450][slot]*35/100)):[0,350,600,1400][rarity];
             if(row.equipped&&sellable.some(x=>x.slot===slot&&x.equipped))throw new Error('Duplicate equipped slot');
             sellable.push({id:row.opening_id,rarity,slot,price,equipped:row.equipped});
-          }
+          }else if(e.item.kind==='premium'){
+            const {tier,item}=e.item;
+            if(![1,2,3,4].includes(tier)||!['shoes','textbook','calculator','notebook','headphones','watch'].includes(item))throw new Error('Invalid premium item');
+            premium.push({id:row.opening_id,tier,item});
+          }else throw new Error('Unknown item kind');
         }
       }
       if(![cases,xp,items].every(paidInt))throw new Error('Invalid totals');
@@ -569,7 +577,7 @@
         return r.type==='coins'&&paidInt(r.amount)&&((r.rarity===0&&r.amount>=50&&r.amount<=75)||(r.rarity===1&&r.amount>=100&&r.amount<=200)||(r.rarity===2&&r.amount===700)||(r.rarity===3&&r.amount===1500));
       };
       if(unclaimed.some(o=>!validReward(o)))throw new Error('Invalid opening');
-      paidSnapshot={accountId:a.accountId,balance:v.wallet.available,debt:v.wallet.debt,cases,xp,items,batches:v.batches,unclaimed,sellable};
+      paidSnapshot={accountId:a.accountId,balance:v.wallet.available,debt:v.wallet.debt,cases,xp,items,batches:v.batches,unclaimed,sellable,premium};
     }catch(_){paidSnapshot=null;}
     projectPaid(a);
   };
