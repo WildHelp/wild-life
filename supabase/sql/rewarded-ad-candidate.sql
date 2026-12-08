@@ -117,18 +117,7 @@ begin
   if slot is null or jsonb_typeof(saved.payload->'temp510') is distinct from 'array' or jsonb_array_length(saved.payload->'temp510')<>6 then raise exception 'Invalid inventory'; end if;
   path:=array['temp510',slot::text,'1'];
  else raise exception 'Invalid reward'; end if;
- if jsonb_typeof(saved.payload#>path) is distinct from 'number' or (saved.payload#>>path) !~ '^[0-9]{1,12}
-returns jsonb language sql stable security invoker set search_path='' as $state$
- select jsonb_build_object('day',(now() at time zone 'UTC')::date,'counts',
-  coalesce((select jsonb_object_agg(case when placement='temporary' then item else placement end,n)
-  from (select placement,item,count(*) n from public.wild_ad_attempts where user_id=p_user_id and reward_day=(now() at time zone 'UTC')::date and completed_at is not null group by placement,item) c),'{}'::jsonb),
-  'rewards',coalesce((select jsonb_agg(jsonb_build_object('id',id,'effect',effect) order by completed_at,id) from (select a.id,a.effect,a.completed_at from public.wild_ad_attempts a left join public.wild_ad_deliveries d on d.attempt_id=a.id where a.user_id=p_user_id and a.completed_at is not null and a.effect->>'kind'<>'golden_progress' and d.attempt_id is null order by a.completed_at,a.id limit 100) r),'[]'::jsonb),
-  'pending', (select jsonb_build_object('placement',placement,'item',item,'expires_at',expires_at) from public.wild_ad_attempts where user_id=p_user_id and completed_at is null and expires_at>now() order by issued_at desc limit 1));
-$state$;
-revoke all on function public.wild_ad_issue(uuid,text,text),public.wild_ad_complete(uuid,text,timestamptz),public.wild_ad_state(uuid) from public,anon,authenticated;
-grant execute on function public.wild_ad_issue(uuid,text,text),public.wild_ad_complete(uuid,text,timestamptz),public.wild_ad_state(uuid) to service_role;
-commit;
- then raise exception 'Invalid save value'; end if;
+ if jsonb_typeof(saved.payload#>path) is distinct from 'number' or (saved.payload#>>path) !~ '^[0-9]{1,12}$' then raise exception 'Invalid save value'; end if;
  val:=(saved.payload#>>path)::bigint+case when k='free_coins' then 10 else 1 end;
  next_payload:=jsonb_set(saved.payload,path,to_jsonb(val),false)||jsonb_build_object('adRewardRevision550',saved.ad_reward_sequence+1,'adRewardOwner550',p_user_id::text,'adRewardLast550',p_attempt_id::text);
  if octet_length(next_payload::text)>262144 then raise exception 'Invalid save'; end if;
