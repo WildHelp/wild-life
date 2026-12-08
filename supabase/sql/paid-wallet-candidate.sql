@@ -240,6 +240,37 @@ begin
 end $equip$;
 revoke all on function public.wild_set_paid_equipped(uuid,uuid,boolean) from public,anon,authenticated;
 grant execute on function public.wild_set_paid_equipped(uuid,uuid,boolean) to service_role;
+-- Stable operation identifiers prevent a delayed equip retry from overwriting
+-- a later selection in the same slot.
+create table public.wild_paid_equip_operations (
+ user_id uuid not null references auth.users(id) on delete cascade,
+ operation_id uuid not null,
+ opening_id uuid not null,
+ equip boolean not null,
+ result jsonb not null,
+ primary key(user_id,operation_id)
+);
+alter table public.wild_paid_equip_operations enable row level security;
+revoke all on public.wild_paid_equip_operations from public,anon,authenticated;
+grant select,insert on public.wild_paid_equip_operations to service_role;
+create function public.wild_apply_paid_equip(p_user_id uuid,p_operation_id uuid,p_opening_id uuid,p_equip boolean)
+returns jsonb language plpgsql security invoker set search_path='' as $equipop$
+declare prior public.wild_paid_equip_operations%rowtype; v jsonb;
+begin
+ if p_operation_id is null or p_opening_id is null or p_equip is null then raise exception 'Invalid equip action'; end if;
+ perform 1 from public.wild_paid_wallets where user_id=p_user_id for update;
+ if not found then raise exception 'Item unavailable'; end if;
+ select * into prior from public.wild_paid_equip_operations where user_id=p_user_id and operation_id=p_operation_id;
+ if found then
+  if prior.opening_id is distinct from p_opening_id or prior.equip is distinct from p_equip then raise exception 'Operation conflict'; end if;
+  return prior.result;
+ end if;
+ v:=public.wild_set_paid_equipped(p_user_id,p_opening_id,p_equip);
+ insert into public.wild_paid_equip_operations values(p_user_id,p_operation_id,p_opening_id,p_equip,v);
+ return v;
+end $equipop$;
+revoke all on function public.wild_apply_paid_equip(uuid,uuid,uuid,boolean) from public,anon,authenticated;
+grant execute on function public.wild_apply_paid_equip(uuid,uuid,uuid,boolean) to service_role;
 create function public.wild_sell_paid_equipment(p_user_id uuid,p_opening_id uuid)
 returns jsonb language plpgsql security invoker set search_path='' as $sale$
 declare item jsonb; n integer; rarity integer; slot integer;
