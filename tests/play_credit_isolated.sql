@@ -120,3 +120,69 @@ begin
 end $test$;
 rollback;
 \echo Paid ledger sequential fixture passed
+
+-- Real independent PostgreSQL sessions, isolated CI only.
+create extension if not exists dblink;
+-- Reuse the fixture definitions in a committed disposable schema for remote sessions.
+create schema paid_fixture;
+create table paid_fixture.wallet(account uuid primary key, available bigint not null default 0 check(available>=0), debt bigint not null default 0 check(debt>=0));
+create table paid_fixture.receipt(token text primary key, account uuid not null references paid_fixture.wallet, amount bigint not null check(amount>0), refunded boolean not null default false);
+create table paid_fixture.spend(account uuid references paid_fixture.wallet, operation uuid, amount bigint not null check(amount>0), effect jsonb not null, primary key(account,operation));
+create function paid_fixture.credit(a uuid,t text,n bigint) returns void language plpgsql set search_path='' as $f$
+declare old paid_fixture.receipt%rowtype;
+begin
+ if a is null or t is null or t='' or n is null or n not in (100,250,500,1650) then raise exception 'invalid credit'; end if;
+ insert into paid_fixture.wallet(account) values(a) on conflict do nothing;
+ perform 1 from paid_fixture.wallet where account=a for update;
+ insert into paid_fixture.receipt(token,account,amount) values(t,a,n) on conflict do nothing;
+ if found then
+  update paid_fixture.wallet set available=available+greatest(n-debt,0),debt=greatest(debt-n,0) where account=a;
+ else
+  select * into strict old from paid_fixture.receipt where token=t;
+  if old.account<>a or old.amount<>n then raise exception 'receipt conflict'; end if;
+ end if;
+end $f$;
+create function paid_fixture.debit(a uuid,o uuid,n bigint,e jsonb) returns jsonb language plpgsql set search_path='' as $f$
+declare w paid_fixture.wallet%rowtype; old paid_fixture.spend%rowtype;
+begin
+ if a is null or o is null or n is null or n<=0 or e is null then raise exception 'invalid spend'; end if;
+ select * into strict w from paid_fixture.wallet where account=a for update;
+ select * into old from paid_fixture.spend where account=a and operation=o;
+ if found then
+  if old.amount<>n or old.effect<>e then raise exception 'operation conflict'; end if;
+  return old.effect;
+ end if;
+ if w.debt>0 or w.available<n then raise exception 'insufficient paid balance'; end if;
+ insert into paid_fixture.spend values(a,o,n,e);
+ update paid_fixture.wallet set available=available-n where account=a;
+ return e;
+end $f$;
+create function paid_fixture.refund(t text) returns void language plpgsql set search_path='' as $f$
+declare r paid_fixture.receipt%rowtype;
+begin
+ select * into strict r from paid_fixture.receipt where token=t;
+ perform 1 from paid_fixture.wallet where account=r.account for update;
+ update paid_fixture.receipt set refunded=true where token=t and not refunded;
+ if found then
+  update paid_fixture.wallet set debt=debt+greatest(r.amount-available,0),available=greatest(available-r.amount,0) where account=r.account;
+ end if;
+end $f$;
+
+select paid_fixture.credit('00000000-0000-0000-0000-000000000001','concurrent-credit',100);
+select dblink_connect('paid_a','host=127.0.0.1 port=5432 dbname=postgres user=postgres password=test');
+select dblink_connect('paid_b','host=127.0.0.1 port=5432 dbname=postgres user=postgres password=test');
+select dblink_exec('paid_a','begin');
+select * from dblink('paid_a',$q$select paid_fixture.debit('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',80,'{"result":"one"}')$q$) as t(effect jsonb);
+select dblink_send_query('paid_b',$q$select paid_fixture.debit('00000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',80,'{"result":"two"}')$q$);
+select pg_sleep(0.2);
+do $$ begin if dblink_is_busy('paid_b')<>1 then raise exception 'second debit did not wait'; end if; end $$;
+select dblink_exec('paid_a','commit');
+select * from dblink_get_result('paid_b',false) as t(effect jsonb);
+do $$ begin
+ if dblink_error_message('paid_b') not like '%insufficient paid balance%' then raise exception 'second debit not rejected'; end if;
+ if (select available from paid_fixture.wallet)<>20 or (select count(*) from paid_fixture.spend)<>1 then raise exception 'concurrent double spend'; end if;
+end $$;
+select dblink_disconnect('paid_a');
+select dblink_disconnect('paid_b');
+drop schema paid_fixture cascade;
+\echo Paid ledger concurrent debit fixture passed
