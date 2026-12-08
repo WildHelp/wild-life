@@ -12,22 +12,28 @@ import java.util.function.Consumer;
 // Test IDs only. Do not enable before SSV, consent and device acceptance.
 final class WildRewardedAds {
     private static final boolean ROLLOUT = false;
+    private static final String INTERNAL_TEST_DEVICE_ID = "";
     private static final String APP_ID = "ca-app-pub-3940256099942544~3347511713";
     private static final String UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
     private final Activity activity;
     private final ConsentInformation consent;
-    private boolean closed, foreground, consentRequested, consentChecked, initializing, initialized, busy;
+    private boolean closed, foreground, consentRequested, consentChecked, initializing, initialized, busy, testDevice;
     WildRewardedAds(Activity activity) {
         this.activity=activity;
         consent=UserMessagingPlatform.getConsentInformation(activity);
     }
     boolean available(){return ROLLOUT&&!closed;}
     private boolean active(){return available()&&!activity.isFinishing()&&!activity.isDestroyed();}
-    private boolean canLoad(){return active()&&foreground&&consentChecked&&consent.canRequestAds()&&initialized;}
+    private boolean canLoad(){return active()&&foreground&&consentChecked&&consent.canRequestAds()&&initialized&&testDevice;}
     void resume(){foreground=true;if(!consentRequested)start();}
     void pause(){foreground=false;}
     private void start(){
         if(!active()||!foreground||consentRequested)return;
+        if(!INTERNAL_TEST_DEVICE_ID.matches("[0-9A-Fa-f]{32}"))return;
+        RequestConfiguration config=new RequestConfiguration.Builder().setTestDeviceIds(java.util.Collections.singletonList(INTERNAL_TEST_DEVICE_ID)).build();
+        if(!config.isTestDevice(activity))return;
+        MobileAds.setRequestConfiguration(config);
+        testDevice=true;
         consentRequested=true;
         consent.requestConsentInfoUpdate(activity,new ConsentRequestParameters.Builder().build(),
             ()->UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity,error->{
