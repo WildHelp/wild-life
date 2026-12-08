@@ -31,7 +31,7 @@ begin
  begin perform public.wild_credit_paid_purchase(a,'fake','new'); raise exception 'Expected invalid product'; exception when raise_exception then if sqlerrm<>'Invalid product' then raise; end if; end;
  if total<>2500 or (select count(*) from public.wild_paid_receipts)<>4 or exists(select 1 from public.wild_paid_wallets where user_id=b) then raise exception 'Ledger mismatch'; end if;
 end $$;
-do $
+do $$
 declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; o uuid:='10000000-0000-0000-0000-000000000001'; e jsonb:='{"kind":"test-effect"}';
 begin
  if public.wild_debit_paid_operation(a,o,500,e) is distinct from e then raise exception 'Debit failed'; end if;
@@ -42,11 +42,11 @@ begin
  begin perform public.wild_debit_paid_operation(b,o,500,e); raise exception 'Expected insufficient'; exception when raise_exception then if sqlerrm<>'Insufficient paid balance' then raise; end if; end;
  begin perform public.wild_debit_paid_operation(a,'10000000-0000-0000-0000-000000000002',2001,e); raise exception 'Expected insufficient'; exception when raise_exception then if sqlerrm<>'Insufficient paid balance' then raise; end if; end;
  if (select count(*) from public.wild_paid_operations)<>1 then raise exception 'Unexpected operation count'; end if;
-end $;
+end $$;
 reset role;
-do $ begin
+do $$ begin
  if has_function_privilege('authenticated','public.wild_debit_paid_operation(uuid,uuid,bigint,jsonb)','execute') or has_function_privilege('anon','public.wild_debit_paid_operation(uuid,uuid,bigint,jsonb)','execute') or has_table_privilege('authenticated','public.wild_paid_operations','insert') then raise exception 'Unsafe debit permissions'; end if;
-end $;
+end $$;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
 set role service_role;
 do $$ begin
