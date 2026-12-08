@@ -3,11 +3,13 @@ Deno.test("webhook security and menu routing", async () => {
  for(const [k,v] of Object.entries(env)) Deno.env.set(k,v);
  const calls:{url:string,body:any}[]=[];
  const original=globalThis.fetch;
+ let validProofHash=""; let used=false;
  globalThis.fetch=async (input,init)=>{
   const url=String(input),body=JSON.parse(String(init?.body??"{}"));
   calls.push({url,body});
   let result:unknown={ok:true};
   if(url.endsWith("/getMe")) result={ok:true,result:{username:"WildLegendSupportBot"}};
+  else if(url.endsWith("/wild_support_consume_activation")) {result=!used && body.p_hash===validProofHash; if(result) used=true;}
   else if(url.includes("/rpc/wild_support_language")) result="uk";
   else if(url.includes("/rpc/wild_support_active_ticket")) result=null;
   else if(url.includes("/rpc/")) throw new Error("Unexpected RPC");
@@ -21,6 +23,21 @@ Deno.test("webhook security and menu routing", async () => {
   assert((await handleWebhook(request(message("/start"),"wrong"))).status===403,"Invalid secret accepted");
   assert(calls.length===0,"Unauthorized request performed network calls");
   const activation={operation:"register_wild_support_webhook",url:"https://untrusted.invalid"};
+  const proof="a".repeat(64);
+  validProofHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(proof))),b=>b.toString(16).padStart(2,"0")).join("");
+  const proofRequest=(body:unknown,p:string)=>new Request("https://example.invalid",{method:"POST",headers:{"X-Wild-Support-Activation":p},body:JSON.stringify(body)});
+  assert((await handleWebhook(proofRequest(message("/start"),proof))).status===403,"Proof accepted for regular update");
+  assert(calls.length===0,"Regular update called network");
+  assert((await handleWebhook(proofRequest(activation,"b".repeat(64)))).status===403,"Wrong proof accepted");
+  assert(!calls.some(c=>c.url.endsWith("/setWebhook")),"Wrong proof registered webhook");
+  calls.length=0;
+  assert((await handleWebhook(proofRequest(activation,proof))).status===200,"One-time activation failed");
+  assert(calls.some(c=>c.url.endsWith("/setWebhook")),"No registration");
+  calls.length=0;
+  assert((await handleWebhook(proofRequest(activation,proof))).status===403,"Reused proof accepted");
+  assert(!calls.some(c=>c.url.endsWith("/setWebhook")),"Reused proof registered webhook");
+  calls.length=0;
+
   const serviceRequest=(body:unknown,key:string)=>new Request("https://example.invalid",{method:"POST",headers:{"Authorization":"Bearer "+key},body:JSON.stringify(body)});
   assert((await handleWebhook(serviceRequest(activation,"fake-anon-key"))).status===403,"Non-service key accepted");
   assert((await handleWebhook(serviceRequest(message("/start"),"fake-service-key"))).status===403,"Service key accepted for regular updates");
