@@ -218,5 +218,39 @@ do $$ begin if not exists(select 1 from paid_fixture.wallet where available=0 an
 \echo Paid ledger concurrent retries and refund fixture passed
 select dblink_disconnect('paid_a');
 select dblink_disconnect('paid_b');
+
+-- Prototype one durable entitlement lifecycle, independent of replaceable game saves.
+create table paid_fixture.item(account uuid not null, purchase_operation uuid not null, sold boolean not null default false, primary key(account,purchase_operation), foreign key(account,purchase_operation) references paid_fixture.spend(account,operation));
+create function paid_fixture.buy_fixture_item(a uuid,o uuid) returns void language plpgsql set search_path='' as $f$
+begin
+ perform paid_fixture.debit(a,o,50,'{"kind":"fixture-item"}');
+ insert into paid_fixture.item(account,purchase_operation) values(a,o) on conflict do nothing;
+end $f$;
+create function paid_fixture.sell_fixture_item(a uuid,o uuid) returns boolean language plpgsql set search_path='' as $f$
+begin
+ perform 1 from paid_fixture.wallet where account=a for update;
+ update paid_fixture.item set sold=true where account=a and purchase_operation=o and not sold;
+ if not found then return false; end if;
+ update paid_fixture.wallet set available=available+35 where account=a;
+ return true;
+end $f$;
+do $test$
+declare a uuid:='00000000-0000-0000-0000-000000000003'; b uuid:='00000000-0000-0000-0000-000000000004'; o uuid:='10000000-0000-0000-0000-000000000004'; saved jsonb;
+begin
+ perform paid_fixture.credit(a,'restore-fixture',100);
+ perform paid_fixture.credit(b,'other-fixture',100);
+ perform paid_fixture.buy_fixture_item(a,o);
+ perform paid_fixture.buy_fixture_item(a,o);
+ select jsonb_build_object('item',purchase_operation,'sold',sold) into saved from paid_fixture.item where account=a and purchase_operation=o;
+ if (select available from paid_fixture.wallet where account=a)<>50 then raise exception 'duplicate purchase effect'; end if;
+ if paid_fixture.sell_fixture_item(b,o) then raise exception 'cross-account sale'; end if;
+ if not paid_fixture.sell_fixture_item(a,o) then raise exception 'first sale failed'; end if;
+ -- Restored client snapshot still claims ownership; authoritative sold state wins.
+ if saved->>'sold'<>'false' then raise exception 'bad fixture snapshot'; end if;
+ perform paid_fixture.buy_fixture_item(a,o);
+ if paid_fixture.sell_fixture_item(a,(saved->>'item')::uuid) then raise exception 'restore resurrected sold item'; end if;
+ if (select available from paid_fixture.wallet where account=a)<>85 or (select available from paid_fixture.wallet where account=b)<>100 or not exists(select 1 from paid_fixture.item where account=a and purchase_operation=o and sold) then raise exception 'restore ledger mismatch'; end if;
+end $test$;
+\echo Paid entitlement restore prototype passed
 drop schema paid_fixture cascade;
 \echo Paid ledger concurrent debit fixture passed
