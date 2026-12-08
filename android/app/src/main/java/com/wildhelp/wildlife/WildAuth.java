@@ -705,6 +705,30 @@ final class WildAuth {
             });
         });
     }
+    // Only the authenticated native session may issue or deliver ad rewards.
+    void requestAdAction(String owner, JSONObject payload, java.util.function.Consumer<String> delivery) {
+        if(delivery==null)return;
+        if(!matchesPlayReceiptOwner(owner)||payload==null){delivery.accept("{}");return;}
+        final JSONObject current=session;
+        busy=true;label();
+        worker.execute(()->{
+            String raw="{}";
+            try{
+                JSONObject response=authenticatedPost(current,
+                    "https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/",
+                    "rewarded-ad",payload);
+                raw=response.put("accountId",owner).toString();
+                if("deliver".equals(payload.optString("action")))try{readCloudStatus(current);}catch(Exception ignored){}
+            }catch(Exception ignored){}
+            final String result=raw;
+            activity.runOnUiThread(()->{
+                if(closed||session!=current){delivery.accept("{}");return;}
+                busy=false;
+                if(matchesPlayReceiptOwner(owner))delivery.accept(result);else delivery.accept("{}");
+                label();
+            });
+        });
+    }
     // Native-only transport for a future verified purchase callback.
     // No WebView exposure, local credit or checkout activation.
     private JSONObject verifyPlayReceipt(JSONObject current, String product, String token) throws Exception {
