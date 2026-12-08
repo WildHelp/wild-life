@@ -42,3 +42,5 @@ jobs:
           deno-version: v2.x
       - name: Typecheck Telegram webhook
         run: deno check supabase/functions/wild-support/index.ts
+      - name: Test Telegram webhook without network
+        run: deno test --allow-env supabase/functions/wild-support/webhook_test.ts
