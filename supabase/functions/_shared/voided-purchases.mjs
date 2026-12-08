@@ -15,7 +15,10 @@ export async function reconcileVoids({fetchPage,recordVoid,maxPages=100}) {
     if (++pages>maxPages) throw new Error('Incomplete scan');
     const response=await fetchPage(token);
     if (!response || typeof response !== 'object' || Array.isArray(response)) throw new Error('Invalid page');
-    const entries=response.voidedPurchases ?? [];
+    // Google may omit the list when empty; explicit null or malformed
+    // pagination must not turn an incomplete scan into a fresh heartbeat.
+    if(response.tokenPagination!==undefined&&(!response.tokenPagination||typeof response.tokenPagination!=='object'||Array.isArray(response.tokenPagination)))throw new Error('Invalid pagination');
+    const entries=response.voidedPurchases===undefined?[]:response.voidedPurchases;
     if(!Array.isArray(entries)) throw new Error('Invalid void list');
     for(const entry of entries) {
       const v=normalizeVoid(entry);
@@ -25,7 +28,7 @@ export async function reconcileVoids({fetchPage,recordVoid,maxPages=100}) {
       else throw new Error('Void persistence failed');
     }
     token=response.tokenPagination?.nextPageToken;
-    if(token===undefined||token===null||token==='') return {pages,recorded,alreadyRecorded};
+    if(token===undefined||token==='') return {pages,recorded,alreadyRecorded};
     if(!validToken(token)||seen.has(token))throw new Error('Invalid pagination');
     seen.add(token);
   }
