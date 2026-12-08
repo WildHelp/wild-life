@@ -35,6 +35,11 @@ concurrency:
 jobs:
   bundle:
     runs-on: ubuntu-24.04
+    # Explicit DEV-only commit trigger for the 55005 candidate; ordinary pushes remain disabled.
+    env:
+      WILD_INTERNAL_BUILD: ${{ (inputs.internal_test == true || (github.event_name == 'push' && github.ref == 'refs/heads/integration/google-auth' && github.event.head_commit.message == 'ci: build internal monetization candidate 55005 [DEV ONLY]')) && 'true' || 'false' }}
+      WILD_INTERNAL_APP_MODE: ${{ (inputs.app_test_mode == true || (github.event_name == 'push' && github.ref == 'refs/heads/integration/google-auth' && github.event.head_commit.message == 'ci: build internal monetization candidate 55005 [DEV ONLY]')) && 'true' || 'false' }}
+      WILD_BUILD_VERSION: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/integration/google-auth' && github.event.head_commit.message == 'ci: build internal monetization candidate 55005 [DEV ONLY]') && '55005' || inputs.version_code || '55004' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -88,7 +93,7 @@ jobs:
         run: node --check wild-megan550.js && node --check knowledge550.js && node tests/megan-greeting.test.cjs
       - name: Prepare player assets and Play configuration
         env:
-          PLAY_VERSION_CODE: ${{ inputs.version_code || '55004' }}
+          PLAY_VERSION_CODE: ${{ env.WILD_BUILD_VERSION }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -172,12 +177,12 @@ jobs:
               shutil.copyfile(splash,res/'wild_splash550.png')
           PY
       - name: Configure internal-only monetization test
-        if: ${{ inputs.internal_test == true }}
+        if: ${{ env.WILD_INTERNAL_BUILD == 'true' }}
         env:
           WILD_TEST_ADMOB_APP_ID: ${{ vars.WILD_TEST_ADMOB_APP_ID || 'ca-app-pub-9335462100556914~2524414809' }}
           WILD_TEST_ADMOB_UNIT_ID: ${{ vars.WILD_TEST_ADMOB_UNIT_ID || 'ca-app-pub-9335462100556914/9891448137' }}
           WILD_TEST_ADMOB_DEVICE_ID: ${{ secrets.WILD_TEST_ADMOB_DEVICE_ID }}
-          WILD_TEST_ADMOB_APP_MODE: ${{ inputs.app_test_mode == true && 'true' || 'false' }}
+          WILD_TEST_ADMOB_APP_MODE: ${{ env.WILD_INTERNAL_APP_MODE }}
         run: python3 tests/configure_internal_monetization.py
       - name: Restore existing upload key
         env:
@@ -192,7 +197,7 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ '${{ inputs.internal_test == true }}' = 'true' ]; then
+          if [ '${{ env.WILD_INTERNAL_BUILD == 'true' }}' = 'true' ]; then
             gradle bundlePlayerRelease assemblePlayerRelease
           else
             gradle bundlePlayerRelease assemblePlayerRelease assembleDeveloperRelease
@@ -206,21 +211,21 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs play-output/WILD-LIFE.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.internal_test == true && 'WILD-LIFE-INTERNAL-MONETIZATION-AAB' || 'WILD-LIFE-AUTH-TEST-AAB' }}
+          name: ${{ env.WILD_INTERNAL_BUILD == 'true' && 'WILD-LIFE-INTERNAL-MONETIZATION-AAB' || 'WILD-LIFE-AUTH-TEST-AAB' }}
           path: play-output/WILD-LIFE-PLAY-TEST.aab
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.internal_test == true && 'WILD-LIFE-INTERNAL-MONETIZATION-APK' || 'WILD-LIFE-AUTH-TEST-APK' }}
+          name: ${{ env.WILD_INTERNAL_BUILD == 'true' && 'WILD-LIFE-INTERNAL-MONETIZATION-APK' || 'WILD-LIFE-AUTH-TEST-APK' }}
           path: play-output/WILD-LIFE.apk
           if-no-files-found: error
       - name: Verify and stage DEV APK
-        if: ${{ inputs.internal_test != true }}
+        if: ${{ env.WILD_INTERNAL_BUILD != 'true' }}
         run: |
           cp android/app/build/outputs/apk/developer/release/app-developer-release.apk play-output/WILD-LIFE-DEV.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs play-output/WILD-LIFE-DEV.apk
       - uses: actions/upload-artifact@v4
-        if: ${{ inputs.internal_test != true }}
+        if: ${{ env.WILD_INTERNAL_BUILD != 'true' }}
         with:
           name: WILD-LIFE-DEV-AUTH-TEST-APK
           path: play-output/WILD-LIFE-DEV.apk
