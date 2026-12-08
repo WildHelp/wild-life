@@ -1,7 +1,18 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { googleAccessToken } from "../_shared/google-play-auth.ts";
-import { reconcileVoids } from "../_shared/voided-purchases.mjs";
+import { reconcileVoids, classifyRtdn } from "../_shared/voided-purchases.mjs";
 
+import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
+const googleKeys=createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+async function googlePushAuthorized(req:Request){
+  const expectedEmail=Deno.env.get("WILD_RTDN_PUSH_EMAIL"),audience=Deno.env.get("WILD_RTDN_AUDIENCE");
+  const authorization=req.headers.get("Authorization");
+  if(!expectedEmail||!audience||!authorization?.startsWith("Bearer "))return false;
+  try{
+    const {payload}=await jwtVerify(authorization.slice(7),googleKeys,{issuer:["https://accounts.google.com","accounts.google.com"],audience,algorithms:["RS256"],requiredClaims:["exp","iat","email","email_verified"]});
+    return payload.email===expectedEmail&&payload.email_verified===true;
+  }catch{return false;}
+}
 const PACKAGE_NAME="com.wildhelp.wildlife";
 const reply=(body:unknown,status=200)=>Response.json(body,{status});
 async function authorized(req:Request){
@@ -16,7 +27,19 @@ async function authorized(req:Request){
 }
 export async function handleReconciliation(req:Request){
   if(req.method!=="POST")return reply({error:"Method not allowed"},405);
-  if(!await authorized(req))return reply({error:"Unauthorized"},401);
+  const scheduled=await authorized(req);
+  if(!scheduled){
+    if(!await googlePushAuthorized(req))return reply({error:"Unauthorized"},401);
+    const subscription=Deno.env.get("WILD_RTDN_SUBSCRIPTION");
+    if(!subscription)return reply({error:"RTDN unavailable"},503);
+    let kind;
+    try{
+      const raw=await req.text();
+      if(raw.length>100000)return reply({error:"Invalid notice"},400);
+      kind=classifyRtdn(JSON.parse(raw),subscription,PACKAGE_NAME);
+    }catch{return reply({error:"Invalid notice"},400);}
+    if(kind!=="scan")return reply({success:true,kind});
+  }
   if(Deno.env.get("WILD_PAID_WALLET_READY")!=="true"||Deno.env.get("WILD_VOID_RECONCILE_ENABLED")!=="true")return reply({error:"Reconciliation disabled"},503);
   try{
     const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
