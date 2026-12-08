@@ -416,7 +416,7 @@
   };
   // Read-only, account-scoped projection. Never merge these values into s,
   // the local inventory, or a restorable cloud save.
-  let paidSnapshot=null, paidNotice=null, paidAutoOwner=null, paidAutoAt=0;
+  let paidSnapshot=null, paidNotice=null, paidAutoOwner=null, paidAutoAt=0, paidAutoReceiptRevision=-1;
   const paidInt=n=>Number.isSafeInteger(n)&&n>=0;
   function paidAvailable(a){
     try{return !!a.connected && !!a.accountId && bridge.paidCaseAvailable()===true &&
@@ -773,8 +773,28 @@
     return item?Math.max(local,[1,3,5,8][item.rarity]):local;
   };
   }
+  // An attempt may commit a credit even when its response is lost. A changed
+  // native receipt counter invalidates the cached wallet immediately.
+  function refreshPaidSnapshot(a){
+    if(!paidAvailable(a)){
+      paidAutoOwner=null;paidAutoAt=0;paidAutoReceiptRevision=-1;return;
+    }
+    const revision=paidInt(a.paidReceiptRevision)?a.paidReceiptRevision:0;
+    if(paidAutoOwner!==a.accountId||revision!==paidAutoReceiptRevision)paidSnapshot=null;
+    if(a.busy)return;
+    if(paidAutoOwner===a.accountId&&revision===paidAutoReceiptRevision&&Date.now()-paidAutoAt<60000)return;
+    const owner=a.accountId;
+    paidAutoOwner=owner;paidAutoAt=Date.now();paidAutoReceiptRevision=revision;
+    setTimeout(()=>{
+      const current=state();
+      if(!paidAvailable(current)||current.accountId!==owner)return;
+      if(current.busy){paidAutoAt=0;paidAutoReceiptRevision=-1;return;}
+      bridge.requestPaidCaseState(owner);
+    },0);
+  }
   function refresh() {
     const a=state();
+    refreshPaidSnapshot(a);
     projectPaid(a);
     if(autoInFlight&&!a.busy&&a.message)scheduleAutomaticRetry();
     const status=a.busy?'З’єднання…':a.connected?'Google підключено':'Гостьовий режим';
@@ -798,14 +818,6 @@
       document.querySelectorAll(selector).forEach(el=>el.disabled=true);
     }
     tryAutomaticReward(a);
-    // Refresh once on sign-in and periodically, without recursively requesting
-    // state from the native busy/idle notification.
-    if(!paidAvailable(a)){paidAutoOwner=null;paidAutoAt=0;}
-    else if(!a.busy&&(paidAutoOwner!==a.accountId||Date.now()-paidAutoAt>=60000)){
-      paidAutoOwner=a.accountId;paidAutoAt=Date.now();
-      const owner=a.accountId;
-      setTimeout(()=>{const current=state();if(paidAvailable(current)&&current.accountId===owner&&!current.busy)bridge.requestPaidCaseState(owner);},0);
-    }
   }
   window.wildOpenAccount550=open;
   window.wildAccountChanged=refresh;
