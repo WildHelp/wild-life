@@ -47,6 +47,23 @@ reset role;
 do $$ begin
  if has_function_privilege('authenticated','public.wild_debit_paid_operation(uuid,uuid,bigint,jsonb)','execute') or has_function_privilege('anon','public.wild_debit_paid_operation(uuid,uuid,bigint,jsonb)','execute') or has_table_privilege('authenticated','public.wild_paid_operations','insert') then raise exception 'Unsafe debit permissions'; end if;
 end $$;
+set role service_role;
+do $case_test$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; batch uuid:='20000000-0000-0000-0000-000000000001'; op uuid:='20000000-0000-0000-0000-000000000002'; op2 uuid:='20000000-0000-0000-0000-000000000003'; first_result jsonb:='{"kind":"equipment","reward":{"type":"coins","amount":50}}'; second_result jsonb:='{"kind":"equipment","reward":{"type":"xp","amount":25}}';
+begin
+ perform public.wild_buy_paid_case_batch(a,batch,'equipment',1);
+ perform public.wild_buy_paid_case_batch(a,batch,'equipment',1);
+ if (select available from public.wild_paid_wallets where user_id=a)<>1500 then raise exception 'Case duplicate debit'; end if;
+ begin perform public.wild_buy_paid_case_batch(a,batch,'premium',1); raise exception 'Expected conflict'; exception when raise_exception then if sqlerrm<>'Operation conflict' then raise; end if; end;
+ begin perform public.wild_buy_paid_case_batch(a,op2,'premium',2); raise exception 'Expected invalid quantity'; exception when raise_exception then if sqlerrm<>'Invalid case selection' then raise; end if; end;
+ begin perform public.wild_open_paid_case(a,op,batch,'{"kind":"premium","reward":{}}'); raise exception 'Expected invalid outcome'; exception when raise_exception then if sqlerrm<>'Invalid trusted outcome' then raise; end if; end;
+ if public.wild_open_paid_case(a,op,batch,first_result) is distinct from first_result then raise exception 'Opening failed'; end if;
+ if public.wild_open_paid_case(a,op,batch,second_result) is distinct from first_result then raise exception 'Opening rerolled'; end if;
+ begin perform public.wild_open_paid_case(b,op2,batch,second_result); raise exception 'Expected isolation'; exception when raise_exception then if sqlerrm<>'Case unavailable' then raise; end if; end;
+ begin perform public.wild_open_paid_case(a,op2,batch,second_result); raise exception 'Expected exhaustion'; exception when raise_exception then if sqlerrm<>'Case unavailable' then raise; end if; end;
+ if (public.wild_buy_paid_case_batch(a,batch,'equipment',1)->>'remaining')::integer<>0 then raise exception 'Consumed case restored'; end if;
+end $case_test$;
+reset role;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
 set role service_role;
 do $$ begin
