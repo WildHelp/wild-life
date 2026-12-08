@@ -4,6 +4,7 @@ create role anon;
 create role authenticated;
 create role service_role bypassrls;
 \ir ../supabase/sql/wild_support_candidate.sql
+\ir ../supabase/sql/wild_support_retention_candidate.sql
 begin;
 do $$
 begin
@@ -44,3 +45,28 @@ begin
 end $$;
 rollback;
 \echo WILD SUPPORT SQL regression passed
+
+begin;
+do $$
+begin
+ if has_function_privilege('anon','wild_support.purge_expired_metadata()','EXECUTE') or has_function_privilege('authenticated','wild_support.purge_expired_metadata()','EXECUTE') then raise exception 'Retention exposed'; end if;
+end $$;
+set local role service_role;
+insert into wild_support.preferences(chat_id,lang,updated_at) values
+(201,'uk',now()-interval '366 days'),(202,'en',now()-interval '366 days'),(203,'uk',now()-interval '364 days'),(204,'uk',now()-interval '366 days');
+insert into wild_support.tickets(chat_id,category,lang,status,created_at,closed_at) values
+(201,'support','uk','closed',now()-interval '100 days',now()-interval '91 days'),
+(202,'support','en','new',now()-interval '500 days',null),
+(204,'support','uk','closed',now()-interval '100 days',now()-interval '89 days');
+insert into wild_support.received_updates(update_id,received_at) values (201,now()-interval '8 days'),(202,now()-interval '6 days');
+do $$
+declare r jsonb;
+begin
+ r:=wild_support.purge_expired_metadata();
+ if r is distinct from '{"tickets":1,"preferences":1,"updates":1}'::jsonb then raise exception 'Unexpected retention counts: %',r; end if;
+ if exists(select 1 from wild_support.tickets where chat_id=201) or exists(select 1 from wild_support.preferences where chat_id=201) or exists(select 1 from wild_support.received_updates where update_id=201) then raise exception 'Expired records retained'; end if;
+ if (select count(*) from wild_support.tickets where chat_id in (202,204))<>2 or (select count(*) from wild_support.preferences where chat_id in (202,203,204))<>3 or not exists(select 1 from wild_support.received_updates where update_id=202) then raise exception 'Protected records deleted'; end if;
+ if wild_support.purge_expired_metadata() is distinct from '{"tickets":0,"preferences":0,"updates":0}'::jsonb then raise exception 'Retention not idempotent'; end if;
+end $$;
+rollback;
+\echo WILD SUPPORT retention regression passed
