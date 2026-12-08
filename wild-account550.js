@@ -668,7 +668,7 @@
     const rank=[0,1,3,4,2];
     const a=state();
     if(!Number.isInteger(index)||index<0||index>=types.length||!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId)return local;
-    try{if(paidPending(a.accountId))return local;}catch(_){return local;}
+    try{if(paidPending(a.accountId)||paidXpPending(a.accountId))return local;}catch(_){return local;}
     let tier=local;
     for(const p of paidSnapshot.premium)if(p.item===types[index]&&rank[p.tier]>(rank[tier]||0))tier=p.tier;
     return tier;
@@ -688,59 +688,9 @@
     return item?Math.max(local,[1,3,5,8][item.rarity]):local;
   };
   }
-  // Server premium ownership is projected, never inserted into saleable local stock.
-  // Share the existing per-level use counter with local permanent items.
-  function paidPremiumTier(i){
-    const a=state();
-    if(!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId)return 0;
-    try{if(paidPending(a.accountId)||paidXpPending(a.accountId))return 0;}catch(_){return 0;}
-    const name=['shoes','textbook','calculator','notebook','headphones','watch'][i];
-    if(!name)return 0;
-    return paidSnapshot.premium.filter(p=>p.item===name).reduce((best,p)=>[0,1,3,4,2][p.tier]>[0,1,3,4,2][best]?p.tier:best,0);
-  }
-  function paidPremiumLimit(i){
-    const tier=paidPremiumTier(i);
-    return tier&&typeof uses504==='function'?uses504(tier):0;
-  }
-  window.wildUsePaidPremium=function(i){
-    if(!Number.isInteger(i)||i<0||i>5||typeof s==='undefined'||typeof q==='undefined'||!q||
-       typeof locked==='undefined'||locked||q.hard||usedItem||!remaining(mode)||(i===2&&mode!==0))return;
-    const limit=paidPremiumLimit(i);
-    if(!limit||!Array.isArray(s.usedLevel)||!paidInt(s.usedLevel[i])||s.usedLevel[i]>=limit)return;
-    s.usedLevel[i]++;usedItem=true;save();
-    if(i===0){s.skipUses[mode]++;save();answer(q.options.indexOf(q[1]));s.correct--;save();feedback=feedback.replace('✓ Правильно!','Пропущено за допомогою кросівок');}
-    if(i===1||i===2)hidden=shuffle(q.options.map((x,j)=>j).filter(j=>q.options[j]!==q[1])).slice(0,i===1?2:1);
-    if(i===3)retry=true;
-    if(i===4){make();usedItem=true;}
-    if(i===5)double=true;
-    save();render();
-  };
-  function projectPaidPremium(){
-    if(typeof page==='undefined'||page!=='quiz'||typeof q==='undefined'||!q||locked||q.hard||usedItem)return;
-    const app=document.getElementById('app');
-    if(!app)return;
-    const section=app.querySelector('section');
-    if(!section)return;
-    const old=section.querySelector('[data-wl-premium-abilities]');
-    if(old)old.remove();
-    const box=document.createElement('div');box.dataset.wlPremiumAbilities='';box.className='choices';
-    const names=['Кросівки','Підручник','Калькулятор','Блокнот','Навушники','Годинник'];
-    for(let i=0;i<6;i++){
-      const limit=paidPremiumLimit(i);
-      if(!limit||(i===2&&mode!==0))continue;
-      const local=typeof uses504==='function'?uses504(s.bag?.[i]||0):0;
-      if(local>=limit)continue;
-      const b=document.createElement('button');b.type='button';
-      const left=Math.max(0,limit-(s.usedLevel?.[i]||0));
-      b.textContent=names[i]+' · серверний · '+left+'/'+limit;
-      b.disabled=!left;b.onclick=()=>window.wildUsePaidPremium(i);box.append(b);
-    }
-    if(box.childNodes.length)section.append(box);
-  }
   function refresh() {
     const a=state();
     projectPaid(a);
-    projectPaidPremium();
     if(autoInFlight&&!a.busy&&a.message)scheduleAutomaticRetry();
     const status=a.busy?'З’єднання…':a.connected?'Google підключено':'Гостьовий режим';
     document.querySelectorAll('[data-wl-status]').forEach(el=>el.textContent=status);
