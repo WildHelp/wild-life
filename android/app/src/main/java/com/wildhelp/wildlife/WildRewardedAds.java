@@ -81,7 +81,7 @@ final class WildRewardedAds {
     }
     private void show(RewardedAd ad,String attempt,Consumer<String> status){
         try{
-            ad.setServerSideVerificationOptions(new ServerSideVerificationOptions.Builder().setCustomData(attempt).build());
+            ad.setServerSideVerificationOptions(new ServerSideVerificationOptions("",attempt));
             ad.setAdEventCallback(new RewardedAdEventCallback(){
                 @Override public void onAdDismissedFullScreenContent(){activity.runOnUiThread(()->finish(status,"dismissed"));}
                 @Override public void onAdFailedToShowFullScreenContent(FullScreenContentError error){activity.runOnUiThread(()->finish(status,"unavailable"));}
