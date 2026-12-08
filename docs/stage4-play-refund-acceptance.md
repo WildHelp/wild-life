@@ -46,4 +46,24 @@ References:
 - https://cloud.google.com/pubsub/docs/authenticate-push-subscriptions
 - https://developer.android.com/google/play/billing/test
 
+## Acceptance evidence (do not record raw purchase tokens)
+For every test, record build commit/versionCode, test-track account label, product ID, expected/actual server paid balance and debt, Play order status, whether a receipt is pending/consumed, and PASS/FAIL. Use masked order IDs only; never include service-account credentials, auth tokens or full receipt tokens in screenshots or GitHub logs.
+
+| Case | Expected result | Device evidence |
+| --- | --- | --- |
+| Four packs 100/250/500/1650 | Exactly the configured quantity, price from Play, once per purchase | Not run |
+| Cancel or declined payment | No credit; retry remains possible | Not run |
+| Pending purchase | No credit until PURCHASED | Not run |
+| Loss of connection after payment | Play rediscovery and one authoritative credit | Not run |
+| Credit succeeds but consume fails | Same receipt retries without extra credit | Not run |
+| Successful credit and consume, then response lost | Wallet refreshed from server, no extra credit | Not run |
+| Restart/reinstall before verification | Recover completed unconsumed receipt for the original account | Not run |
+| Switch accounts | Never transfer another account's receipt | Not run |
+| Refund unspent 250 coins | Reverse 250; paid available 0, debt 0 | Not run |
+| Refund 250 after spending 100 | Reverse available 150; debt 100; free gameplay unchanged | Not run |
+| Future credit 250 with debt 100 | Debt 0; available rises by 150 | Not run |
+| Duplicate void / void-before-credit | No second reversal or new credit | Not run |
+| Delayed or malformed reconciliation | Stale checkout refused; existing receipt recovery still possible | Not run |
+| Restore connection and complete scan | Checkout readiness restored only after successful scan | Not run |
+
 A passed CI and signed test bundle are engineering evidence, not evidence that real Google Play payments or hosted refunds have succeeded.
