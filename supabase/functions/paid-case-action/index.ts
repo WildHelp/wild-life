@@ -50,6 +50,11 @@ Deno.serve(async (req) => {
       const {data,error}=await db.rpc("wild_sell_paid_equipment",{p_user_id:user.id,p_opening_id:body.opening_id});
       return error?rejected(error,["Item unavailable","Item equipped"]):reply({result:data});
     }
+    if(body.action === "deliver_xp") {
+      if(!uuid(body.opening_id)||!Number.isSafeInteger(body.revision)||body.revision<1||!body.payload||typeof body.payload!=="object"||Array.isArray(body.payload)||new TextEncoder().encode(JSON.stringify(body.payload)).length>262144) return reply({error:"Invalid XP delivery"},400);
+      const {data,error}=await db.rpc("wild_deliver_paid_xp",{p_user_id:user.id,p_opening_id:body.opening_id,p_revision:body.revision,p_payload:body.payload});
+      return error?rejected(error,["XP unavailable","Invalid XP delivery","Invalid XP save","XP requires reconciliation"]):reply({result:data});
+    }
     if(body.action === "claim") {
       if(!uuid(body.opening_id)) return reply({error:"Invalid claim"},400);
       const {data,error}=await db.rpc("wild_claim_paid_case",{p_user_id:user.id,p_opening_id:body.opening_id});
