@@ -800,7 +800,7 @@
   const adNames=['Кросівки','Підручник','Калькулятор','Блокнот','Навушники','Годинник'];
   const adFields=['adRewardRevision550','adRewardOwner550','adRewardLast550'];
   const adKey=owner=>'wild.ad.pending.v1.'+owner;
-  let adSnapshot=null,adMessage='',adWatching=false,adWatchOwner=null;
+  let adSnapshot=null,adMessage='',adWatching=false,adWatchOwner=null,adAutoAttempted='';
   function adAvailable(a){try{return !!a.connected&&!!a.accountId&&bridge.rewardedAdsAvailable()===true&&typeof bridge.requestAdState==='function';}catch(_){return false;}}
   function adValidEffect(e){
     return !!e&&((e.kind==='free_coins'&&e.coins===10)||(e.kind==='golden_case'&&e.quantity===1)||(e.kind==='temporary_item'&&adItems.includes(e.item)&&e.tier===1&&e.quantity===1));
@@ -911,6 +911,7 @@
         }
         adMessage='Нагороду отримано!';adSnapshot=null;
         if(typeof render==='function')render();
+        setTimeout(adRefresh,800);
       }else if(r.status==='recovery_required'){
         adJournal({...p,recovery:true});adMessage='Нагороду зараховано у хмарі. Відновіть актуальну копію через Акаунт.';
       }else adMessage='Нагорода очікує підтвердження.';
@@ -931,6 +932,20 @@
       adSnapshot={accountId:a.accountId,day:v.day,counts:v.counts,rewards:v.rewards,pending:v.pending};
     }catch(_){adSnapshot=null;}
     projectAds();
+    // Automatically claim a verified entitlement if the existing cloud save
+    // matches. Never silently overwrite cloud progress to make a claim work.
+    if(adSnapshot?.rewards.length&&a.cloudAvailable&&paidInt(a.cloudRevision)&&a.cloudRevision>0){
+      const id=adSnapshot.rewards[0].id,owner=a.accountId,revision=a.cloudRevision;
+      const key=owner+':'+revision+':'+id;
+      if(adAutoAttempted!==key){
+        setTimeout(()=>{
+          const current=state();
+          if(!adAvailable(current)||current.accountId!==owner||current.cloudRevision!==revision||current.busy||
+             adRewardBlocked(current)||paidXpBlocked()||rewardPending()||adSnapshot?.accountId!==owner||!adSnapshot.rewards.some(x=>x.id===id))return;
+          adAutoAttempted=key;adRequestDelivery(id);
+        },0);
+      }
+    }
   };
   window.wildAdEvent550=function(owner,status){
     const a=state();if(owner!=='privacy'&&owner!==a.accountId)return;
