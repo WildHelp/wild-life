@@ -11,6 +11,15 @@ on:
       - 'tests/wallet_concurrency.sh'
       - '.github/workflows/wallet-test.yml'
   workflow_dispatch:
+    inputs:
+      internal_test:
+        description: 'Internal monetization acceptance only (never publish this build)'
+        type: boolean
+        default: false
+      version_code:
+        description: 'Unused Play versionCode; verify in Play Console first'
+        type: string
+        default: '55004'
 
 permissions:
   contents: read
@@ -75,7 +84,7 @@ jobs:
         run: node --check wild-megan550.js && node --check knowledge550.js && node tests/megan-greeting.test.cjs
       - name: Prepare player assets and Play configuration
         env:
-          PLAY_VERSION_CODE: '55003'
+          PLAY_VERSION_CODE: ${{ inputs.version_code || '55003' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -158,6 +167,13 @@ jobs:
               shutil.copyfile(file,res/'wild_icon.png')
               shutil.copyfile(splash,res/'wild_splash550.png')
           PY
+      - name: Configure internal-only monetization test
+        if: ${{ inputs.internal_test == true }}
+        env:
+          WILD_TEST_ADMOB_APP_ID: ${{ vars.WILD_TEST_ADMOB_APP_ID }}
+          WILD_TEST_ADMOB_UNIT_ID: ${{ vars.WILD_TEST_ADMOB_UNIT_ID }}
+          WILD_TEST_ADMOB_DEVICE_ID: ${{ secrets.WILD_TEST_ADMOB_DEVICE_ID }}
+        run: python3 tests/configure_internal_monetization.py
       - name: Restore existing upload key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -170,7 +186,12 @@ jobs:
         working-directory: android
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: gradle bundlePlayerRelease assemblePlayerRelease assembleDeveloperRelease
+        run: |
+          if [ '${{ inputs.internal_test == true }}' = 'true' ]; then
+            gradle bundlePlayerRelease assemblePlayerRelease
+          else
+            gradle bundlePlayerRelease assemblePlayerRelease assembleDeveloperRelease
+          fi
       - name: Verify and stage
         run: |
           mkdir -p play-output
@@ -180,19 +201,21 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs play-output/WILD-LIFE.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: WILD-LIFE-AUTH-TEST-AAB
+          name: ${{ inputs.internal_test == true && 'WILD-LIFE-INTERNAL-MONETIZATION-AAB' || 'WILD-LIFE-AUTH-TEST-AAB' }}
           path: play-output/WILD-LIFE-PLAY-TEST.aab
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: WILD-LIFE-AUTH-TEST-APK
+          name: ${{ inputs.internal_test == true && 'WILD-LIFE-INTERNAL-MONETIZATION-APK' || 'WILD-LIFE-AUTH-TEST-APK' }}
           path: play-output/WILD-LIFE.apk
           if-no-files-found: error
       - name: Verify and stage DEV APK
+        if: ${{ inputs.internal_test != true }}
         run: |
           cp android/app/build/outputs/apk/developer/release/app-developer-release.apk play-output/WILD-LIFE-DEV.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs play-output/WILD-LIFE-DEV.apk
       - uses: actions/upload-artifact@v4
+        if: ${{ inputs.internal_test != true }}
         with:
           name: WILD-LIFE-DEV-AUTH-TEST-APK
           path: play-output/WILD-LIFE-DEV.apk
