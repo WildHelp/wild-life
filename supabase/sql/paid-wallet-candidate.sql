@@ -437,4 +437,27 @@ end $void$;
 revoke all on function public.wild_void_paid_purchase(text,timestamptz) from public,anon,authenticated;
 grant execute on function public.wild_void_paid_purchase(text,timestamptz) to service_role;
 
+-- A full scan is marked complete only after every returned void was persisted.
+-- Keep checkout closed if the refund reconciliation heartbeat becomes stale.
+create table public.wild_paid_reconciliation (
+ singleton boolean primary key default true check(singleton),
+ completed_at timestamptz not null
+);
+alter table public.wild_paid_reconciliation enable row level security;
+revoke all on public.wild_paid_reconciliation from public,anon,authenticated;
+grant select,insert,update on public.wild_paid_reconciliation to service_role;
+create function public.wild_mark_void_scan_complete(p_started_at timestamptz)
+returns void language plpgsql security invoker set search_path='' as $scan$
+begin
+ if p_started_at is null or p_started_at>now() or p_started_at<now()-interval '1 hour' then raise exception 'Invalid scan timestamp'; end if;
+ insert into public.wild_paid_reconciliation(singleton,completed_at) values(true,p_started_at)
+ on conflict(singleton) do update set completed_at=greatest(public.wild_paid_reconciliation.completed_at,excluded.completed_at);
+end $scan$;
+create function public.wild_paid_checkout_ready()
+returns boolean language sql stable security invoker set search_path='' as $ready$
+ select exists(select 1 from public.wild_paid_reconciliation where singleton and completed_at between now()-interval '6 hours' and now());
+$ready$;
+revoke all on function public.wild_mark_void_scan_complete(timestamptz),public.wild_paid_checkout_ready() from public,anon,authenticated;
+grant execute on function public.wild_mark_void_scan_complete(timestamptz),public.wild_paid_checkout_ready() to service_role;
+
 commit;
