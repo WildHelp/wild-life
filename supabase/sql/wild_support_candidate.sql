@@ -72,25 +72,25 @@ grant execute on function public.wild_support_language(bigint,text),public.wild_
 -- Claim a short delivery lease, preventing concurrent notifications. A failed
 -- or crashed attempt can be retried after expiry; Telegram has no exactly-once key.
 create function public.wild_support_claim_notice(p_ticket_id bigint,p_attempt uuid)
-returns boolean language plpgsql security invoker set search_path='' as $
+returns boolean language plpgsql security invoker set search_path='' as $$
 begin
  if p_attempt is null then raise exception 'Missing attempt' using errcode='22023'; end if;
  update wild_support.tickets set notify_attempt=p_attempt,notify_lease_until=now()+interval '60 seconds'
  where id=p_ticket_id and status<>'closed' and notified_at is null
  and (notify_lease_until is null or notify_lease_until<=now());
  return found;
-end $;
+end $$;
 create function public.wild_support_finish_notice(p_ticket_id bigint,p_attempt uuid,p_sent boolean)
-returns boolean language plpgsql security invoker set search_path='' as $
+returns boolean language plpgsql security invoker set search_path='' as $$
 begin
  if p_attempt is null or p_sent is null then raise exception 'Invalid receipt' using errcode='22023'; end if;
  update wild_support.tickets set notified_at=case when p_sent then now() else notified_at end,
  notify_attempt=null,notify_lease_until=null
  where id=p_ticket_id and notify_attempt=p_attempt and notified_at is null;
  return found;
-end $;
+end $$;
 create function public.wild_support_close_ticket(p_ticket_id bigint)
-returns jsonb language plpgsql security invoker set search_path='' as $
+returns jsonb language plpgsql security invoker set search_path='' as $$
 declare target bigint; result jsonb;
 begin
  select chat_id into target from wild_support.tickets where id=p_ticket_id;
@@ -100,23 +100,23 @@ begin
  where id=p_ticket_id and status<>'closed'
  returning jsonb_build_object('id',id,'chat_id',chat_id,'lang',lang) into result;
  return result;
-end $;
+end $$;
 revoke all on function public.wild_support_claim_notice(bigint,uuid),public.wild_support_finish_notice(bigint,uuid,boolean),public.wild_support_close_ticket(bigint) from public,anon,authenticated;
 grant execute on function public.wild_support_claim_notice(bigint,uuid),public.wild_support_finish_notice(bigint,uuid,boolean),public.wild_support_close_ticket(bigint) to service_role;
 
 -- Resolve a ticket only for its owner, or for the trusted administrator
 -- path in the webhook (administrator identity is checked before calling RPC).
 create function public.wild_support_active_ticket(p_ticket_id bigint,p_chat_id bigint)
-returns jsonb language sql stable security invoker set search_path='' as $
+returns jsonb language sql stable security invoker set search_path='' as $$
  select jsonb_build_object('id',id,'chat_id',chat_id,'category',category,'lang',lang,'status',status)
  from wild_support.tickets where id=p_ticket_id and status<>'closed'
  and (p_chat_id is null or chat_id=p_chat_id)
-$;
+$$;
 create function public.wild_support_list_tickets(p_chat_id bigint)
-returns jsonb language sql stable security invoker set search_path='' as $
+returns jsonb language sql stable security invoker set search_path='' as $$
  select coalesce(jsonb_agg(jsonb_build_object('id',id,'category',category,'lang',lang,'status',status) order by id),'[]'::jsonb)
  from wild_support.tickets where chat_id=p_chat_id and status<>'closed'
-$;
+$$;
 revoke all on function public.wild_support_active_ticket(bigint,bigint),public.wild_support_list_tickets(bigint) from public,anon,authenticated;
 grant execute on function public.wild_support_active_ticket(bigint,bigint),public.wild_support_list_tickets(bigint) to service_role;
 commit;
