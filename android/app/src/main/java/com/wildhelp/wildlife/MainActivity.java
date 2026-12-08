@@ -394,6 +394,9 @@ public class MainActivity extends Activity implements SensorEventListener {
                 if (game != null) game.evaluateJavascript(
                     "try{if(window.wildAccountChanged)window.wildAccountChanged()}finally{if(window.wildStartAccountChanged550)window.wildStartAccountChanged550()}", null);
             });
+            billingCatalog.setReceiptReceiver((owner, product, token) -> {
+                if (auth != null) auth.dispatchPlayReceipt(owner, product, token);
+            });
             game.addJavascriptInterface(new AccountBridge(), "WildAccount");
         }
         setContentView(root);
