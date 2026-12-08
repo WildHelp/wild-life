@@ -79,6 +79,18 @@ reset role;
 do $claim_grants$ begin
  if has_function_privilege('authenticated','public.wild_claim_paid_case(uuid,uuid)','execute') or has_function_privilege('anon','public.wild_claim_paid_case(uuid,uuid)','execute') then raise exception 'Unsafe claim permission'; end if;
 end $claim_grants$;
+set role service_role;
+do $entitlement_test$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; batch uuid:='40000000-0000-0000-0000-000000000001'; op uuid:='40000000-0000-0000-0000-000000000002'; v jsonb;
+begin
+ perform public.wild_buy_paid_case_batch(a,batch,'premium',1);
+ perform public.wild_open_paid_case(a,op,batch,'{"kind":"premium","reward":{"xp":20,"tier":2,"item":"shoes"}}');
+ v:=public.wild_claim_paid_case(a,op);
+ if (v->>'xp_credited')::integer<>20 or v->'item' is distinct from '{"kind":"premium","tier":2,"item":"shoes"}'::jsonb then raise exception 'Entitlement mismatch'; end if;
+ if public.wild_claim_paid_case(a,op) is distinct from v then raise exception 'Entitlement replay mismatch'; end if;
+ if (select count(*) from public.wild_paid_case_claims where user_id=a)<>2 or (select available from public.wild_paid_wallets where user_id=a)<>1450 then raise exception 'Entitlement duplicate or balance mismatch'; end if;
+end $entitlement_test$;
+reset role;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
 set role service_role;
 do $$ begin
