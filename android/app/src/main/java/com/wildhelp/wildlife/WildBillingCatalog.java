@@ -54,6 +54,7 @@ final class WildBillingCatalog implements AutoCloseable {
 
     // Checkout remains disabled until paid balance delivery is authoritative.
     private static final boolean CHECKOUT_ENABLED = false;
+    boolean checkoutRolloutEnabled() { return CHECKOUT_ENABLED; }
     private boolean launching;
     void prepareCheckout(String productId, String owner, java.util.function.BooleanSupplier stillEligible) {
         if (!CHECKOUT_ENABLED || closed || launching || !client.isReady()
