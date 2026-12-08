@@ -407,8 +407,66 @@
       if(result.applied&&typeof window.wildShowGoogleReward==='function')window.wildShowGoogleReward(100,result.save.coins);
     }catch(_){/* retain pending journal; never overwrite changed gameplay */}
   };
+  // Read-only, account-scoped projection. Never merge these values into s,
+  // the local inventory, or a restorable cloud save.
+  let paidSnapshot=null;
+  const paidInt=n=>Number.isSafeInteger(n)&&n>=0;
+  function paidAvailable(a){
+    try{return !!a.connected && !!a.accountId && bridge.paidCaseAvailable()===true &&
+      typeof bridge.requestPaidCaseState==='function';}catch(_){return false;}
+  }
+  function projectPaid(a){
+    if(!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId)paidSnapshot=null;
+    const dialog=document.getElementById('wlAccountDialog');
+    if(!dialog)return;
+    let panel=dialog.querySelector('[data-wl-paid-panel]');
+    if(!panel){
+      panel=document.createElement('section');
+      panel.dataset.wlPaidPanel='';
+      const heading=document.createElement('p');heading.textContent='Придбані монети та серверні нагороди';
+      const info=document.createElement('p');info.dataset.wlPaidInfo='';info.setAttribute('role','status');
+      const button=document.createElement('button');button.type='button';button.textContent='Оновити серверні нагороди';
+      button.onclick=()=>{const current=state();if(paidAvailable(current)&&!current.busy)bridge.requestPaidCaseState(current.accountId);};
+      panel.append(heading,info,button);
+      dialog.querySelector('.wlAccountActions')?.before(panel);
+    }
+    panel.hidden=!paidAvailable(a);
+    panel.querySelector('button').disabled=!!a.busy;
+    const info=panel.querySelector('[data-wl-paid-info]');
+    if(!paidSnapshot){info.textContent='Серверний баланс ще не завантажено.';return;}
+    const v=paidSnapshot;
+    info.textContent='Монети: '+v.balance.toLocaleString('uk-UA')+
+      ' · Кейси: '+v.cases+' · Нагороди XP: '+v.xp+
+      ' · Предмети: '+v.items+(v.debt?' · Борг: '+v.debt:'')+
+      '. XP та предмети поки не застосовані до персонажа.';
+  }
+  window.wildReceivePaidCaseState=function(raw){
+    const a=state();
+    if(!paidAvailable(a))return;
+    try{
+      const v=JSON.parse(raw);
+      if(v.accountId!==a.accountId||!paidInt(v.wallet?.available)||!paidInt(v.wallet?.debt)||
+         !Array.isArray(v.batches)||!Array.isArray(v.openings)||!Array.isArray(v.claims)||
+         !paidInt(v.limit)||v.limit===0||[v.batches,v.openings,v.claims].some(rows=>rows.length>=v.limit))throw new Error('Incomplete state');
+      let cases=0,xp=0,items=0;
+      const ids=new Set();
+      for(const row of v.batches){
+        if(!paidInt(row.remaining)||![1,5,10].includes(row.quantity)||row.remaining>row.quantity)throw new Error('Invalid case');
+        cases+=row.remaining;
+      }
+      for(const row of v.claims){
+        const e=row.effect;
+        if(typeof row.opening_id!=='string'||ids.has(row.opening_id)||!e||e.opening_id!==row.opening_id||!paidInt(e.xp_credited))throw new Error('Invalid claim');
+        ids.add(row.opening_id);xp+=e.xp_credited;if(e.item!==null&&typeof e.item==='object')items++;
+      }
+      if(![cases,xp,items].every(paidInt))throw new Error('Invalid totals');
+      paidSnapshot={accountId:a.accountId,balance:v.wallet.available,debt:v.wallet.debt,cases,xp,items};
+    }catch(_){paidSnapshot=null;}
+    projectPaid(a);
+  };
   function refresh() {
     const a=state();
+    projectPaid(a);
     if(autoInFlight&&!a.busy&&a.message)scheduleAutomaticRetry();
     const status=a.busy?'З’єднання…':a.connected?'Google підключено':'Гостьовий режим';
     document.querySelectorAll('[data-wl-status]').forEach(el=>el.textContent=status);
