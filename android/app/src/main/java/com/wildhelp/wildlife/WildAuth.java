@@ -541,6 +541,34 @@ final class WildAuth {
             });
         });
     }
+    // Paid case state is separate from the mutable local save. No rollout yet.
+    private static final boolean PAID_CASE_ROLLOUT = false;
+    boolean paidCaseAvailable() { return PAID_CASE_ROLLOUT; }
+    void requestPaidCaseState(String owner, java.util.function.Consumer<String> delivery) {
+        if (!PAID_CASE_ROLLOUT || !matchesPlayReceiptOwner(owner) || delivery == null) return;
+        final JSONObject current = session;
+        busy = true; label();
+        worker.execute(() -> {
+            String raw = null;
+            try {
+                JSONObject result = authenticatedPost(current,
+                    "https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/",
+                    "paid-case-action", new JSONObject().put("action","state"));
+                if (result.optJSONObject("wallet") == null || result.optJSONArray("batches") == null
+                        || result.optJSONArray("openings") == null || result.optJSONArray("claims") == null)
+                    throw new Exception("Invalid paid state");
+                raw = result.put("accountId",owner).toString();
+            } catch (Exception ignored) { }
+            final String response = raw;
+            activity.runOnUiThread(() -> {
+                if (closed || session != current) return;
+                busy = false;
+                message = response == null ? "Серверні нагороди недоступні." : "";
+                label();
+                if (matchesPlayReceiptOwner(owner) && response != null) delivery.accept(response);
+            });
+        });
+    }
     // Native-only transport for a future verified purchase callback.
     // No WebView exposure, local credit or checkout activation.
     private JSONObject verifyPlayReceipt(JSONObject current, String product, String token) throws Exception {
