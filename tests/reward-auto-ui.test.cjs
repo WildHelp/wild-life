@@ -126,3 +126,16 @@ test('server premium abilities apply actual effects and share existing limits',(
  }
  const g=setup(2);g.ctx.mode=1;g.api.useItem(2);assert.equal(g.s.usedLevel[2],0);
 });
+
+test('native receipt attempt invalidates paid snapshot and forces fresh balance',()=>{
+ const a={connected:true,accountId:'account-a',busy:false,paidReceiptRevision:0};
+ const calls=[],timers=[],window={},bridge={paidCaseAvailable:()=>true,requestPaidCaseState:owner=>calls.push(owner)};
+ const ctx={a,window,bridge,document:{getElementById:()=>null},state:()=>a,Date:{now:()=>1000},setTimeout:fn=>timers.push(fn)};
+ const api=vm.runInNewContext(ui.slice(start,end)+'\n({refreshPaidSnapshot,snapshot:()=>paidSnapshot})',ctx);
+ const receive=()=>window.wildReceivePaidCaseState(JSON.stringify({accountId:a.accountId,wallet:{available:250,debt:0},batches:[],openings:[],claims:[],limit:1000}));
+ api.refreshPaidSnapshot(a);timers.shift()();receive();assert.equal(api.snapshot().balance,250);
+ api.refreshPaidSnapshot(a);assert.equal(timers.length,0);
+ a.paidReceiptRevision=1;api.refreshPaidSnapshot(a);assert.equal(api.snapshot(),null);assert.equal(timers.length,1);
+ a.busy=true;timers.shift()();assert.equal(calls.length,1);a.busy=false;api.refreshPaidSnapshot(a);timers.shift()();assert.equal(calls.length,2);receive();assert.equal(api.snapshot().balance,250);
+ a.accountId='account-b';api.refreshPaidSnapshot(a);assert.equal(api.snapshot(),null);timers.shift()();assert.deepEqual(calls,['account-a','account-a','account-b']);
+});
