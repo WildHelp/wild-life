@@ -105,6 +105,7 @@ begin
 end $snapshot_test$;
 reset role;
 do $sale_grants$ begin
+ if has_function_privilege('authenticated','public.wild_set_paid_equipped(uuid,uuid,boolean)','execute') or has_function_privilege('anon','public.wild_set_paid_equipped(uuid,uuid,boolean)','execute') then raise exception 'Unsafe equip permission'; end if;
  if has_function_privilege('authenticated','public.wild_sell_paid_equipment(uuid,uuid)','execute') or has_function_privilege('anon','public.wild_sell_paid_equipment(uuid,uuid)','execute') then raise exception 'Unsafe resale permission'; end if;
 end $sale_grants$;
 set role service_role;
@@ -114,7 +115,13 @@ begin
  perform public.wild_buy_paid_case_batch(a,batch,'equipment',1);
  perform public.wild_open_paid_case(a,op,batch,'{"kind":"equipment","reward":{"type":"item","rarity":0,"slot":0}}');
  perform public.wild_claim_paid_case(a,op);
+ perform public.wild_set_paid_equipped(a,op,true);
+ if not exists(select 1 from jsonb_array_elements(public.wild_paid_case_state(a)->'claims') c where c->>'opening_id'=op::text and (c->>'equipped')::boolean) then raise exception 'Equipped state missing'; end if;
+ begin perform public.wild_sell_paid_equipment(a,op); raise exception 'Expected equipped rejection'; exception when raise_exception then if sqlerrm<>'Item equipped' then raise; end if; end;
+ begin perform public.wild_set_paid_equipped(b,op,true); raise exception 'Expected isolation'; exception when raise_exception then if sqlerrm<>'Item unavailable' then raise; end if; end;
+ perform public.wild_set_paid_equipped(a,op,false);
  v:=public.wild_sell_paid_equipment(a,op);
+ begin perform public.wild_set_paid_equipped(a,op,true); raise exception 'Expected sold rejection'; exception when raise_exception then if sqlerrm<>'Item unavailable' then raise; end if; end;
  if (v->>'coins')::integer is distinct from 122 then raise exception 'Resale price mismatch'; end if;
  if public.wild_sell_paid_equipment(a,op) is distinct from v then raise exception 'Resale replay mismatch'; end if;
  if (select available from public.wild_paid_wallets where user_id=a) is distinct from 1072::bigint then raise exception 'Resale balance mismatch'; end if;
