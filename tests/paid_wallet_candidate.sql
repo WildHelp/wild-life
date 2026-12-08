@@ -246,6 +246,17 @@ begin
  begin perform public.wild_mark_void_scan_complete(now()+interval '1 hour'); raise exception 'Expected invalid scan'; exception when raise_exception then if sqlerrm<>'Invalid scan timestamp' then raise; end if; end;
  update public.wild_paid_reconciliation set completed_at=now()-interval '7 hours';
  if public.wild_paid_checkout_ready() then raise exception 'Stale reconciliation left checkout open'; end if;
+ perform public.wild_mark_void_scan_complete(now()-interval '1 minute');
+ if not public.wild_paid_checkout_ready() then raise exception 'Covered outage did not recover'; end if;
+ update public.wild_paid_reconciliation set completed_at=now()-interval '31 days';
+ begin
+  perform public.wild_mark_void_scan_complete(now()-interval '1 minute');
+  raise exception 'Expected history gap rejection';
+ exception when raise_exception then
+  if sqlerrm<>'Void scan history gap requires reconciliation' then raise; end if;
+ end;
+ if public.wild_paid_checkout_ready() then raise exception 'History gap reopened checkout'; end if;
+ if (select completed_at from public.wild_paid_reconciliation where singleton) is distinct from now()-interval '31 days' then raise exception 'History gap changed checkpoint'; end if;
 end $fresh$;
 reset role;
 \echo Actual paid wallet candidate passed
