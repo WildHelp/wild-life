@@ -16,6 +16,9 @@ create table wild_support.tickets (
  status text not null default 'new' check(status in ('new','processing','closed')),
  created_at timestamptz not null default now(),
  closed_at timestamptz,
+ notified_at timestamptz,
+ notify_lease_until timestamptz,
+ notify_attempt uuid,
  check ((status='closed') = (closed_at is not null))
 );
 create unique index wild_support_one_open_ticket on wild_support.tickets(chat_id,category) where status <> 'closed';
@@ -66,4 +69,38 @@ revoke all on function public.wild_support_language(bigint,text),public.wild_sup
 grant execute on function public.wild_support_language(bigint,text),public.wild_support_open_ticket(bigint,text,text) to service_role;
 -- received_updates is reserved for delivery tracking; do not claim exactly-once
 -- delivery until retry/outbox semantics and Telegram failures are tested.
+-- Claim a short delivery lease, preventing concurrent notifications. A failed
+-- or crashed attempt can be retried after expiry; Telegram has no exactly-once key.
+create function public.wild_support_claim_notice(p_ticket_id bigint,p_attempt uuid)
+returns boolean language plpgsql security invoker set search_path='' as $
+begin
+ if p_attempt is null then raise exception 'Missing attempt' using errcode='22023'; end if;
+ update wild_support.tickets set notify_attempt=p_attempt,notify_lease_until=now()+interval '60 seconds'
+ where id=p_ticket_id and status<>'closed' and notified_at is null
+ and (notify_lease_until is null or notify_lease_until<=now());
+ return found;
+end $;
+create function public.wild_support_finish_notice(p_ticket_id bigint,p_attempt uuid,p_sent boolean)
+returns boolean language plpgsql security invoker set search_path='' as $
+begin
+ if p_attempt is null or p_sent is null then raise exception 'Invalid receipt' using errcode='22023'; end if;
+ update wild_support.tickets set notified_at=case when p_sent then now() else notified_at end,
+ notify_attempt=null,notify_lease_until=null
+ where id=p_ticket_id and notify_attempt=p_attempt and notified_at is null;
+ return found;
+end $;
+create function public.wild_support_close_ticket(p_ticket_id bigint)
+returns jsonb language plpgsql security invoker set search_path='' as $
+declare target bigint; result jsonb;
+begin
+ select chat_id into target from wild_support.tickets where id=p_ticket_id;
+ if not found then return null; end if;
+ perform pg_catalog.pg_advisory_xact_lock(target);
+ update wild_support.tickets set status='closed',closed_at=now()
+ where id=p_ticket_id and status<>'closed'
+ returning jsonb_build_object('id',id,'chat_id',chat_id,'lang',lang) into result;
+ return result;
+end $;
+revoke all on function public.wild_support_claim_notice(bigint,uuid),public.wild_support_finish_notice(bigint,uuid,boolean),public.wild_support_close_ticket(bigint) from public,anon,authenticated;
+grant execute on function public.wild_support_claim_notice(bigint,uuid),public.wild_support_finish_notice(bigint,uuid,boolean),public.wild_support_close_ticket(bigint) to service_role;
 commit;
