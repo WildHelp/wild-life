@@ -464,6 +464,81 @@
       if(terminal&&!a.busy)bridge.requestPaidCaseState(a.accountId);
     }catch(_){paidSnapshot=null;projectPaid(a);}
   };
+  // Durable request with exact local payload; never increment a mutable save
+  // on a repeated server response. Restore only if the original save is intact.
+  const paidXpKey=owner=>'wild.paid.xp.pending.v1.'+owner;
+  function paidXpPending(owner){
+    const raw=localStorage.getItem(paidXpKey(owner));
+    if(raw===null)return null;
+    const p=JSON.parse(raw);
+    if(!p||p.owner!==owner||!paidUuid(p.opening)||!paidInt(p.revision)||p.revision<1||
+       !paidInt(p.amount)||p.amount<1||p.amount>150||typeof p.raw!=='string')throw new Error('Invalid XP journal');
+    return p;
+  }
+  function requestPaidXp(opening){
+    const a=state();
+    if(!paidAvailable(a)||a.busy||typeof bridge.requestPaidXpDelivery!=='function')return;
+    try{
+      let p=paidXpPending(a.accountId);
+      if(!p){
+        if(!opening||paidPending(a.accountId)||rewardPending()||!a.cloudAvailable||!paidInt(a.cloudRevision)||a.cloudRevision<1)return;
+        const reward=paidSnapshot?.accountId===a.accountId&&paidSnapshot.xpRewards.find(x=>x.id===opening);
+        const raw=localStorage.getItem(SAVE_KEY);
+        if(!reward||!raw||JSON.stringify(s)!==raw||s.hero==null)return;
+        validRestore(raw,s.level);
+        if(!paidInt(s.caseXP)||!paidInt(s.caseXP+reward.amount))return;
+        p={owner:a.accountId,opening,revision:a.cloudRevision,amount:reward.amount,raw};
+        const serialized=JSON.stringify(p);
+        localStorage.setItem(paidXpKey(a.accountId),serialized);
+        if(localStorage.getItem(paidXpKey(a.accountId))!==serialized)throw new Error('XP journal unavailable');
+      }else if(opening)return;
+      bridge.requestPaidXpDelivery(p.owner,p.opening,p.revision,p.raw);
+    }catch(_){paidNotice={owner:a.accountId,text:'Не вдалося підготувати отримання XP.'};projectPaid(a);}
+  }
+  function samePaidSave(a,b){
+    if(a===b)return true;
+    if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
+    const keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&samePaidSave(a[k],b[k]));
+  }
+  window.wildReceivePaidXpDelivery=function(raw){
+    const a=state();
+    if(!paidAvailable(a))return;
+    try{
+      const v=JSON.parse(raw),p=paidXpPending(a.accountId);
+      if(!p||v.accountId!==p.owner||v.openingId!==p.opening)return;
+      const result=v.result;
+      if(v.rejected===true||result?.status==='save_conflict'){
+        localStorage.removeItem(paidXpKey(p.owner));
+        paidNotice={owner:p.owner,text:'XP не перенесено. Перевірте та збережіть актуальний прогрес у хмару.'};
+      }else if(result?.status==='delivered'){
+        if(result.opening_id!==p.opening||result.revision!==p.revision+1)throw new Error('XP identity');
+        const before=JSON.parse(p.raw),after=result.payload;
+        validRestore(JSON.stringify(after),before.level);
+        if(!samePaidSave({...before,caseXP:before.caseXP+p.amount},after))throw new Error('Unexpected XP effect');
+        const current=localStorage.getItem(SAVE_KEY);
+        // A reload after a successful local write must not reapply the reward.
+        if(current&&samePaidSave(JSON.parse(current),after)&&samePaidSave(s,after)){
+          localStorage.removeItem(paidXpKey(p.owner));
+        }else{
+          if(current!==p.raw||JSON.stringify(s)!==p.raw)throw new Error('Local progress changed');
+          const insurance=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:p.raw});
+          localStorage.setItem(RECOVERY_KEY,insurance);
+          if(localStorage.getItem(RECOVERY_KEY)!==insurance)throw new Error('XP insurance');
+          // Preserve original property order and apply the exact verified value.
+          const next=JSON.stringify({...before,caseXP:after.caseXP});
+          localStorage.setItem(SAVE_KEY,next);
+          if(localStorage.getItem(SAVE_KEY)!==next)throw new Error('XP save failed');
+          s.caseXP=after.caseXP;
+          localStorage.removeItem(paidXpKey(p.owner));
+        }
+        paidNotice={owner:p.owner,text:'XP додано до резерву персонажа.'};
+        paidSnapshot=null;
+        if(typeof render==='function')render();
+      }else paidNotice={owner:p.owner,text:'XP очікує відновлення. Повторіть запит без зміни збереження.'};
+    }catch(_){paidNotice={owner:a.accountId,text:'XP очікує безпечного відновлення; поточний прогрес не перезаписано.'};}
+    projectPaid(a);
+  };
   function projectPaid(a){
     if(!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId)paidSnapshot=null;
     if(!paidAvailable(a)||paidNotice?.owner!==a.accountId)paidNotice=null;
@@ -489,7 +564,9 @@
     const add=(label,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!!a.busy||disabled;b.onclick=fn;actions.append(b);};
     try{
       if(!paidAvailable(a))return;
-      if(paidPending(a.accountId)){
+      if(paidXpPending(a.accountId)){
+        add('Повторити отримання XP',()=>requestPaidXp());
+      }else if(paidPending(a.accountId)){
         add('Повторити незавершену операцію',()=>dispatchPaid());
       }else if(paidSnapshot){
         const odds=document.createElement('button');odds.type='button';odds.textContent='Шанси випадіння нагород';
@@ -510,6 +587,7 @@
             if(window.confirm('Продати цей предмет за '+item.price+' монет? Повернути його після продажу не можна.'))dispatchPaid('sell',item.id,0);
           },item.equipped);
         }
+        for(const x of paidSnapshot.xpRewards)add('Перенести '+x.amount+' XP у резерв',()=>requestPaidXp(x.id),!a.cloudAvailable||!a.cloudRevision||typeof bridge.requestPaidXpDelivery!=='function');
         for(const p of paidSnapshot.premium){
           const names={shoes:'Кросівки',textbook:'Підручник',calculator:'Калькулятор',notebook:'Зошит',headphones:'Навушники',watch:'Годинник'};
           const label=document.createElement('p');label.textContent=names[p.item]+' · клас '+p.tier+' · серверний інвентар';actions.append(label);
