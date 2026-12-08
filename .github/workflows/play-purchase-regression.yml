@@ -10,6 +10,8 @@ on:
       - 'tests/voided-purchases.test.mjs'
       - 'tests/rewarded-ad-policy.test.mjs'
       - 'tests/rewarded_ad_candidate.sql'
+      - 'tests/admob-ssv_test.ts'
+      - 'supabase/functions/rewarded-ad/**'
       - 'supabase/sql/rewarded-ad-candidate.sql'
       - '.github/workflows/play-purchase-regression.yml'
       - 'tests/play_credit_isolated.sql'
@@ -25,8 +27,8 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check supabase/functions/verify-play-purchase/index.ts supabase/functions/paid-case-action/index.ts supabase/functions/reconcile-play-voids/index.ts
-      - run: deno test supabase/functions/verify-play-purchase/finalize_test.ts
+      - run: deno check supabase/functions/verify-play-purchase/index.ts supabase/functions/paid-case-action/index.ts supabase/functions/reconcile-play-voids/index.ts supabase/functions/rewarded-ad/index.ts
+      - run: deno test supabase/functions/verify-play-purchase/finalize_test.ts tests/admob-ssv_test.ts
       - run: node --test tests/voided-purchases.test.mjs tests/rewarded-ad-policy.test.mjs
       - run: deno test --allow-env=WILD_VOID_RECONCILE_SECRET,WILD_PAID_WALLET_READY,WILD_VOID_RECONCILE_ENABLED,WILD_RTDN_PUSH_EMAIL,WILD_RTDN_AUDIENCE supabase/functions/reconcile-play-voids/index_test.ts
   sql:
