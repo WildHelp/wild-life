@@ -468,7 +468,9 @@
   // Durable request with exact local payload; never increment a mutable save
   // on a repeated server response. Restore only if the original save is intact.
   const paidXpKey=owner=>'wild.paid.xp.pending.v1.'+owner;
+  const paidXpFields=['paidXpRevision550','paidXpOwner550','paidXpLast550'];
   function paidXpPending(owner){
+    if(!owner)return null;
     const raw=localStorage.getItem(paidXpKey(owner));
     if(raw===null)return null;
     const p=JSON.parse(raw);
@@ -476,43 +478,53 @@
        !paidInt(p.amount)||p.amount<1||p.amount>150||typeof p.raw!=='string')throw new Error('Invalid XP journal');
     return p;
   }
+  function paidXpInProgress(a=state()){
+    try{
+      if(typeof s!=='undefined'&&s?.paidXpPending550)return true;
+      return !!(a.accountId&&paidXpPending(a.accountId));
+    }catch(_){return true;}
+  }
   function samePaidSave(a,b){
     if(a===b)return true;
     if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
     const keys=Object.keys(a);
     return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&samePaidSave(a[k],b[k]));
   }
-  function paidXpSequence(data,owner){
-    if(data.paidXpRevision550===undefined){
-      if(data.paidXpOwner550!==undefined||data.paidXpLast550!==undefined)throw new Error('Invalid paid lineage');
-      return 0;
-    }
-    if(!paidInt(data.paidXpRevision550)||data.paidXpRevision550<1||data.paidXpOwner550!==owner||!paidUuid(data.paidXpLast550))throw new Error('Invalid paid lineage');
-    return data.paidXpRevision550;
+  function paidXpExpected(p){
+    const before=JSON.parse(p.raw);
+    const has=paidXpFields.some(k=>Object.hasOwn(before,k));
+    const sequence=has?before.paidXpRevision550:0;
+    if(!paidInt(sequence)||has&&(sequence===0||before.paidXpOwner550!==p.owner||!paidUuid(before.paidXpLast550))||
+       before.paidXpPending550||!paidInt(before.caseXP)||!paidInt(before.caseXP+p.amount)||!paidInt(sequence+1))throw new Error('Invalid XP lineage');
+    return {...before,caseXP:before.caseXP+p.amount,paidXpRevision550:sequence+1,paidXpOwner550:p.owner,paidXpLast550:p.opening};
   }
-  const paidXpLineage=p=>({owner:p.owner,opening:p.opening,revision:p.revision,amount:p.amount});
-  function paidXpBlocked(){
-    try{const a=state();return !!s.paidXpPending550||!!(a.accountId&&paidXpPending(a.accountId));}catch(_){return true;}
+  function paidXpMarker(p){return {owner:p.owner,opening:p.opening,revision:p.revision};}
+  function paidXpLive(){
+    const raw=localStorage.getItem(SAVE_KEY);
+    if(!raw||JSON.stringify(s)!==raw)throw new Error('Local progress changed');
+    return JSON.parse(raw);
   }
-  function paidXpCanRestore(raw,owner){
-    try{
-      const target=raw===null?{}:JSON.parse(raw);
-      if(target.paidXpPending550)return false;
-      const seq=paidXpSequence(target,owner);
-      if(s.paidXpRevision550!==undefined&&(!owner||s.paidXpOwner550===owner)){
-        if(seq<paidXpSequence(s,s.paidXpOwner550))return false;
-        if(seq===s.paidXpRevision550&&target.paidXpLast550!==s.paidXpLast550)return false;
-      }
-      return true;
-    }catch(_){return false;}
-  }
-  function writePaidXpLocal(current,next){
-    if(typeof current!=='string'||localStorage.getItem(SAVE_KEY)!==current||JSON.stringify(s)!==current)throw new Error('Local progress changed');
+  function paidXpWrite(next){
     const raw=JSON.stringify(next);
     localStorage.setItem(SAVE_KEY,raw);
     if(localStorage.getItem(SAVE_KEY)!==raw)throw new Error('XP save failed');
-    Object.assign(s,next);
-    if(!Object.hasOwn(next,'paidXpPending550'))delete s.paidXpPending550;
+    // Only update the fields belonging to XP delivery, never replace game state.
+    s.caseXP=next.caseXP;
+    for(const k of [...paidXpFields,'paidXpPending550']){
+      if(Object.hasOwn(next,k))s[k]=next[k];else delete s[k];
+    }
+  }
+  function paidXpJournal(p){
+    const raw=JSON.stringify(p);localStorage.setItem(paidXpKey(p.owner),raw);
+    if(localStorage.getItem(paidXpKey(p.owner))!==raw)throw new Error('XP journal unavailable');
+  }
+  function paidXpClear(p){
+    const current=paidXpLive();
+    if(current.paidXpPending550){
+      if(!samePaidSave(current.paidXpPending550,paidXpMarker(p)))throw new Error('Different XP pending');
+      delete current.paidXpPending550;paidXpWrite(current);
+    }
+    localStorage.removeItem(paidXpKey(p.owner));
   }
   function requestPaidXp(opening){
     const a=state();
@@ -520,32 +532,25 @@
     try{
       let p=paidXpPending(a.accountId);
       if(!p){
-        if(!opening||paidPending(a.accountId)||rewardPending()||paidXpBlocked()||!a.cloudAvailable||!paidInt(a.cloudRevision)||a.cloudRevision<1)return;
+        if(!opening||paidPending(a.accountId)||rewardPending()||paidXpInProgress(a)||!a.cloudAvailable||!paidInt(a.cloudRevision)||a.cloudRevision<1)return;
         const reward=paidSnapshot?.accountId===a.accountId&&paidSnapshot.xpRewards.find(x=>x.id===opening);
         const raw=localStorage.getItem(SAVE_KEY);
         if(!reward||!raw||JSON.stringify(s)!==raw||s.hero==null)return;
         validRestore(raw,s.level);
-        paidXpSequence(s,a.accountId);
-        if(!paidInt(s.caseXP)||!paidInt(s.caseXP+reward.amount))return;
         p={owner:a.accountId,opening,revision:a.cloudRevision,amount:reward.amount,raw};
-        const serialized=JSON.stringify(p);
-        localStorage.setItem(paidXpKey(a.accountId),serialized);
-        if(localStorage.getItem(paidXpKey(a.accountId))!==serialized)throw new Error('XP journal unavailable');
+        paidXpExpected(p);
+        // The request intent must survive a crash before the local marker is saved.
+        paidXpJournal(p);
       }else if(opening)return;
-      const current=localStorage.getItem(SAVE_KEY),before=JSON.parse(p.raw);
-      const expected=paidXpSequence(before,p.owner)+1;
-      if(s.paidXpOwner550===p.owner&&s.paidXpLast550===p.opening&&s.paidXpRevision550===expected&&JSON.stringify(s)===current){
-        localStorage.removeItem(paidXpKey(p.owner));projectPaid(a);return;
+      const current=paidXpLive();
+      if(!current.paidXpPending550&&samePaidSave(current,JSON.parse(p.raw))){
+        paidXpWrite({...current,paidXpPending550:paidXpMarker(p)});
+      }else if(current.paidXpPending550&&!samePaidSave(current.paidXpPending550,paidXpMarker(p))){
+        throw new Error('Different XP pending');
       }
-      // Attach lineage before dispatch. Gameplay may continue while a response
-      // is in flight; normal save() retains the marker across restarts.
-      if(!s.paidXpPending550&&current===p.raw){
-        writePaidXpLocal(current,{...before,paidXpPending550:paidXpLineage(p)});
-      }
-      if(!samePaidSave(s.paidXpPending550,paidXpLineage(p)))throw new Error('XP lineage unavailable');
       bridge.requestPaidXpDelivery(p.owner,p.opening,p.revision,p.raw);
-      projectPaid(a);
-    }catch(_){paidNotice={owner:a.accountId,text:'Не вдалося підготувати отримання XP. Перевірте акаунт і хмарну копію.'};projectPaid(a);}
+    }catch(_){paidNotice={owner:a.accountId,text:'Не вдалося підготувати отримання XP. Журнал збережено.'};}
+    projectPaid(a);
   }
   window.wildReceivePaidXpDelivery=function(raw){
     const a=state();
@@ -553,51 +558,37 @@
     try{
       const v=JSON.parse(raw),p=paidXpPending(a.accountId);
       if(!p||v.accountId!==p.owner||v.openingId!==p.opening)return;
-      const result=v.result,before=JSON.parse(p.raw),expected=paidXpSequence(before,p.owner)+1;
-      const current=localStorage.getItem(SAVE_KEY),live=JSON.parse(current||'null');
-      if(!live||JSON.stringify(s)!==current)throw new Error('Local save unavailable');
-      const linked=samePaidSave(live.paidXpPending550,paidXpLineage(p));
-      if(result?.status==='save_conflict'||(v.rejected===true&&['XP unavailable','Invalid XP delivery','Invalid XP save'].includes(v.reason))){
-        if(!linked)throw new Error('XP lineage unavailable');
-        const next={...live};delete next.paidXpPending550;writePaidXpLocal(current,next);
-        localStorage.removeItem(paidXpKey(p.owner));
+      const result=v.result;
+      if(result?.status==='save_conflict'||(v.rejected===true&&v.reason!=='XP requires reconciliation')){
+        paidXpClear(p);
         paidNotice={owner:p.owner,text:'XP не перенесено. Перевірте та збережіть актуальний прогрес у хмару.'};
       }else if(result?.status==='delivered'){
         if(result.opening_id!==p.opening||result.revision!==p.revision+1)throw new Error('XP identity');
-        const after=result.payload;
-        validRestore(JSON.stringify(after),before.level);
-        const lineage={paidXpRevision550:expected,paidXpOwner550:p.owner,paidXpLast550:p.opening};
-        if(!samePaidSave({...before,caseXP:before.caseXP+p.amount,...lineage},after))throw new Error('Unexpected XP effect');
-        if(live.paidXpOwner550!==p.owner||live.paidXpLast550!==p.opening||live.paidXpRevision550!==expected){
-          if(!linked||paidXpSequence(live,p.owner)!==expected-1||!paidInt(live.caseXP)||!paidInt(live.caseXP+p.amount)||live.hero==null)throw new Error('XP lineage changed');
-          const insurance=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:current});
-          localStorage.setItem(RECOVERY_KEY,insurance);
-          if(localStorage.getItem(RECOVERY_KEY)!==insurance)throw new Error('XP insurance');
-          const next={...live,caseXP:live.caseXP+p.amount,...lineage};delete next.paidXpPending550;
-          writePaidXpLocal(current,next);
+        const expected=paidXpExpected(p),after=result.payload;
+        validRestore(JSON.stringify(after),expected.level);
+        if(!samePaidSave(expected,after))throw new Error('Unexpected XP effect');
+        const current=paidXpLive();
+        // A durable receipt survives a crash between the save write and journal removal.
+        if(!current.paidXpPending550&&paidXpFields.every(k=>current[k]===expected[k])){
+          localStorage.removeItem(paidXpKey(p.owner));
+        }else{
+          const before=JSON.parse(p.raw);
+          if(!samePaidSave(current.paidXpPending550,paidXpMarker(p))&&!samePaidSave(current,before))throw new Error('Missing XP lineage');
+          if(!paidXpFields.every(k=>current[k]===before[k])||!paidInt(current.caseXP)||!paidInt(current.caseXP+p.amount))throw new Error('Local lineage changed');
+          // Preserve gameplay completed during the request; add XP once to its current reserve.
+          const next={...current,caseXP:current.caseXP+p.amount};
+          for(const k of paidXpFields)next[k]=expected[k];
+          delete next.paidXpPending550;
+          paidXpWrite(next);
+          localStorage.removeItem(paidXpKey(p.owner));
         }
-        localStorage.removeItem(paidXpKey(p.owner));
         paidNotice={owner:p.owner,text:'XP додано до резерву персонажа.'};
         paidSnapshot=null;
         if(typeof render==='function')render();
       }else if(result?.status==='recovery_required'){
-        const after=result.payload;
-        if(result.opening_id!==p.opening||result.delivered_sequence!==expected||result.revision!==a.cloudRevision||!after||paidXpSequence(after,p.owner)<expected||after.paidXpPending550)throw new Error('Invalid XP recovery');
-        validRestore(JSON.stringify(after),after.level);
-        if(after.paidXpRevision550===expected&&after.paidXpLast550!==p.opening)throw new Error('Wrong XP recovery');
-        if(!window.confirm('Нагороду вже зараховано у хмарі. Відновити актуальну хмарну копію? Локальні зміни можуть бути замінені; страхову копію буде збережено.'))return;
-        const insurance=JSON.stringify({schema:1,savedAt:new Date().toISOString(),previous:current});
-        localStorage.setItem(RECOVERY_KEY,insurance);
-        if(localStorage.getItem(RECOVERY_KEY)!==insurance)throw new Error('XP insurance');
-        const next=JSON.stringify(after);
-        if(localStorage.getItem(SAVE_KEY)!==current||JSON.stringify(s)!==current)throw new Error('Local progress changed');
-        localStorage.setItem(SAVE_KEY,next);
-        if(localStorage.getItem(SAVE_KEY)!==next)throw new Error('XP restore failed');
-        localStorage.removeItem(paidXpKey(p.owner));
-        save=function(){};
-        window.location.reload();
-        return;
-      }else paidNotice={owner:p.owner,text:'XP очікує відновлення. Повторіть запит.'};
+        paidXpJournal({...p,recovery:true});
+        paidNotice={owner:p.owner,text:'XP зараховано сервером. Потрібно відновити актуальну хмарну копію, щоб не повторити нагороду.'};
+      }else paidNotice={owner:p.owner,text:'XP очікує відновлення. Повторіть той самий запит.'};
     }catch(_){paidNotice={owner:a.accountId,text:'XP очікує безпечного відновлення; поточний прогрес не перезаписано.'};}
     projectPaid(a);
   };
