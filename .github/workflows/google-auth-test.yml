@@ -37,9 +37,9 @@ jobs:
     runs-on: ubuntu-24.04
     # Explicit DEV-only commit trigger for the 55005 candidate; ordinary pushes remain disabled.
     env:
-      WILD_INTERNAL_BUILD: ${{ (inputs.internal_test == true || (github.event_name == 'push' && github.ref == 'refs/heads/integration/google-auth' && github.event.head_commit.message == 'ci: build internal monetization candidate 55005 [DEV ONLY]')) && 'true' || 'false' }}
-      WILD_INTERNAL_APP_MODE: ${{ (inputs.app_test_mode == true || (github.event_name == 'push' && github.ref == 'refs/heads/integration/google-auth' && github.event.head_commit.message == 'ci: build internal monetization candidate 55005 [DEV ONLY]')) && 'true' || 'false' }}
-      WILD_BUILD_VERSION: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/integration/google-auth' && github.event.head_commit.message == 'ci: build internal monetization candidate 55005 [DEV ONLY]') && '55005' || inputs.version_code || '55004' }}
+      WILD_INTERNAL_BUILD: ${{ (inputs.internal_test == true || (github.event_name == 'push' && github.ref == 'refs/heads/integration/google-auth' && github.event.head_commit.message == 'DEV internal monetization candidate 55005')) && 'true' || 'false' }}
+      WILD_INTERNAL_APP_MODE: ${{ (inputs.app_test_mode == true || (github.event_name == 'push' && github.ref == 'refs/heads/integration/google-auth' && github.event.head_commit.message == 'DEV internal monetization candidate 55005')) && 'true' || 'false' }}
+      WILD_BUILD_VERSION: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/integration/google-auth' && github.event.head_commit.message == 'DEV internal monetization candidate 55005') && '55005' || inputs.version_code || '55004' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
