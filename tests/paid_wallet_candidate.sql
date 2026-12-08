@@ -64,6 +64,21 @@ begin
  if (public.wild_buy_paid_case_batch(a,batch,'equipment',1)->>'remaining')::integer<>0 then raise exception 'Consumed case restored'; end if;
 end $case_test$;
 reset role;
+set role service_role;
+do $claim_test$
+declare a uuid:='00000000-0000-0000-0000-000000000001'; b uuid:='00000000-0000-0000-0000-000000000002'; op uuid:='20000000-0000-0000-0000-000000000002'; v_effect jsonb;
+begin
+ v_effect:=public.wild_claim_paid_case(a,op);
+ if (v_effect->>'coins_credited')::integer<>50 then raise exception 'Incorrect coin credit'; end if;
+ if public.wild_claim_paid_case(a,op) is distinct from v_effect then raise exception 'Unstable claim'; end if;
+ if (select available from public.wild_paid_wallets where user_id=a)<>1550 then raise exception 'Duplicate or missing reward credit'; end if;
+ begin perform public.wild_claim_paid_case(b,op); raise exception 'Expected isolation'; exception when raise_exception then if sqlerrm<>'Opening unavailable' then raise; end if; end;
+ if (select count(*) from public.wild_paid_case_claims)<>1 then raise exception 'Claim count incorrect'; end if;
+end $claim_test$;
+reset role;
+do $claim_grants$ begin
+ if has_function_privilege('authenticated','public.wild_claim_paid_case(uuid,uuid)','execute') or has_function_privilege('anon','public.wild_claim_paid_case(uuid,uuid)','execute') then raise exception 'Unsafe claim permission'; end if;
+end $claim_grants$;
 delete from auth.users where id='00000000-0000-0000-0000-000000000001';
 set role service_role;
 do $$ begin
