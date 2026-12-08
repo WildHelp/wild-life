@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {normalizeVoid,reconcileVoids} from '../supabase/functions/_shared/voided-purchases.mjs';
+import {normalizeVoid,reconcileVoids,classifyRtdn} from '../supabase/functions/_shared/voided-purchases.mjs';
 const entry=(token)=>({purchaseToken:token,voidedTimeMillis:'1796688000000'});
 test('reconciles all pages and idempotent duplicate tokens',async()=>{
  const seen=new Set(),pages=[];
@@ -18,4 +18,16 @@ test('fails incomplete scans and persistence errors; safely retries from start',
  await assert.rejects(reconcileVoids({...opts,recordVoid:async()=>null}));
  await assert.rejects(reconcileVoids({...opts,maxPages:1}));
  await assert.rejects(reconcileVoids({...opts,fetchPage:async()=>({tokenPagination:{nextPageToken:'repeat'}})}));
+});
+
+test('RTDN verifies subscription and package and cannot directly adjust balance',()=>{
+ const subscription='projects/test/subscriptions/refunds',pkg='com.wildhelp.wildlife';
+ const wrap=value=>({subscription,message:{messageId:'123',data:Buffer.from(JSON.stringify(value)).toString('base64')}});
+ const event={packageName:pkg,voidedPurchaseNotification:{productType:2,refundType:1,purchaseToken:'abc'}};
+ assert.equal(classifyRtdn(wrap(event),subscription,pkg),'scan');
+ assert.equal(classifyRtdn(wrap({packageName:pkg,testNotification:{}}),subscription,pkg),'test');
+ assert.equal(classifyRtdn(wrap({packageName:pkg,oneTimeProductNotification:{notificationType:1}}),subscription,pkg),'ignore');
+ assert.throws(()=>classifyRtdn(wrap(event),'wrong',pkg));
+ assert.throws(()=>classifyRtdn(wrap(event),subscription,'wrong'));
+ assert.throws(()=>classifyRtdn(wrap({...event,voidedPurchaseNotification:{productType:2,refundType:9,purchaseToken:'abc'}}),subscription,pkg));
 });
