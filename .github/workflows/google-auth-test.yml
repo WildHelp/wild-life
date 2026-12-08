@@ -84,7 +84,7 @@ jobs:
         run: node --check wild-megan550.js && node --check knowledge550.js && node tests/megan-greeting.test.cjs
       - name: Prepare player assets and Play configuration
         env:
-          PLAY_VERSION_CODE: ${{ inputs.version_code || '55003' }}
+          PLAY_VERSION_CODE: ${{ inputs.version_code || '55004' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
