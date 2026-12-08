@@ -17,7 +17,10 @@ final class WildBillingCatalog implements AutoCloseable {
     WildBillingCatalog(Activity activity) {
         this.activity = activity;
         client = BillingClient.newBuilder(activity)
-            .setListener((result, purchases) -> activity.runOnUiThread(() -> inspectPurchases(result, purchases)))
+            .setListener((result, purchases) -> activity.runOnUiThread(() -> {
+                launching = false;
+                inspectPurchases(result, purchases);
+            }))
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .enableAutoServiceReconnection().build();
     }
@@ -65,24 +68,29 @@ final class WildBillingCatalog implements AutoCloseable {
         client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder()
             .setProductList(java.util.Collections.singletonList(requested)).build(),
             (result, details) -> activity.runOnUiThread(() -> {
-                launching = false;
                 if (closed || activity.isFinishing() || activity.isDestroyed()
                         || !client.isReady() || !stillEligible.getAsBoolean()
                         || result.getResponseCode() != BillingClient.BillingResponseCode.OK
-                        || details == null) return;
+                        || details == null) { launching = false; return; }
                 for (ProductDetails product : details.getProductDetailsList()) {
                     if (!productId.equals(product.getProductId())) continue;
                     ProductDetails.OneTimePurchaseOfferDetails offer = product.getOneTimePurchaseOfferDetails();
-                    if (offer == null) return;
+                    if (offer == null) { launching = false; return; }
                     BillingFlowParams.ProductDetailsParams.Builder item =
                         BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(product);
                     String offerToken = offer.getOfferToken();
                     if (offerToken != null && !offerToken.isEmpty()) item.setOfferToken(offerToken);
-                    client.launchBillingFlow(activity, BillingFlowParams.newBuilder()
+                    BillingResult launch = client.launchBillingFlow(activity, BillingFlowParams.newBuilder()
                         .setProductDetailsParamsList(java.util.Collections.singletonList(item.build()))
                         .setObfuscatedAccountId(owner).build());
+                    if (launch.getResponseCode() != BillingClient.BillingResponseCode.OK) {
+                        launching = false;
+                        if (launch.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED)
+                            recoverOwnedPurchases();
+                    }
                     return;
                 }
+                launching = false;
             }));
     }
 
@@ -146,6 +154,7 @@ final class WildBillingCatalog implements AutoCloseable {
     }
     @Override public void close() {
         closed = true;
+        launching = false;
         receiptReceiver = null;
         snapshot = "{}";
         client.endConnection();
