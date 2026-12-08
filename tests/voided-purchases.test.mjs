@@ -31,3 +31,11 @@ test('RTDN verifies subscription and package and cannot directly adjust balance'
  assert.throws(()=>classifyRtdn(wrap(event),subscription,'wrong'));
  assert.throws(()=>classifyRtdn(wrap({...event,voidedPurchaseNotification:{productType:2,refundType:9,purchaseToken:'abc'}}),subscription,pkg));
 });
+
+test('invalid pagination and explicit null list cannot mark a scan complete',async()=>{
+ const base={recordVoid:async()=>({status:'recorded'})};
+ for(const response of [{voidedPurchases:null},{tokenPagination:null},{tokenPagination:[]},{tokenPagination:'invalid'},{tokenPagination:{nextPageToken:null}}]){
+  await assert.rejects(reconcileVoids({...base,fetchPage:async()=>response}));
+ }
+ assert.deepEqual(await reconcileVoids({...base,fetchPage:async()=>({})}),{pages:1,recorded:0,alreadyRecorded:0});
+});
