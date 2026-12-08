@@ -84,6 +84,7 @@ final class WildAuth {
                 .put("message",message).toString();
         } catch (Exception ignored) { displayState = "{}"; }
         if (changed != null) changed.run();
+        if (!busy && PAID_RECEIPT_ROLLOUT && !closed) activity.getWindow().getDecorView().post(this::drainPlayReceipts);
     }
     private void done(JSONObject value, String message) {
         activity.runOnUiThread(() -> {
@@ -492,16 +493,39 @@ final class WildAuth {
     }
     // Keep disabled until authoritative paid delivery and server rollout are ready.
     private static final boolean PAID_RECEIPT_ROLLOUT = false;
+    // UI-thread queue; Google Play remains the durable source for unconsumed
+    // receipts. Keep failed receipts for rediscovery on the next Play refresh,
+    // rather than looping immediately or writing raw tokens to disk.
+    private final java.util.LinkedHashMap<String, PlayReceipt> pendingPlayReceipts =
+        new java.util.LinkedHashMap<>();
+    private static final class PlayReceipt {
+        final String owner, product, token;
+        PlayReceipt(String owner, String product, String token) {
+            this.owner=owner; this.product=product; this.token=token;
+        }
+    }
     void dispatchPlayReceipt(String owner, String product, String token) {
-        if (!PAID_RECEIPT_ROLLOUT || !matchesPlayReceiptOwner(owner)) return;
+        if (!PAID_RECEIPT_ROLLOUT || closed || owner == null || owner.isEmpty()
+                || token == null || token.isEmpty() || token.length() > 4096) return;
+        if (!pendingPlayReceipts.containsKey(token) && pendingPlayReceipts.size() < 128)
+            pendingPlayReceipts.put(token, new PlayReceipt(owner, product, token));
+        drainPlayReceipts();
+    }
+    private void drainPlayReceipts() {
+        if (!PAID_RECEIPT_ROLLOUT || closed || busy || session == null) return;
+        PlayReceipt selected = null;
+        for (PlayReceipt receipt : pendingPlayReceipts.values()) {
+            if (matchesPlayReceiptOwner(receipt.owner)) { selected = receipt; break; }
+        }
+        if (selected == null) return;
+        final PlayReceipt receipt = selected;
         final JSONObject current = session;
         busy = true; label();
         worker.execute(() -> {
             String note;
             try {
-                JSONObject response = verifyPlayReceipt(current, product, token);
+                JSONObject response = verifyPlayReceipt(current, receipt.product, receipt.token);
                 if (!response.optBoolean("success", false)) throw new Exception("Receipt rejected");
-                // Never apply a receipt to local game state or the free reward wallet.
                 note = response.optBoolean("consumed", false)
                     && !response.optBoolean("retry_required", true)
                     ? "Покупку підтверджено сервером."
@@ -512,6 +536,7 @@ final class WildAuth {
             final String result = note;
             activity.runOnUiThread(() -> {
                 if (closed || session != current) return;
+                pendingPlayReceipts.remove(receipt.token);
                 busy = false; message = result; label();
             });
         });
@@ -634,5 +659,5 @@ final class WildAuth {
             });
         });
     }
-    void close() { closed=true; cancel.cancel(); worker.shutdown(); }
+    void close() { closed=true; pendingPlayReceipts.clear(); cancel.cancel(); worker.shutdown(); }
 }
