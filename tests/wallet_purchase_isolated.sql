@@ -521,5 +521,79 @@ begin
 end $auto_pilot_removed$;
 reset role;
 
+
+-- Account deletion regression. Use a savepoint to preserve the existing fixture.
+-- Match hosted FK actions for the three simplified fixture tables.
+savepoint account_deletion;
+alter table public.wild_wallets drop constraint wild_wallets_user_id_fkey,
+ add foreign key(user_id) references auth.users(id) on delete cascade;
+alter table auth.identities drop constraint identities_user_id_fkey,
+ add foreign key(user_id) references auth.users(id) on delete cascade;
+alter table public.wild_purchases alter column user_id drop not null,
+ drop constraint wild_purchases_user_id_fkey,
+ add foreign key(user_id) references auth.users(id) on delete set null;
+do $deletion$
+declare
+ u uuid := '00000000-0000-0000-0000-000000000091';
+ v uuid := '00000000-0000-0000-0000-000000000092';
+ op uuid := '00000000-0000-0000-0000-000000000093';
+ payload jsonb := '{"hero":0,"level":1,"coins":40}'::jsonb;
+ other_snapshot jsonb;
+begin
+ insert into auth.users values(u),(v);
+ insert into auth.identities values(u,'google'),(v,'google');
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform wild_internal.claim_google_login_reward();
+ perform wild_internal.auto_google_reward_candidate(op,0,payload);
+ insert into wild_internal.google_reward_auto_test_accounts values(u);
+ insert into public.wild_purchases(purchase_token,user_id,coins) values('deletion-test-only',u,10);
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ perform wild_internal.claim_google_login_reward();
+ perform wild_internal.put_game_save(0,payload);
+ select to_jsonb(g) into other_snapshot from wild_internal.game_saves g where user_id=v;
+ if not exists(select 1 from wild_internal.google_reward_transfers where user_id=u)
+ or not exists(select 1 from wild_internal.game_saves where user_id=u)
+ or not exists(select 1 from public.wild_wallets where user_id=u)
+ or not exists(select 1 from wild_internal.google_login_rewards where user_id=u)
+ then raise exception 'Deletion fixture incomplete'; end if;
+ delete from auth.users where id=u;
+ if exists(select 1 from auth.identities where user_id=u)
+ or exists(select 1 from public.wild_wallets where user_id=u)
+ or exists(select 1 from wild_internal.game_saves where user_id=u)
+ or exists(select 1 from wild_internal.google_login_rewards where user_id=u)
+ or exists(select 1 from wild_internal.google_reward_transfers where user_id=u)
+ or exists(select 1 from wild_internal.google_reward_auto_test_accounts where user_id=u)
+ then raise exception 'Account data survived deletion'; end if;
+ if not exists(select 1 from public.wild_purchases where purchase_token='deletion-test-only' and user_id is null)
+ then raise exception 'Purchase retention differs from hosted FK'; end if;
+ if (select to_jsonb(g) from wild_internal.game_saves g where user_id=v) is distinct from other_snapshot
+ or (select balance from public.wild_wallets where user_id=v) is distinct from 100::bigint
+ then raise exception 'Unrelated account changed'; end if;
+end $deletion$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000091',true);
+set local role authenticated;
+do $stale$
+begin
+ begin
+  perform public.wild_put_game_save(0,'{"hero":0,"level":1,"coins":40}'::jsonb);
+  raise exception 'Deleted account save accepted';
+ exception when foreign_key_violation or insufficient_privilege or no_data_found or invalid_parameter_value then null;
+ end;
+ begin
+  perform public.wild_claim_google_login_reward();
+ exception when foreign_key_violation or insufficient_privilege or no_data_found or invalid_parameter_value then null;
+ end;
+end $stale$;
+reset role;
+do $no_recreation$
+begin
+ if exists(select 1 from public.wild_wallets where user_id='00000000-0000-0000-0000-000000000091')
+ or exists(select 1 from wild_internal.game_saves where user_id='00000000-0000-0000-0000-000000000091')
+ or exists(select 1 from wild_internal.google_login_rewards where user_id='00000000-0000-0000-0000-000000000091')
+ then raise exception 'Stale identity recreated account data'; end if;
+end $no_recreation$;
+rollback to account_deletion;
+\echo Account deletion regression passed
+
 rollback;
 \echo Wallet sequential regression passed
