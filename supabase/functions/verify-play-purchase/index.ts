@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { SignJWT, importPKCS8 } from "npm:jose@5";
 
 const PACKAGE_NAME = "com.wildhelp.wildlife";
+const PRODUCTS = new Set(["wild_coins_100", "wild_coins_250", "wild_coins_500", "wild_coins_1650"]);
 
 function reply(data: unknown, status = 200) {
   return Response.json(data, { status });
@@ -44,7 +45,7 @@ async function googleAccessToken() {
   return data.access_token;
 }
 
-Deno.serve(async (req) => {
+export async function handlePurchase(req: Request) {
   if (req.method !== "POST") {
     return reply({ error: "Method not allowed" }, 405);
   }
@@ -76,13 +77,16 @@ Deno.serve(async (req) => {
       return reply({ error: "Unauthorized" }, 401);
     }
 
-    const { product_id, purchase_token } = await req.json();
+    let body: Record<string, unknown>;
+    try { body = await req.json(); } catch { return reply({ error: "Invalid purchase data" }, 400); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return reply({ error: "Invalid purchase data" }, 400);
+    const { product_id, purchase_token } = body;
 
     if (
       typeof product_id !== "string" ||
       typeof purchase_token !== "string" ||
-      !product_id ||
-      !purchase_token
+      !PRODUCTS.has(product_id) ||
+      !purchase_token.trim() || purchase_token.length > 4096
     ) {
       return reply({ error: "Invalid purchase data" }, 400);
     }
@@ -141,13 +145,22 @@ Deno.serve(async (req) => {
       return reply({ error: "Credit operation failed" }, 500);
     }
 
-    return reply({
-      success: true,
-      balance,
-    });
+    // Credit is durable and idempotent before consumption. A failed or lost
+    // consume response must not undo credit; retry the same token safely.
+    let consumed = purchase.consumptionState === 1;
+    if (!consumed) {
+      try {
+        const result = await fetch(url + ":consume", {
+          method: "POST", headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        consumed = result.ok;
+      } catch { /* retry on next recovery */ }
+    }
+    return reply({ success: true, balance, consumed, retry_required: !consumed });
 
   } catch {
     return reply({ error: "Internal server error" }, 500);
   }
-});
-    
+}
+
+if (import.meta.main) Deno.serve(handlePurchase);
