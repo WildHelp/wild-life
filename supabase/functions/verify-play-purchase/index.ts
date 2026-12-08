@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { googleAccessToken } from "../_shared/google-play-auth.ts";
 
 import { finalizePurchase } from "./finalize.ts";
+import {internalTesterAllowed,internalReceiptAllowed} from "../_shared/monetization-test-gate.mjs";
 
 const PACKAGE_NAME = "com.wildhelp.wildlife";
 const PRODUCTS = new Set(["wild_coins_100", "wild_coins_250", "wild_coins_500", "wild_coins_1650"]);
@@ -43,6 +44,7 @@ export async function handlePurchase(req: Request) {
       return reply({ error: "Unauthorized" }, 401);
     }
 
+    if (!internalTesterAllowed(Deno.env.get("WILD_MONETIZATION_MODE"),Deno.env.get("WILD_MONETIZATION_TEST_USER_IDS"),user.id)) return reply({error:"Internal test account required"},403);
     let body: Record<string, unknown>;
     try { body = await req.json(); } catch { return reply({ error: "Invalid purchase data" }, 400); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return reply({ error: "Invalid purchase data" }, 400);
@@ -88,6 +90,7 @@ export async function handlePurchase(req: Request) {
 
     const purchase = await googleResponse.json();
 
+    if (!internalReceiptAllowed(Deno.env.get("WILD_MONETIZATION_MODE"),purchase)) return reply({error:"Google license-test receipt required"},403);
     if (purchase.purchaseState !== 0) {
       return reply({ error: "Purchase not completed" }, 409);
     }
