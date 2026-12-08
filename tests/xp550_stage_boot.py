@@ -136,9 +136,28 @@ def stage_knowledge_penalty_track(source):
     return once(source, "resolveXPAnswer550(s,need(),i+3,-loss508(1))", "resolveXPAnswer550(s,need(),i+3,-loss508(1,i+3))")
 
 
+# Paid premium tiers are projected only into quiz eligibility and use limits.
+# Inventory, shop, resale and saves continue to see the actual local bag.
+def stage_paid_premium(source):
+    render_start = 'const oldRender=render;'
+    render_end = 'const oldPick=pick;'
+    i, j = source.index(render_start), source.index(render_end)
+    fragment = source[i:j]
+    quiz = fragment.index("if(page==='quiz')")
+    prefix, suffix = fragment[:quiz], fragment[quiz:]
+    if suffix.count('s.bag[i]') != 5:
+        raise ValueError('Unexpected premium quiz tier markers')
+    suffix = suffix.replace('s.bag[i]', 'effectivePremiumTier550(i)')
+    source = source[:i] + prefix + suffix + source[j:]
+    old = 'function useItem(i){if(locked||q.hard||usedItem||!remaining(mode)||!s.bag[i]||s.usedLevel[i]>=uses504(s.bag[i])'
+    new = 'function useItem(i){if(locked||q.hard||usedItem||!remaining(mode)||!effectivePremiumTier550(i)||s.usedLevel[i]>=uses504(effectivePremiumTier550(i))'
+    source = once(source, old, new)
+    helper = """function effectivePremiumTier550(i){let local=s.bag[i]||0;try{if(typeof window.wildPaidPremiumTier550==='function')return window.wildPaidPremiumTier550(i,local)}catch(_){}return local}"""
+    return once(source, 'function useItem(i){', helper+'\nfunction useItem(i){')
+
 def stage_gameplay_pair(main, knowledge):
     """Compose current gameplay candidates together; UI and restore activation remain separate."""
     from xp550_stage_knowledge import stage_all_knowledge, stage_knowledge_help, stage_knowledge_stats_ui, stage_knowledge_hub_completion
     main = stage_penalty_track(stage_reserve(stage_primary_answer(stage_resets(stage_boot(main)))))
     knowledge = stage_knowledge_hub_completion(stage_knowledge_stats_ui(stage_knowledge_help(stage_knowledge_penalty_track(stage_all_knowledge(knowledge)))))
-    return main, knowledge
+    return stage_paid_premium(main), knowledge
