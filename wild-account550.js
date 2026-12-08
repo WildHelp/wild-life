@@ -422,9 +422,9 @@
     const raw=localStorage.getItem(paidPendingKey(owner));
     if(raw===null)return null;
     const v=JSON.parse(raw);
-    if(!v||v.owner!==owner||!paidUuid(v.operation)||!['buy','open','claim','sell'].includes(v.action))throw new Error('Invalid pending action');
+    if(!v||v.owner!==owner||!paidUuid(v.operation)||!['buy','open','claim','sell','equip','unequip'].includes(v.action))throw new Error('Invalid pending action');
     if(v.action==='buy'&&(!['premium','equipment'].includes(v.target)||![1,5,10].includes(v.quantity)))throw new Error('Invalid purchase');
-    if(v.action==='open'&&!paidUuid(v.target))throw new Error('Invalid batch');
+    if(['open','equip','unequip'].includes(v.action)&&!paidUuid(v.target))throw new Error('Invalid batch');
     return v;
   }
   function paidNewId(){
@@ -458,7 +458,7 @@
         localStorage.removeItem(paidPendingKey(a.accountId));
         paidSnapshot=null;
       }
-      const messages={'Insufficient paid balance':'Недостатньо придбаних монет.','Invalid case selection':'Неприпустимий вибір кейса.','Operation conflict':'Операція конфліктує із записом сервера.','Case unavailable':'Кейс недоступний.','Opening conflict':'Відкриття конфліктує із записом сервера.','Opening unavailable':'Нагорода недоступна.','Item unavailable':'Предмет недоступний.'};
+      const messages={'Insufficient paid balance':'Недостатньо придбаних монет.','Invalid case selection':'Неприпустимий вибір кейса.','Operation conflict':'Операція конфліктує із записом сервера.','Case unavailable':'Кейс недоступний.','Opening conflict':'Відкриття конфліктує із записом сервера.','Opening unavailable':'Нагорода недоступна.','Item unavailable':'Предмет недоступний.','Item equipped':'Спочатку зніміть спорядження.'};
       paidNotice={owner:a.accountId,text:v.ok===true?'Операцію виконано.':v.rejected===true?(messages[v.reason]||'Операцію відхилено сервером.'):'Результат невідомий. Повторіть ту саму операцію.'};
       projectPaid(a);
       if(terminal&&!a.busy)bridge.requestPaidCaseState(a.accountId);
@@ -505,9 +505,10 @@
         }
         for(const b of paidSnapshot.batches.filter(b=>b.remaining>0))add('Відкрити кейс · '+(b.kind==='premium'?'золотий':'фіолетовий')+' ('+b.remaining+')',()=>dispatchPaid('open',b.operation_id,0));
         for(const item of paidSnapshot.sellable){
+          add((item.equipped?'Зняти':'Одягти')+' · слот '+(item.slot+1)+' · бонус '+[1,3,5,8][item.rarity]+'%',()=>dispatchPaid(item.equipped?'unequip':'equip',item.id,0));
           add('Продати спорядження · слот '+(item.slot+1)+' · '+item.price+' монет',()=>{
             if(window.confirm('Продати цей предмет за '+item.price+' монет? Повернути його після продажу не можна.'))dispatchPaid('sell',item.id,0);
-          });
+          },item.equipped);
         }
         for(const o of paidSnapshot.unclaimed){
           const r=o.outcome.reward;
@@ -542,6 +543,7 @@
       for(const row of v.claims){
         const e=row.effect;
         if(typeof row.opening_id!=='string'||ids.has(row.opening_id)||!e||e.opening_id!==row.opening_id||!paidInt(e.xp_credited))throw new Error('Invalid claim');
+        if(typeof row.equipped!=='boolean'||(row.equipped&&(row.sold_for!==null||e.item?.kind!=='equipment')))throw new Error('Invalid equipped state');
         if(row.sold_for!==null&&(!paidInt(row.sold_for)||row.sold_for===0||e.item?.kind!=='equipment'))throw new Error('Invalid sale');
         ids.add(row.opening_id);xp+=e.xp_credited;
         if(row.sold_for===null&&e.item!==null&&typeof e.item==='object'){
@@ -550,7 +552,8 @@
             const {rarity,slot}=e.item;
             if(!paidUuid(row.opening_id)||![0,1,2,3].includes(rarity)||!paidInt(slot)||slot>6)throw new Error('Invalid equipment');
             const price=rarity===0?Math.min(200,Math.floor([350,250,150,800,600,450,450][slot]*35/100)):[0,350,600,1400][rarity];
-            sellable.push({id:row.opening_id,rarity,slot,price});
+            if(row.equipped&&sellable.some(x=>x.slot===slot&&x.equipped))throw new Error('Duplicate equipped slot');
+            sellable.push({id:row.opening_id,rarity,slot,price,equipped:row.equipped});
           }
         }
       }
