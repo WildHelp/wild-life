@@ -6,6 +6,8 @@ on:
       - 'supabase/functions/verify-play-purchase/**'
       - '.github/workflows/play-purchase-regression.yml'
       - 'tests/play_credit_isolated.sql'
+      - 'tests/paid_wallet_candidate.sql'
+      - 'supabase/sql/paid-wallet-candidate.sql'
 permissions:
   contents: read
 jobs:
@@ -35,5 +37,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f tests/play_credit_isolated.sql
+        env:
+          PGPASSWORD: test
+
+      - run: createdb -h localhost -U postgres paid_wallet_candidate && psql -h localhost -U postgres -d paid_wallet_candidate -v ON_ERROR_STOP=1 -f tests/paid_wallet_candidate.sql
         env:
           PGPASSWORD: test
