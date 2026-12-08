@@ -150,6 +150,10 @@ def stage_paid_premium(source):
         raise ValueError('Unexpected premium quiz tier markers')
     suffix = suffix.replace('s.bag[i]', 'effectivePremiumTier550(i)')
     source = source[:i] + prefix + suffix + source[j:]
+    # The final 5.4 renderer supersedes oldRender; use the same effective tier
+    # for its actual illustrated quiz item buttons and the existing useItem.
+    source = once(source, 'uses504(s.bag[j])-s.usedLevel[j]', 'uses504(effectivePremiumTier550(j))-s.usedLevel[j]')
+    source = once(source, '!eligible||!s.bag[j]||count<=0', '!eligible||!effectivePremiumTier550(j)||count<=0')
     old = 'function useItem(i){if(locked||q.hard||usedItem||!remaining(mode)||!s.bag[i]||s.usedLevel[i]>=uses504(s.bag[i])'
     new = 'function useItem(i){if(locked||q.hard||usedItem||!remaining(mode)||!effectivePremiumTier550(i)||s.usedLevel[i]>=uses504(effectivePremiumTier550(i))'
     source = once(source, old, new)
