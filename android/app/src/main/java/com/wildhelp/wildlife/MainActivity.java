@@ -147,6 +147,17 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface public boolean paidCaseAvailable() {
             return auth != null && auth.paidCaseAvailable();
         }
+        @JavascriptInterface public void requestPaidCaseAction(String owner,String action,String operation,String target,int quantity) {
+            runOnUiThread(() -> {
+                if (auth == null || game == null || !trustedGameUrl(game.getUrl())) return;
+                auth.requestPaidCaseAction(owner,action,operation,target,quantity,raw -> {
+                    if (game == null || auth == null || !trustedGameUrl(game.getUrl())
+                            || !auth.matchesPlayReceiptOwner(owner)) return;
+                    game.evaluateJavascript("if(typeof window.wildReceivePaidCaseAction==='function')window.wildReceivePaidCaseAction("
+                        + org.json.JSONObject.quote(raw) + ");", null);
+                });
+            });
+        }
         @JavascriptInterface public void requestPaidCaseState(String owner) {
             runOnUiThread(() -> {
                 if (auth == null || game == null || !trustedGameUrl(game.getUrl())) return;
