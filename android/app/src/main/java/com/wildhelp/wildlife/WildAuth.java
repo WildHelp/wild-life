@@ -490,6 +490,32 @@ final class WildAuth {
         JSONObject user = session.optJSONObject("user");
         return user != null && owner.equals(user.optString("id", ""));
     }
+    // Keep disabled until authoritative paid delivery and server rollout are ready.
+    private static final boolean PAID_RECEIPT_ROLLOUT = false;
+    void dispatchPlayReceipt(String owner, String product, String token) {
+        if (!PAID_RECEIPT_ROLLOUT || !matchesPlayReceiptOwner(owner)) return;
+        final JSONObject current = session;
+        busy = true; label();
+        worker.execute(() -> {
+            String note;
+            try {
+                JSONObject response = verifyPlayReceipt(current, product, token);
+                if (!response.optBoolean("success", false)) throw new Exception("Receipt rejected");
+                // Never apply a receipt to local game state or the free reward wallet.
+                note = response.optBoolean("consumed", false)
+                    && !response.optBoolean("retry_required", true)
+                    ? "Покупку підтверджено сервером."
+                    : "Покупку збережено. Потрібна повторна перевірка.";
+            } catch (Exception ignored) {
+                note = "Покупку ще не підтверджено. Потрібна повторна перевірка.";
+            }
+            final String result = note;
+            activity.runOnUiThread(() -> {
+                if (closed || session != current) return;
+                busy = false; message = result; label();
+            });
+        });
+    }
     // Native-only transport for a future verified purchase callback.
     // No WebView exposure, local credit or checkout activation.
     private JSONObject verifyPlayReceipt(JSONObject current, String product, String token) throws Exception {
