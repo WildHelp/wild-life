@@ -293,5 +293,35 @@ begin
  if (select available from paid_fixture.wallet where account=a)<>650 or (select sum(remaining) from paid_fixture.case_batch where account=a)<>6 or (select count(*) from paid_fixture.case_batch where account=a)<>2 then raise exception 'catalog debit mismatch'; end if;
 end $test$;
 \echo Paid case catalog prototype passed
+-- Synthetic opening outcomes only; actual game odds and rewards are not implemented here.
+create table paid_fixture.case_open(account uuid not null, operation uuid not null, batch uuid not null, outcome jsonb not null, primary key(account,operation), foreign key(account,batch) references paid_fixture.case_batch(account,operation));
+create function paid_fixture.open_case_fixture(a uuid,o uuid,b uuid) returns jsonb language plpgsql set search_path='' as $f$
+declare prior paid_fixture.case_open%rowtype; result jsonb;
+begin
+ if a is null or o is null or b is null then raise exception 'invalid opening'; end if;
+ perform 1 from paid_fixture.wallet where account=a for update;
+ select * into prior from paid_fixture.case_open where account=a and operation=o;
+ if found then
+  if prior.batch<>b then raise exception 'opening conflict'; end if;
+  return prior.outcome;
+ end if;
+ update paid_fixture.case_batch set remaining=remaining-1 where account=a and operation=b and remaining>0;
+ if not found then raise exception 'no available case'; end if;
+ result:=jsonb_build_object('fixture',true,'reward_id',o);
+ insert into paid_fixture.case_open values(a,o,b,result);
+ return result;
+end $f$;
+do $test$
+declare a uuid:='00000000-0000-0000-0000-000000000006'; b uuid:='00000000-0000-0000-0000-000000000004'; batch uuid:='10000000-0000-0000-0000-000000000007'; other uuid:='10000000-0000-0000-0000-000000000006'; o uuid:='20000000-0000-0000-0000-000000000001'; o2 uuid:='20000000-0000-0000-0000-000000000002'; first_result jsonb;
+begin
+ first_result:=paid_fixture.open_case_fixture(a,o,batch);
+ if first_result is distinct from paid_fixture.open_case_fixture(a,o,batch) then raise exception 'opening replay changed outcome'; end if;
+ begin perform paid_fixture.open_case_fixture(a,o,other); raise exception 'expected conflict'; exception when raise_exception then if sqlerrm<>'opening conflict' then raise; end if; end;
+ begin perform paid_fixture.open_case_fixture(b,o2,batch); raise exception 'expected ownership rejection'; exception when raise_exception then if sqlerrm<>'no available case' then raise; end if; end;
+ begin perform paid_fixture.open_case_fixture(a,o2,batch); raise exception 'expected exhaustion'; exception when raise_exception then if sqlerrm<>'no available case' then raise; end if; end;
+ perform paid_fixture.buy_case_batch(a,batch,'equipment',1);
+ if (select remaining from paid_fixture.case_batch where account=a and operation=batch)<>0 or (select count(*) from paid_fixture.case_open where account=a)<>1 then raise exception 'case restored or reward duplicated'; end if;
+end $test$;
+\echo Paid case opening replay prototype passed
 drop schema paid_fixture cascade;
 \echo Paid ledger concurrent debit fixture passed
