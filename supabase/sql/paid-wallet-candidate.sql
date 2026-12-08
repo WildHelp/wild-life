@@ -144,4 +144,41 @@ begin
 end $fn$;
 revoke all on function public.wild_open_paid_case(uuid,uuid,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.wild_open_paid_case(uuid,uuid,uuid,jsonb) to service_role;
+-- Immutable reward claims. XP and items remain authoritative entitlements;
+-- the game projection must reconcile them before paid rollout is enabled.
+create table public.wild_paid_case_claims (
+ user_id uuid not null,
+ opening_id uuid not null,
+ effect jsonb not null check(jsonb_typeof(effect)='object'),
+ primary key(user_id,opening_id),
+ foreign key(user_id,opening_id) references public.wild_paid_case_openings(user_id,opening_id) on delete cascade
+);
+alter table public.wild_paid_case_claims enable row level security;
+revoke all on public.wild_paid_case_claims from public,anon,authenticated;
+grant select,insert on public.wild_paid_case_claims to service_role;
+create function public.wild_claim_paid_case(p_user_id uuid,p_opening_id uuid)
+returns jsonb language plpgsql security invoker set search_path='' as $fn$
+declare outcome jsonb; reward jsonb; v_effect jsonb; coins bigint:=0;
+begin
+ if p_user_id is null or p_opening_id is null then raise exception 'Invalid claim'; end if;
+ perform 1 from public.wild_paid_wallets where user_id=p_user_id for update;
+ if not found then raise exception 'Opening unavailable'; end if;
+ select c.effect into v_effect from public.wild_paid_case_claims c where user_id=p_user_id and opening_id=p_opening_id;
+ if found then return v_effect; end if;
+ select o.outcome into outcome from public.wild_paid_case_openings o where user_id=p_user_id and opening_id=p_opening_id;
+ if not found then raise exception 'Opening unavailable'; end if;
+ reward:=outcome->'reward';
+ if outcome->>'kind'='equipment' and reward->>'type'='coins' then
+  coins:=(reward->>'amount')::bigint;
+  if coins is null or not (coins between 50 and 75 or coins between 100 and 200 or coins in (700,1500)) then raise exception 'Invalid coin reward'; end if;
+ end if;
+ v_effect:=jsonb_build_object('opening_id',p_opening_id,'outcome',outcome,'coins_credited',coins);
+ insert into public.wild_paid_case_claims(user_id,opening_id,effect) values(p_user_id,p_opening_id,v_effect);
+ if coins>0 then
+  update public.wild_paid_wallets set available=available+greatest(coins-debt,0),debt=greatest(debt-coins,0),updated_at=now() where user_id=p_user_id;
+ end if;
+ return v_effect;
+end $fn$;
+revoke all on function public.wild_claim_paid_case(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.wild_claim_paid_case(uuid,uuid) to service_role;
 commit;
