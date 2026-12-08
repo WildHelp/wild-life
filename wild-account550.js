@@ -934,7 +934,8 @@
   };
   window.wildAdEvent550=function(owner,status){
     const a=state();if(owner!=='privacy'&&owner!==a.accountId)return;
-    adWatching=status==='loading'||status==='awaiting_verification';
+    if(status==='loading')adWatching=true;
+    else if(status!=='awaiting_verification')adWatching=false;
     adMessage=({loading:'Завантаження реклами…',awaiting_verification:'Перегляд завершено. Очікуємо підтвердження Google.',dismissed:'Перевіряємо нагороду. Якщо її ще немає — оновіть статус.',no_fill:'Реклама зараз недоступна.',unavailable:'Не вдалося показати рекламу.',privacy_updated:'Налаштування приватності оновлено.'})[status]||'';
     if(status==='dismissed'||status==='awaiting_verification')setTimeout(adRefresh,1200);
     projectAds();
@@ -960,7 +961,9 @@
     if(!adSnapshot){line('Очікуємо серверні ліміти.');return;}
     const counts=adSnapshot.counts,blocked=a.busy||adWatching||!!adSnapshot.pending||adRewardBlocked(a)||paidXpBlocked()||rewardPending();
     const watch=(placement,item)=>{const current=state();if(!adAvailable(current)||current.busy||adWatching)return;adWatching=true;projectAds();bridge.watchAd(current.accountId,placement,item);};
-    line('Ліміти оновлюються о 00:00 UTC.');
+    const reset=new Date(adSnapshot.day+'T00:00:00Z');reset.setUTCDate(reset.getUTCDate()+1);
+    line('Оновлення лімітів: '+reset.toLocaleString('uk-UA')+' (місцевий час).');
+    line('Золотий кейс: три добровільні перегляди, випадкова нагорода зі звичайного золотого кейса.');
     if(adSnapshot.pending)line('Попередній перегляд очікує підтвердження.');
     button('🪙 +10 монет · '+(counts.coins||0)+'/5',()=>watch('coins',''),blocked||(counts.coins||0)>=5);
     button('🎁 Золотий кейс · '+(counts.golden||0)+'/3 переглядів',()=>watch('golden',''),blocked||(counts.golden||0)>=3);
@@ -1016,7 +1019,7 @@
     document.querySelectorAll('[data-wl-action]').forEach(el=>{el.textContent=a.busy?'Зачекайте…':a.connected?'Вийти з акаунта':'Увійти через Google';el.disabled=!!a.busy;});
     document.querySelectorAll('[data-wl-open]').forEach(el=>{el.textContent=el.dataset.wlOpen==='start'?(a.connected?'Акаунт ✓':'G · Увійти через Google'):(a.connected?'● Акаунт ›':'Акаунт ›');el.classList.toggle('wlConnected551',!!a.connected);el.onclick=open;});
     if(rewardPending()||paidXpBlocked()||adRewardBlocked(a)){
-      const recovery=!rewardPending()&&paidXpRecovery(a);
+      const recovery=!rewardPending()&&(paidXpRecovery(a)||adRewardRecovery(a));
       const selector=recovery?'[data-wl-undo],[data-wl-backup],[data-wl-reward-transfer]':'[data-wl-undo],[data-wl-restore],[data-wl-backup],[data-wl-prepare],[data-wl-confirm],[data-wl-reward-transfer]';
       document.querySelectorAll(selector).forEach(el=>el.disabled=true);
     }
