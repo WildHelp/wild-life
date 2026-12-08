@@ -496,7 +496,13 @@
           for(const q of [1,5,10])add(label+' ×'+q+' · '+price*q+' монет',()=>dispatchPaid('buy',kind,q),paidSnapshot.debt>0||paidSnapshot.balance<price*q);
         }
         for(const b of paidSnapshot.batches.filter(b=>b.remaining>0))add('Відкрити кейс · '+(b.kind==='premium'?'золотий':'фіолетовий')+' ('+b.remaining+')',()=>dispatchPaid('open',b.operation_id,0));
-        for(const o of paidSnapshot.unclaimed)add('Отримати нагороду · '+(o.outcome.kind==='premium'?'золотий':'фіолетовий'),()=>dispatchPaid('claim',o.opening_id,0));
+        for(const o of paidSnapshot.unclaimed){
+          const r=o.outcome.reward;
+          const names={shoes:'Кросівки',textbook:'Підручник',calculator:'Калькулятор',notebook:'Зошит',headphones:'Навушники',watch:'Годинник'};
+          const preview=o.outcome.kind==='premium'?r.xp+' XP'+(r.tier?' + '+names[r.item]+' (клас '+r.tier+')':''):
+            r.type==='xp'?r.amount+' XP':r.type==='coins'?r.amount+' монет':'Спорядження (слот '+(r.slot+1)+', рідкість '+(r.rarity+1)+')';
+          add('Отримати · '+preview,()=>dispatchPaid('claim',o.opening_id,0));
+        }
       }
     }catch(_){info.textContent='Потрібне відновлення журналу операцій.';return;}
     if(!paidSnapshot){info.textContent=(paidNotice?.text?paidNotice.text+' ':'')+'Серверний баланс ще не завантажено.';return;}
@@ -527,7 +533,16 @@
       }
       if(![cases,xp,items].every(paidInt))throw new Error('Invalid totals');
       const unclaimed=v.openings.filter(o=>!ids.has(o.opening_id));
-      if(unclaimed.some(o=>!paidUuid(o.opening_id)||!['premium','equipment'].includes(o.outcome?.kind)))throw new Error('Invalid opening');
+      const validReward=o=>{
+        const r=o.outcome?.reward;
+        if(!paidUuid(o.opening_id)||!r)return false;
+        if(o.outcome.kind==='premium')return paidInt(r.xp)&&r.xp>=1&&r.xp<=50&&[0,1,2,3,4].includes(r.tier)&&(r.tier===0?r.item===null:['shoes','textbook','calculator','notebook','headphones','watch'].includes(r.item));
+        if(o.outcome.kind!=='equipment'||![0,1,2,3].includes(r.rarity))return false;
+        if(r.type==='item')return paidInt(r.slot)&&r.slot<7;
+        if(r.type==='xp')return r.rarity===0&&paidInt(r.amount)&&r.amount>=25&&r.amount<=150;
+        return r.type==='coins'&&paidInt(r.amount)&&((r.rarity===0&&r.amount>=50&&r.amount<=75)||(r.rarity===1&&r.amount>=100&&r.amount<=200)||(r.rarity===2&&r.amount===700)||(r.rarity===3&&r.amount===1500));
+      };
+      if(unclaimed.some(o=>!validReward(o)))throw new Error('Invalid opening');
       paidSnapshot={accountId:a.accountId,balance:v.wallet.available,debt:v.wallet.debt,cases,xp,items,batches:v.batches,unclaimed};
     }catch(_){paidSnapshot=null;}
     projectPaid(a);
