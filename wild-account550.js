@@ -606,7 +606,7 @@
     info.textContent='Монети: '+v.balance.toLocaleString('uk-UA')+
       ' · Кейси: '+v.cases+' · Нагороди XP: '+v.xp+
       ' · Предмети: '+v.items+(v.debt?' · Борг: '+v.debt:'')+
-      '. Бонуси спорядження враховуються; XP можна перенести у резерв. Преміальні здібності ще не підключено.'+(paidNotice?.text?' '+paidNotice.text:'');
+      '. Бонуси спорядження враховуються; XP можна перенести у резерв. Преміальні предмети доступні у випробуваннях.'+(paidNotice?.text?' '+paidNotice.text:'');
   }
   window.wildReceivePaidCaseState=function(raw){
     const a=state();
@@ -660,6 +660,18 @@
       paidSnapshot={accountId:a.accountId,balance:v.wallet.available,debt:v.wallet.debt,cases,xp,items,batches:v.batches,unclaimed,sellable,premium,xpRewards};
     }catch(_){paidSnapshot=null;}
     projectPaid(a);
+  };
+  // Match the existing rarity order: ordinary, rare, gold, legendary.
+  // Only expose the strongest owned tier to quiz logic, never to resale.
+  window.wildPaidPremiumTier550=function(index,local){
+    const types=['shoes','textbook','calculator','notebook','headphones','watch'];
+    const rank=[0,1,3,4,2];
+    const a=state();
+    if(!Number.isInteger(index)||index<0||index>=types.length||!paidAvailable(a)||paidSnapshot?.accountId!==a.accountId)return local;
+    try{if(paidPending(a.accountId))return local;}catch(_){return local;}
+    let tier=local;
+    for(const p of paidSnapshot.premium)if(p.item===types[index]&&rank[p.tier]>(rank[tier]||0))tier=p.tier;
+    return tier;
   };
   // Paid items stay out of mutable local inventory. One effective bonus per slot:
   // use the stronger of local and server gear, never add them together.
