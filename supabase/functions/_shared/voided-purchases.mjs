@@ -30,3 +30,24 @@ export async function reconcileVoids({fetchPage,recordVoid,maxPages=100}) {
     seen.add(token);
   }
 }
+
+// Authenticated Pub/Sub is only a scan trigger, never direct authority for a
+// balance adjustment. Google publisher list remains the source of truth.
+export function classifyRtdn(envelope,expectedSubscription,expectedPackage) {
+  if (!envelope || envelope.subscription!==expectedSubscription ||
+      !envelope.message || typeof envelope.message.data!=='string' ||
+      envelope.message.data.length>65536 || !validToken(envelope.message.messageId))
+    throw new Error('Invalid Pub/Sub envelope');
+  let event;
+  try { event=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(envelope.message.data),c=>c.charCodeAt(0)))); }
+  catch { throw new Error('Invalid Pub/Sub data'); }
+  if (!event || event.packageName!==expectedPackage) throw new Error('Invalid package');
+  if (event.testNotification) return 'test';
+  const v=event.voidedPurchaseNotification;
+  if (!v) return 'ignore';
+  // 2 = one-time product. Both full and quantity refund notices trigger a scan;
+  // our verified credit path permits only a single quantity.
+  if (v.productType!==2) return 'ignore';
+  if (!validToken(v.purchaseToken)||![1,2].includes(v.refundType))throw new Error('Invalid void notice');
+  return 'scan';
+}
