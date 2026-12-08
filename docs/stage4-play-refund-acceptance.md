@@ -18,6 +18,28 @@ Each verified purchase token credits once. A Google-confirmed void is permanentl
 9. Refund with entitlement revocation in Play Console. Verify RTDN trigger or scheduled scan, unspent and partially spent balances, debt offset and repeat void. Confirm ordinary gameplay is unaffected. Test reconciliation outage and checkout refusal.
 10. Record evidence and rollback procedure. Disable checkout if any acceptance fails. Real player launch and hosted activation require separate approval.
 
+## Acceptance matrix (license testing only)
+
+Run on a dedicated test Google/Play account and record the starting paid wallet balance. Never select an actual payment card. Each scenario must be verified against the authoritative wallet, not the local gameplay coin counter.
+
+| Scenario | Expected result |
+|---|---|
+| Successful 100 / 250 / 500 / 1650 coin purchase | Paid wallet increases by that pack's amount exactly once, net of any existing paid-wallet debt. |
+| Cancel or decline the Play payment | No credit; ordinary game remains usable. |
+| Pending payment | No credit until Google reports PURCHASED. |
+| Network loss after successful payment | On reconnection / Play receipt rediscovery, same receipt recovers the original credit; no extra coins. |
+| Consume response lost after database credit | Database credit remains, retry does not duplicate it, and already-consumed receipt cannot create new credit. |
+| Sign out or switch accounts mid-recovery | No credit to the other account; original owner can recover. |
+| Refund and revoke untouched 250 pack (baseline 0) | Paid wallet returns from 250 to 0, debt 0. |
+| Refund and revoke 250 after spending 100 (baseline 0) | Paid wallet 0, debt 100; ordinary gameplay coins unchanged. |
+| Repeated refund event or repeated poll | No second debit or debt increase. |
+| Next 250 pack after debt 100 | Paid wallet 150, debt 0. |
+| Refund recorded before delayed receipt verification | No credit; token remains permanently revoked. |
+| Reconciliation unavailable or last complete scan too old | Checkout refuses new launch; retry/recovery of existing purchases remains available when server is reachable. |
+| Scan outage beyond retention | Checkout stays closed pending documented manual reconciliation. |
+
+Record the Play order ID, product ID, timestamp, masked receipt reference, before/after paid balance and debt, and whether the user received a success/decline/pending message. Do not store raw purchase tokens, access tokens, customer payment details or service account credentials in test notes. A successful test requires exact server balance, expected UI behavior and no unauthorized access. If there is an unexplained discrepancy, disable checkout and retain the ledger for reconciliation rather than deleting receipts.
+
 References:
 - https://developers.google.com/android-publisher/voided-purchases
 - https://developer.android.com/google/play/billing/rtdn-reference
