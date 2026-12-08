@@ -323,5 +323,38 @@ begin
  if (select remaining from paid_fixture.case_batch where account=a and operation=batch)<>0 or (select count(*) from paid_fixture.case_open where account=a)<>1 then raise exception 'case restored or reward duplicated'; end if;
 end $test$;
 \echo Paid case opening replay prototype passed
+-- Synthetic claim ledger: immutable decision and effect, not actual game reward delivery.
+create table paid_fixture.case_claim(account uuid not null, opening uuid not null, decision text not null check(decision in ('keep','sell')), effect jsonb not null, primary key(account,opening), foreign key(account,opening) references paid_fixture.case_open(account,operation));
+create function paid_fixture.claim_case_fixture(a uuid,o uuid,d text) returns jsonb language plpgsql set search_path='' as $f$
+declare prior paid_fixture.case_claim%rowtype; reward paid_fixture.case_open%rowtype; result jsonb;
+begin
+ if a is null or o is null or d is null or d not in ('keep','sell') then raise exception 'invalid claim'; end if;
+ perform 1 from paid_fixture.wallet where account=a for update;
+ select * into prior from paid_fixture.case_claim where account=a and opening=o;
+ if found then
+  if prior.decision<>d then raise exception 'claim conflict'; end if;
+  return prior.effect;
+ end if;
+ select * into reward from paid_fixture.case_open where account=a and operation=o;
+ if not found then raise exception 'opening not found'; end if;
+ result:=jsonb_build_object('fixture',true,'reward_id',reward.outcome->'reward_id','decision',d);
+ insert into paid_fixture.case_claim values(a,o,d,result);
+ -- Fixed synthetic resale value; real reward catalog is intentionally not used.
+ if d='sell' then
+  update paid_fixture.wallet set available=available+greatest(35-debt,0),debt=greatest(debt-35,0) where account=a;
+ end if;
+ return result;
+end $f$;
+do $test$
+declare a uuid:='00000000-0000-0000-0000-000000000006'; b uuid:='00000000-0000-0000-0000-000000000004'; o uuid:='20000000-0000-0000-0000-000000000001'; e jsonb; before_balance bigint;
+begin
+ select available into before_balance from paid_fixture.wallet where account=a;
+ e:=paid_fixture.claim_case_fixture(a,o,'sell');
+ if e is distinct from paid_fixture.claim_case_fixture(a,o,'sell') then raise exception 'claim replay changed effect'; end if;
+ begin perform paid_fixture.claim_case_fixture(a,o,'keep'); raise exception 'expected conflict'; exception when raise_exception then if sqlerrm<>'claim conflict' then raise; end if; end;
+ begin perform paid_fixture.claim_case_fixture(b,o,'sell'); raise exception 'expected ownership rejection'; exception when raise_exception then if sqlerrm<>'opening not found' then raise; end if; end;
+ if (select available from paid_fixture.wallet where account=a)<>before_balance+35 or (select count(*) from paid_fixture.case_claim where account=a)<>1 then raise exception 'claim duplicate credit'; end if;
+end $test$;
+\echo Paid case claim replay prototype passed
 drop schema paid_fixture cascade;
 \echo Paid ledger concurrent debit fixture passed
