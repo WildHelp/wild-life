@@ -4,6 +4,8 @@ on:
     branches: [integration/google-auth]
     paths:
       - 'supabase/functions/verify-play-purchase/**'
+      - 'supabase/functions/paid-case-action/**'
+      - 'supabase/functions/_shared/paid-case-candidate.mjs'
       - '.github/workflows/play-purchase-regression.yml'
       - 'tests/play_credit_isolated.sql'
       - 'tests/paid_wallet_candidate.sql'
@@ -18,7 +20,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check supabase/functions/verify-play-purchase/index.ts
+      - run: deno check supabase/functions/verify-play-purchase/index.ts supabase/functions/paid-case-action/index.ts
       - run: deno test supabase/functions/verify-play-purchase/finalize_test.ts
   sql:
     runs-on: ubuntu-24.04
