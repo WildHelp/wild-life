@@ -9,7 +9,7 @@ DEV candidate; do not enable real ad traffic from this document alone. Preserve 
 - Theoretical maximum 38 verified views/day; 36 transferable grants. No paid currency or paid-debt mutation.
 - Server records the issue-day UTC bucket; a valid delayed callback uses that bucket. An abandoned attempt expires after five minutes. A delayed callback is honored within the timestamp window and available quota; a cap-exhausted callback cannot create an extra grant.
 - Google callbacks are verified using its published P-256 keys, exact signed query bytes, unit, reward fields, opaque attempt UUID and unique transaction ID. No local reward on the SDK's earned callback.
-- Rewards persist until authenticated delivery to the existing exact-revision cloud save. Local pending journal preserves gameplay and protects against stale restore. Local ordinary gameplay is not a tamper-proof server wallet.
+- Rewards persist until authenticated delivery to the existing exact-revision cloud save. The client automatically claims verified entitlements when an existing cloud revision matches; a conflict stops automatic retries for that entitlement/revision and prompts the player to back up current progress or recover. Manual retry remains available. Local pending journal preserves gameplay and protects against stale restore. Local ordinary gameplay is not a tamper-proof server wallet.
 
 ## Activation prerequisites
 1. Inspect the hosted schema and cloud-save RPCs, and test candidate paid and ad SQL together in an isolated database before applying to any hosted project. No blind migration.
