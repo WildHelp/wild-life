@@ -622,6 +622,53 @@ final class WildAuth {
             });
         });
     }
+    // XP delivery is separately gated by the paid-case rollout and active account.
+    void requestPaidXpDelivery(String owner, String opening, long revision, String localRaw,
+            java.util.function.Consumer<String> delivery) {
+        if (!PAID_CASE_ROLLOUT || !matchesPlayReceiptOwner(owner) || !validPaidId(opening)
+                || revision < 1 || revision > 9007199254740991L || localRaw == null
+                || localRaw.getBytes(StandardCharsets.UTF_8).length > 262144 || delivery == null) return;
+        final JSONObject payload;
+        try {
+            payload = new JSONObject().put("action","deliver_xp").put("opening_id",opening)
+                .put("revision",revision).put("payload",new JSONObject(localRaw));
+        } catch (Exception ignored) { return; }
+        final JSONObject current=session;
+        busy=true; label();
+        worker.execute(() -> {
+            String raw;
+            try {
+                JSONObject response=authenticatedPost(current,
+                    "https://jhtwsvutqglksgjkloiv.supabase.co/functions/v1/",
+                    "paid-case-action",payload);
+                JSONObject envelope=new JSONObject().put("accountId",owner).put("openingId",opening);
+                if(response.optBoolean("rejected",false)) {
+                    envelope.put("rejected",true).put("reason",response.optString("reason",""));
+                } else {
+                    JSONObject result=response.getJSONObject("result");
+                    if(!opening.equals(result.optString("opening_id")))throw new Exception("XP identity mismatch");
+                    String status=result.optString("status");
+                    if(!("delivered".equals(status)||"save_conflict".equals(status)||"recovery_required".equals(status)))throw new Exception("Invalid XP status");
+                    if("delivered".equals(status)) {
+                        if(result.optLong("revision",0)<=revision||result.optJSONObject("payload")==null)throw new Exception("Invalid XP result");
+                    }
+                    envelope.put("result",result);
+                }
+                raw=envelope.toString();
+            } catch(Exception ignored) {
+                try { raw=new JSONObject().put("accountId",owner).put("openingId",opening).toString(); }
+                catch(Exception impossible){raw="{}";}
+            }
+            try { readCloudStatus(current); } catch(Exception ignored) { }
+            final String response=raw;
+            activity.runOnUiThread(() -> {
+                if(closed||session!=current)return;
+                busy=false;
+                if(matchesPlayReceiptOwner(owner))delivery.accept(response);
+                label();
+            });
+        });
+    }
     // Native-only transport for a future verified purchase callback.
     // No WebView exposure, local credit or checkout activation.
     private JSONObject verifyPlayReceipt(JSONObject current, String product, String token) throws Exception {
