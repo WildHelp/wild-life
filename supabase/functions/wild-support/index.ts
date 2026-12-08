@@ -31,11 +31,15 @@ async function rpc(name:string, args:Record<string,unknown>){
 export async function handleWebhook(req: Request): Promise<Response> {
  if(req.method!=="POST") return new Response("Method not allowed",{status:405});
  if(!secret || !token) return new Response("Not configured",{status:503});
- if(!equal(req.headers.get("X-Telegram-Bot-Api-Secret-Token")??"",secret)) return new Response("Forbidden",{status:403});
+ const webhookAuthorized=equal(req.headers.get("X-Telegram-Bot-Api-Secret-Token")??"",secret);
+ const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"";
+ const serviceAuthorized=!!serviceKey && equal(req.headers.get("Authorization")??"","Bearer "+serviceKey);
+ if(!webhookAuthorized && !serviceAuthorized) return new Response("Forbidden",{status:403});
  try {
   const raw=await req.text();
   if(raw.length>65536) return new Response("Too large",{status:413});
   const update=JSON.parse(raw);
+  if(!webhookAuthorized && update?.operation!=="register_wild_support_webhook") return new Response("Forbidden",{status:403});
   // Authenticated, fixed-destination activation; no credentials in the response.
   if(update?.operation==="register_wild_support_webhook"){
    if(!Number.isSafeInteger(admin)||admin<=0||!/^[A-Za-z0-9_-]{32,256}$/.test(secret)) return new Response("Invalid configuration",{status:422});
