@@ -29,3 +29,21 @@ Read-only hosted preflight on 08.12.2026: legacy receipt count 0; one existing c
 
 Owner phone sequence: open Play Console and confirm license testing account, products and unused versionCode; set up AdMob app/unit and test device; configure SSV, consent and server-only credentials; install one signed internal player APK (license testers may sideload if package matches) or the internal-test AAB via Play. Test the complete stage 4 and stage 5 matrices in that one build. Don't install the normal disabled-feature artifact for this purpose.
 Official references: https://developer.android.com/google/play/billing/test ; https://developers.google.com/android-publisher/api-ref/rest/v3/purchases.products ; https://developers.google.com/admob/android/next-gen/test-ads ; https://developers.google.com/admob/android/next-gen/ssv .
+
+
+## Hosted migration gate — 2026-12-08
+Read-only checks on existing hosted project:
+- Four catalog rows match the expected coin counts 100/250/500/1650.
+- Legacy purchase receipts: 0; nonzero legacy wallets: 1. Preserve legacy wallet and its existing ordinary-reward behavior; do not copy its balance into the paid wallet.
+- Existing cloud saves: 1; invalid revision/payload/size: 0; pre-existing paid/ad lineage markers: 0.
+- Legacy credit RPC still executable by service_role. The paid candidate deliberately revokes that privilege, so coordinate replacement of the legacy verification function while checkout is disabled; preserve the legacy RPC and record its original grants for recovery.
+- Candidate paid-wallet blob a645037b118860cc405bd2fe1d48f11e0536a5c7; rewarded-ad blob 2155c106864370c67c429394660875756da7951d. Combined fixture already passed isolated CI 48072058893. Recheck hashes before deployment.
+- No hosted DDL, grant changes, function deployments or data writes performed by this gate.
+
+Deployment sequence (controlled test only):
+1. Recheck actual receipt count and schema immediately before migration. Save a protected recovery copy of the existing database schema, relevant grants, cloud save and legacy balances via the owner-controlled backup mechanism; never put player payloads or credentials in GitHub. Record existing edge-function versions and verify recoverability.
+2. Keep checkout and rewarded-ad readiness disabled; take an exclusive deployment window to avoid legacy requests racing the switch. Verify the current legacy endpoint cannot accept new real purchases during the migration.
+3. Apply the reviewed paid candidate and ad candidate in one atomic transaction, stripping ONLY their outer BEGIN/COMMIT wrappers, never inner PL/pgSQL blocks; abort on any failure. Use a tracked hosted migration, not blind re-runs. Verify original row counts, existing save revision and payload integrity against the protected baseline, old ordinary wallet unchanged, new tables empty, RLS enabled and all monetization RPCs inaccessible to anon/authenticated roles.
+4. Deploy reviewed server functions with readiness false and explicit internal allowlist; only rewarded-ad callback and other documented webhook endpoints may bypass gateway JWT, and each must independently authenticate its intended caller. Check unauthorized/invalid requests fail closed.
+5. Configure server-only credentials, Google refund reconciliation/RTDN, SSV, real unit and test device hash; validate with test tools before opening checkout or ad attempts. No production activation.
+6. Recovery before any test transaction: disable readiness, restore original legacy endpoint/grants as needed and revert only reviewed schema additions after confirming no new records. After any transaction, disable readiness and reconcile instead of deleting receipt/reward history or blindly reverting a database snapshot. Never overwrite a newer cloud save.
