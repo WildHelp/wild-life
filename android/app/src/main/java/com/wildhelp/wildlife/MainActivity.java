@@ -240,6 +240,7 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     @Override protected void onResume() {
         super.onResume();
+        if (billingCatalog != null) billingCatalog.refresh();
         meganPaused = false;
         if (sensors != null) startCounter();
     }
